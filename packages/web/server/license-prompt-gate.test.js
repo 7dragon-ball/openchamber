@@ -66,6 +66,7 @@ describe('license conversation gate', () => {
     upstream.post('/api/session/:sessionID/prompt_async', recordTurn('prompt_async'));
     upstream.post('/api/session/:sessionID/compact', recordTurn('compact'));
     upstream.post('/api/session/:sessionID/command', recordTurn('command'));
+    upstream.post('/api/session', recordTurn('create'));
     upstreamServer = await listen(upstream);
     const upstreamPort = upstreamServer.address().port;
 
@@ -91,10 +92,10 @@ describe('license conversation gate', () => {
     return `http://127.0.0.1:${proxyServer.address().port}`;
   };
 
-  const sendTurn = (baseUrl, sessionID, action = 'prompt') => fetch(`${baseUrl}/api/session/${sessionID}/${action}`, {
+  const sendTurn = (baseUrl, sessionID, action = 'prompt', body) => fetch(`${baseUrl}/api/session/${sessionID}/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(action === 'prompt' || action === 'prompt_async' ? { id: 'msg_1', text: 'hello' } : {}),
+    body: JSON.stringify(body ?? (action === 'prompt' || action === 'prompt_async' ? { id: 'msg_1', text: 'hello' } : {})),
   });
 
   it('forwards the prompt when the session has a model', async () => {
@@ -250,5 +251,81 @@ describe('license conversation gate', () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: 'NO_MODEL_CONFIGURED' });
     expect(upstreamCalls).toHaveLength(0);
+  });
+
+  it('rejects prompt_async carrying a non-customer provider in the body', async () => {
+    const upstreamCalls = [];
+    const baseUrl = await setup({
+      session: { id: 'ses_1', model: { providerID: 'maduoduo-custom-a', id: 'model-a' } },
+      upstreamCalls,
+    });
+
+    const response = await sendTurn(baseUrl, 'ses_1', 'prompt_async', {
+      id: 'msg_1',
+      text: 'hello',
+      model: { providerID: 'openai', modelID: 'gpt-x' },
+    });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'CUSTOMER_PROVIDER_NOT_ALLOWED' });
+    expect(upstreamCalls).toHaveLength(0);
+  });
+
+  it('forwards prompt_async carrying a customer provider in the body', async () => {
+    const upstreamCalls = [];
+    const baseUrl = await setup({
+      session: { id: 'ses_1', model: { providerID: 'maduoduo-custom-a', id: 'model-a' } },
+      upstreamCalls,
+    });
+
+    const response = await sendTurn(baseUrl, 'ses_1', 'prompt_async', {
+      id: 'msg_1',
+      text: 'hello',
+      model: { providerID: 'maduoduo-custom-a', modelID: 'model-a' },
+    });
+    expect(response.status).toBe(200);
+    expect(upstreamCalls.map((entry) => entry.action)).toEqual(['prompt_async']);
+  });
+
+  it('rejects prompt carrying a non-customer provider in the body', async () => {
+    const upstreamCalls = [];
+    const baseUrl = await setup({
+      session: { id: 'ses_1', model: { providerID: 'maduoduo-custom-a', id: 'model-a' } },
+      upstreamCalls,
+    });
+
+    const response = await sendTurn(baseUrl, 'ses_1', 'prompt', {
+      id: 'msg_1',
+      text: 'hello',
+      model: { providerID: 'anthropic', modelID: 'claude-x' },
+    });
+    expect(response.status).toBe(403);
+    expect(upstreamCalls).toHaveLength(0);
+  });
+
+  it('rejects session creation bound to a non-customer provider', async () => {
+    const upstreamCalls = [];
+    const baseUrl = await setup({ upstreamCalls });
+
+    const response = await fetch(`${baseUrl}/api/session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: { providerID: 'openai', id: 'gpt-x' } }),
+    });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'CUSTOMER_PROVIDER_NOT_ALLOWED' });
+    expect(upstreamCalls).toHaveLength(0);
+  });
+
+  it('forwards session creation bound to a customer provider', async () => {
+    const upstreamCalls = [];
+    const baseUrl = await setup({ upstreamCalls });
+
+    const response = await fetch(`${baseUrl}/api/session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: { providerID: 'maduoduo-custom-a', id: 'model-a' } }),
+    });
+    expect(response.status).toBe(200);
+    expect(upstreamCalls.map((entry) => entry.action)).toEqual(['create']);
   });
 });

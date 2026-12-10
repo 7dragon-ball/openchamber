@@ -2080,3 +2080,22 @@ starts, after failure, during shutdown, or for external OpenCode. Restart clears
 the previous result, and readers discard results from a replaced preflight.
 This checks CLI compatibility, not server health; the normal startup flow still
 owns connection readiness. Explicit user compatibility checks remain fresh.
+
+#### Conversation gates: provider policy and trial quota coverage
+
+The /api proxy enforces two conversation gates for customer/channel builds
+(`enforceCustomerProviderPolicy` and `enforceConversationPolicy`). Both cover
+`POST /session` (creation, where the body can bind an arbitrary model),
+`POST /session/:id/prompt`, `POST /session/:id/prompt_async` and — for the
+quota gate — `compact` and `command`. The prompt/prompt_async branch validates
+the model carried in the request body first (prompt_async always carries one),
+then falls back to the model bound to the session. Prompt bodies are parsed
+with an 8mb JSON limit because prompts can be large; the proxy re-serializes
+the parsed body when forwarding upstream.
+
+Server-internal conversation entries — the /dd runtime and its Feishu
+bindings — call OpenCode directly through the embedded client and do not pass
+through the /api proxy. By design they are neither provider-gated nor
+quota-counted (review decision 2026-12-10, option B): reaching them requires
+the user to configure their own Feishu credentials or run the /dd channel, so
+the bypass cost is far higher than calling the /api surface directly.

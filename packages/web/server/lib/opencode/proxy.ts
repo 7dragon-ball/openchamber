@@ -917,7 +917,7 @@ export const registerOpenCodeProxy = (app: Application, deps: OpenCodeProxyDepen
   });
 
   const resolveSessionDirectory = createSessionDirectoryResolver({ fetchImpl: fetch, buildOpenCodeUrl, getOpenCodeAuthHeaders });
-  const parseJsonBody = express.json({ limit: '64kb' });
+  const parseJsonBody = express.json({ limit: '8mb' });
   const readBody = (req: Request, res: Response) => new Promise<unknown>((resolve, reject) => {
     parseJsonBody(req, res, (error) => {
       if (error) {
@@ -1249,7 +1249,30 @@ export const registerOpenCodeProxy = (app: Application, deps: OpenCodeProxyDepen
       next();
       return;
     }
-    const match = /^\/session\/([^/]+)\/(prompt|model)$/.exec(req.path);
+
+    const validateBodyModelOr = (onAllowed: () => void): void => {
+      const body = isObject(req.body) ? req.body : null;
+      const model = body && isObject(body.model) ? body.model : null;
+      const providerID = model && isString(model.providerID) ? model.providerID.trim() : '';
+      if (!providerID || isCustomerProviderAllowed(providerID, profile).allowed) {
+        onAllowed();
+        return;
+      }
+      rejectCustomerProvider(req, res);
+    };
+
+    if (req.method === 'POST' && /^\/session\/?$/.test(req.path)) {
+      parseJsonBody(req, res, (error?: Error | null) => {
+        if (error) {
+          next(error);
+          return;
+        }
+        validateBodyModelOr(next);
+      });
+      return;
+    }
+
+    const match = /^\/session\/([^/]+)\/(prompt_async|prompt|model)$/.exec(req.path);
     if (!match) {
       next();
       return;
@@ -1261,42 +1284,35 @@ export const registerOpenCodeProxy = (app: Application, deps: OpenCodeProxyDepen
           next(error);
           return;
         }
-        const body = isObject(req.body) ? req.body : null;
-        const model = body && isObject(body.model) ? body.model : null;
-        const providerID = model && isString(model.providerID) ? model.providerID.trim() : '';
-        if (!providerID || isCustomerProviderAllowed(providerID, profile).allowed) {
+        validateBodyModelOr(next);
+      });
+      return;
+    }
+    parseJsonBody(req, res, (error?: Error | null) => {
+      if (error) {
+        next(error);
+        return;
+      }
+      const body = isObject(req.body) ? req.body : null;
+      const model = body && isObject(body.model) ? body.model : null;
+      const providerID = model && isString(model.providerID) ? model.providerID.trim() : '';
+      if (providerID) {
+        if (!isCustomerProviderAllowed(providerID, profile).allowed) {
+          rejectCustomerProvider(req, res);
+          return;
+        }
+        next();
+        return;
+      }
+      void (async () => {
+        const upstreamProviderID = await readUpstreamSessionProviderID(sessionID, readSessionDirectoryHeaders(req));
+        if (!upstreamProviderID || isCustomerProviderAllowed(upstreamProviderID, profile).allowed) {
           next();
           return;
         }
         rejectCustomerProvider(req, res);
-      });
-      return;
-    }
-    void (async () => {
-      const rawDirectory = req.get('x-opencode-directory');
-      let directory = rawDirectory;
-      if (rawDirectory && (req.get('x-opencode-directory-encoding') === 'uri' || PERCENT_ESCAPE.test(rawDirectory))) {
-        try {
-          directory = decodeURIComponent(rawDirectory);
-        } catch {
-          directory = rawDirectory;
-        }
-      }
-      if (!directory) {
-        try {
-          directory = new URL(req.originalUrl, 'http://localhost').searchParams.get('directory') ?? undefined;
-        } catch {
-          directory = undefined;
-        }
-      }
-      const directoryHeaders = directory ? { 'x-opencode-directory': directory } : {};
-      const providerID = await readUpstreamSessionProviderID(sessionID, directoryHeaders);
-      if (!providerID || isCustomerProviderAllowed(providerID, profile).allowed) {
-        next();
-        return;
-      }
-      rejectCustomerProvider(req, res);
-    })().catch(() => next());
+      })().catch(() => next());
+    });
   };
 
   app.use('/api', enforceCustomerProviderPolicy);
