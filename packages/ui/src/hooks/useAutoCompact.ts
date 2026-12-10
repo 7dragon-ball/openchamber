@@ -7,7 +7,7 @@ import {
     type ComposerStatsMessageRecord,
     type ContextUsageStats,
 } from '@/components/chat/composerStats/composerStatsUtils';
-import { publishSessionContextStats } from '@/lib/contextUsageStats';
+import { publishSessionContextStats } from '@/lib/inlineTextBudget';
 
 const THRESHOLD = 90;
 const MIN_INTERVAL_MS = 5 * 60 * 1000;

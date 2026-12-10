@@ -1,8 +1,5 @@
-import { useConfigStore } from "@/stores/useConfigStore"
-import { readSessionContextStats } from "@/lib/contextUsageStats"
-import { INLINE_TEXT_DEFAULT_CHARS, resolveInlineTextBudgetChars } from "@/lib/inlineTextBudget"
+import { INLINE_TEXT_DEFAULT_CHARS, readPublishedSessionContext, resolveInlineTextBudgetChars } from "@/lib/inlineTextBudget"
 import type { ChatDraftIdentity } from "@/lib/chatDraftPersistence"
-import { useSessionUIStore } from "./session-ui-store"
 
 export type ExtractBudgetOptions = { textBudgetChars?: number }
 
@@ -329,16 +326,19 @@ export const prepareAttachmentFiles = (
 // attachment lands in (live context stats published by useAutoCompact; model
 // metadata fallback). Previews and other non-send callers omit the budget and
 // keep the fixed upstream limit.
+// Inline-text budget for document attachments, resolved from the session the
+// attachment lands in. The live context stats are published by useAutoCompact
+// (same deriveContextStats source as the stats bar); sessions without stats
+// (fresh chats, previews, non-app runtimes) keep the fixed upstream limit.
+// Deliberately pure and synchronous: importing UI stores here pulled the
+// config-store cluster into input-store's boot-time module evaluation and
+// broke useDirectoryStore's init order (TDZ white screen on startup).
 export const resolveInlineTextBudgetCharsForTarget = (target?: ChatDraftIdentity | null): number => {
-  const sessionId = target?.sessionId ?? useSessionUIStore.getState().currentSessionId
-  if (!sessionId) return INLINE_TEXT_DEFAULT_CHARS
-  const published = readSessionContextStats(sessionId)
-  if (published) {
-    return resolveInlineTextBudgetChars(published.contextWindow ?? undefined, published.used) ?? INLINE_TEXT_DEFAULT_CHARS
-  }
-  const choice = useSessionUIStore.getState().getLastUserChoice(sessionId)
-  const contextLimit = choice?.providerID && choice?.modelID
-    ? useConfigStore.getState().getModelMetadata(choice.providerID, choice.modelID)?.limit?.context
-    : undefined
-  return resolveInlineTextBudgetChars(typeof contextLimit === "number" && contextLimit > 0 ? contextLimit : undefined) ?? INLINE_TEXT_DEFAULT_CHARS
+  const published = readPublishedSessionContext()
+  if (!published) return INLINE_TEXT_DEFAULT_CHARS
+  const sessionId = target?.sessionId ?? published.sessionId
+  if (sessionId !== published.sessionId) return INLINE_TEXT_DEFAULT_CHARS
+  const stats = published.stats
+  if (!stats) return INLINE_TEXT_DEFAULT_CHARS
+  return resolveInlineTextBudgetChars(stats.contextWindow ?? undefined, stats.used) ?? INLINE_TEXT_DEFAULT_CHARS
 }

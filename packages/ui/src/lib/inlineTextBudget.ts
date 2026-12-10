@@ -47,3 +47,19 @@ export const cjkAwareCharLimit = (limit: number, content: string): number => {
   const ratio = matches.length / content.length
   return ratio > 0.1 ? Math.floor(limit * 0.375) : limit
 }
+
+// —— 当前会话上下文统计的窄发布通道（纯内存，不依赖任何 store）——
+// 由挂载在聊天容器的 useAutoCompact 随 records 更新发布（与统计栏共用
+// deriveContextStats 单一数据源），会话切换时发布 null 作废。附件预算等
+// 非 hook 场景同步读取；读取方按 sessionId 匹配，避免跨会话串数据。
+import type { ContextUsageStats } from '@/lib/contextUsageStats'
+
+let publishedSessionContextStats: { sessionId: string; stats: ContextUsageStats | null } | null = null
+
+export const publishSessionContextStats = (sessionId: string | null, stats: ContextUsageStats | null): void => {
+  publishedSessionContextStats = sessionId ? { sessionId, stats } : null
+}
+
+export const readPublishedSessionContext = (): { sessionId: string; stats: ContextUsageStats | null } | null => (
+  publishedSessionContextStats ? { ...publishedSessionContextStats } : null
+)

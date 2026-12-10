@@ -81,17 +81,3 @@ export const deriveContextStats = (messages: ComposerStatsMessageRecord[]): Cont
     return { used, percent, contextWindow };
 };
 
-// —— 当前会话上下文统计的窄发布通道 ——
-// 附件内联文本预算等非 hook 场景需要在动作回调里同步读取；由挂载在聊天
-// 容器的 useAutoCompact（与统计栏共用 deriveContextStats 单一数据源）随
-// records 更新发布，会话切换时发布 null 作废。读取方按 sessionId 匹配，
-// 避免跨会话串数据。
-let publishedSessionContextStats: { sessionId: string; stats: ContextUsageStats | null } | null = null;
-
-export const publishSessionContextStats = (sessionId: string | null, stats: ContextUsageStats | null): void => {
-    publishedSessionContextStats = sessionId ? { sessionId, stats } : null;
-};
-
-export const readSessionContextStats = (sessionId: string): ContextUsageStats | null | undefined => (
-    publishedSessionContextStats?.sessionId === sessionId ? publishedSessionContextStats.stats : undefined
-);
