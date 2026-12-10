@@ -63,6 +63,7 @@ describe('license conversation gate', () => {
       res.status(promptStatus).json({ ok: promptStatus < 400 });
     };
     upstream.post('/api/session/:sessionID/prompt', recordTurn('prompt'));
+    upstream.post('/api/session/:sessionID/prompt_async', recordTurn('prompt_async'));
     upstream.post('/api/session/:sessionID/compact', recordTurn('compact'));
     upstream.post('/api/session/:sessionID/command', recordTurn('command'));
     upstreamServer = await listen(upstream);
@@ -93,7 +94,7 @@ describe('license conversation gate', () => {
   const sendTurn = (baseUrl, sessionID, action = 'prompt') => fetch(`${baseUrl}/api/session/${sessionID}/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(action === 'prompt' ? { id: 'msg_1', text: 'hello' } : {}),
+    body: JSON.stringify(action === 'prompt' || action === 'prompt_async' ? { id: 'msg_1', text: 'hello' } : {}),
   });
 
   it('forwards the prompt when the session has a model', async () => {
@@ -201,5 +202,53 @@ describe('license conversation gate', () => {
     const response = await sendTurn(baseUrl, 'ses_1');
     expect(response.status).toBe(500);
     expect(cancelConversation).toHaveBeenCalledWith('lic-1');
+  });
+
+  it('counts prompt_async turns through the same gate', async () => {
+    const reserveConversation = vi.fn(() => ({ allowed: true, quota: { date: '2026-12-08', started: 3 }, limit: 20, reservationId: 'lic-c2' }));
+    const upstreamCalls = [];
+    const baseUrl = await setup({
+      session: { id: 'ses_1', model: { providerID: 'maduoduo-custom-a', id: 'model-a' } },
+      upstreamCalls,
+      licenseRuntime: createLicenseRuntime({ reserveConversation }),
+    });
+
+    const response = await sendTurn(baseUrl, 'ses_1', 'prompt_async');
+    expect(response.status).toBe(200);
+    expect(reserveConversation).toHaveBeenCalledTimes(1);
+    expect(upstreamCalls.map((entry) => entry.action)).toEqual(['prompt_async']);
+  });
+
+  it('rejects prompt_async with the daily limit before reaching OpenCode', async () => {
+    const upstreamCalls = [];
+    const licenseRuntime = createLicenseRuntime({
+      getStatus: () => ({ state: 'missing' }),
+      reserveConversation: () => ({ allowed: false, quota: { date: '2026-12-08', started: 20 }, limit: 20 }),
+    });
+    const baseUrl = await setup({
+      session: { id: 'ses_1', model: { providerID: 'maduoduo-custom-a', id: 'model-a' } },
+      upstreamCalls,
+      licenseRuntime,
+    });
+
+    const response = await sendTurn(baseUrl, 'ses_1', 'prompt_async');
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({
+      error: 'DAILY_CONVERSATION_LIMIT_REACHED',
+      limit: 20,
+      used: 20,
+      license: 'missing',
+    });
+    expect(upstreamCalls).toHaveLength(0);
+  });
+
+  it('rejects prompt_async with NO_MODEL_CONFIGURED before reaching OpenCode', async () => {
+    const upstreamCalls = [];
+    const baseUrl = await setup({ session: { id: 'ses_1' }, upstreamCalls });
+
+    const response = await sendTurn(baseUrl, 'ses_1', 'prompt_async');
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'NO_MODEL_CONFIGURED' });
+    expect(upstreamCalls).toHaveLength(0);
   });
 });

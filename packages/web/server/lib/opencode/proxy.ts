@@ -1304,7 +1304,7 @@ export const registerOpenCodeProxy = (app: Application, deps: OpenCodeProxyDepen
   const NO_MODEL_CONFIGURED = 'NO_MODEL_CONFIGURED';
   const DAILY_CONVERSATION_LIMIT_REACHED = 'DAILY_CONVERSATION_LIMIT_REACHED';
 
-  const CONVERSATION_COUNTED_PATH = /^\/session\/([^/]+)\/(?:prompt|compact|command)$/;
+  const CONVERSATION_COUNTED_PATH = /^\/session\/([^/]+)\/(?:prompt_async|prompt|compact|command)$/;
 
   const enforceConversationPolicy: RequestHandler = (req, res, next) => {
     if (req.method !== 'POST') {
