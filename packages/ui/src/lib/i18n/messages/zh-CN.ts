@@ -4277,6 +4277,7 @@ export const dict: Record<I18nKey, string> = {
   'chat.composerStats.cacheHit': '缓存命中 {percent}%',
   'chat.composerStats.speed': '{rate} tok/s',
   'chat.composerStats.progress': '{rounds} 轮 {steps} 步',
+  'chat.runningIndicator.aria': 'Agent 正在运行',
   'chat.composerStats.context': '上下文 {percent}%',
   'chat.composerStats.panel.activity': '会话统计',
   'chat.composerStats.panel.modelTime': '模型耗时',

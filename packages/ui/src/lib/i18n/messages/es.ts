@@ -4278,6 +4278,7 @@ export const dict: Record<I18nKey, string> = {
   "chat.composerStats.cacheHit": "{percent}% en caché",
   "chat.composerStats.speed": "{rate} tok/s",
   "chat.composerStats.progress": "{rounds} rondas · {steps} pasos",
+  "chat.runningIndicator.aria": "El agente está en ejecución",
   "chat.composerStats.context": "Contexto {percent}%",
   "chat.composerStats.panel.activity": "Estadísticas de sesión",
   "chat.composerStats.panel.modelTime": "Tiempo del modelo",

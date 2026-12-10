@@ -4278,6 +4278,7 @@ export const dict: Record<I18nKey, string> = {
   "chat.composerStats.cacheHit": "{percent}% з кешу",
   "chat.composerStats.speed": "{rate} tok/s",
   "chat.composerStats.progress": "{rounds} раундів · {steps} кроків",
+  "chat.runningIndicator.aria": "Агент працює",
   "chat.composerStats.context": "Контекст {percent}%",
   "chat.composerStats.panel.activity": "Статистика сесії",
   "chat.composerStats.panel.modelTime": "Час моделі",

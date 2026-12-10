@@ -4276,6 +4276,7 @@ export const dict: LocaleDictionary = {
   'chat.composerStats.cacheHit': '{percent}% en cache',
   'chat.composerStats.speed': '{rate} tok/s',
   'chat.composerStats.progress': '{rounds} tours · {steps} étapes',
+  'chat.runningIndicator.aria': 'Agent en cours d’exécution',
   'chat.composerStats.context': 'Contexte {percent}%',
   'chat.composerStats.panel.activity': 'Statistiques de session',
   'chat.composerStats.panel.modelTime': 'Temps du modèle',

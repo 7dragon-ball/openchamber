@@ -4275,6 +4275,7 @@ export const dict = {
   'chat.composerStats.cacheHit': '{percent}% cached',
   'chat.composerStats.speed': '{rate} tok/s',
   'chat.composerStats.progress': '{rounds} rounds · {steps} steps',
+  'chat.runningIndicator.aria': 'Agent is running',
   'chat.composerStats.context': '{percent}% context',
   'chat.composerStats.panel.activity': 'Session stats',
   'chat.composerStats.panel.modelTime': 'Model time',

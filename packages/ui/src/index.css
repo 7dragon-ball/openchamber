@@ -2643,6 +2643,20 @@ diffs-container {
   opacity: 0;
 }
 
+@keyframes oc-running-indicator {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.animate-running-indicator {
+  background-size: 200% 100%;
+  animation: oc-running-indicator 1.5s linear infinite;
+}
+
 /* Tool titles write themselves in: a soft edge sweeps left to right and the
    text fades in behind it, about 280ms, like the per-character fade it
    replaces. One animation per title. mask-position is not composited, so each

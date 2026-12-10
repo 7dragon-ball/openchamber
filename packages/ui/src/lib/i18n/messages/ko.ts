@@ -4276,6 +4276,7 @@ export const dict: Record<I18nKey, string> = {
   'chat.composerStats.cacheHit': '캐시 {percent}%',
   'chat.composerStats.speed': '{rate} tok/s',
   'chat.composerStats.progress': '{rounds}라운드 · {steps}단계',
+  'chat.runningIndicator.aria': 'Agent가 실행 중입니다',
   'chat.composerStats.context': '컨텍스트 {percent}%',
   'chat.composerStats.panel.activity': '세션 통계',
   'chat.composerStats.panel.modelTime': '모델 시간',
