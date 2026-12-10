@@ -1166,7 +1166,7 @@ export const registerOpenCodeProxy = (app: Application, deps: OpenCodeProxyDepen
   const readUpstreamSessionProviderID = async (
     sessionID: string,
     directoryHeaders: Record<string, string> = {},
-  ): Promise<string | null> => {
+  ): Promise<{ kind: 'failed' } | { kind: 'no-model' } | { kind: 'model'; providerID: string }> => {
     try {
       const response = await fetch(buildOpenCodeUrl(`/api/session/${encodeURIComponent(sessionID)}`, ''), {
         headers: {
@@ -1177,15 +1177,17 @@ export const registerOpenCodeProxy = (app: Application, deps: OpenCodeProxyDepen
         },
         signal: AbortSignal.timeout(5_000),
       });
-      if (!response.ok) return null;
+      if (!response.ok) return { kind: 'failed' };
       const payload: unknown = await response.json().catch(() => null);
-      if (!isObject(payload)) return null;
+      if (!isObject(payload)) return { kind: 'failed' };
       const record = isObject(payload.data) ? payload.data : payload;
       const model = record.model;
-      if (!isObject(model) || !isString(model.providerID)) return null;
-      return model.providerID.trim() || null;
+      if (!isObject(model) || !isString(model.providerID)) return { kind: 'no-model' };
+      const providerID = model.providerID.trim();
+      if (!providerID) return { kind: 'no-model' };
+      return { kind: 'model', providerID };
     } catch {
-      return null;
+      return { kind: 'failed' };
     }
   };
 
@@ -1305,12 +1307,17 @@ export const registerOpenCodeProxy = (app: Application, deps: OpenCodeProxyDepen
         return;
       }
       void (async () => {
-        const upstreamProviderID = await readUpstreamSessionProviderID(sessionID, readSessionDirectoryHeaders(req));
-        if (!upstreamProviderID || isCustomerProviderAllowed(upstreamProviderID, profile).allowed) {
-          next();
+        const upstream = await readUpstreamSessionProviderID(sessionID, readSessionDirectoryHeaders(req));
+        if (upstream.kind === 'failed') {
+          res.status(503).json({ error: 'Failed to verify the session model. Try again shortly.' });
           return;
         }
-        rejectCustomerProvider(req, res);
+        const providerID = upstream.kind === 'model' ? upstream.providerID : '';
+        if (providerID && !isCustomerProviderAllowed(providerID, profile).allowed) {
+          rejectCustomerProvider(req, res);
+          return;
+        }
+        next();
       })().catch(() => next());
     });
   };
