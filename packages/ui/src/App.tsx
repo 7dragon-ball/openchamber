@@ -45,6 +45,7 @@ import { isDesktopLocalOriginActive, isDesktopShell, restartDesktopApp, invokeDe
 import { isDesktopSafeStart } from '@/lib/desktopSafeStart';
 import { runPendingDesktopHostActions } from '@/lib/desktopHostActions';
 import { runUiStateSelfHeal } from '@/lib/uiStateRecovery';
+import { migrateLegacyChatInputDrafts } from '@/lib/legacyChatDraftMigration';
 import {
   getInjectedBootOutcome,
   getBootInjectionStatus,
@@ -682,6 +683,20 @@ function App({ apis }: AppProps) {
     (window as unknown as { __openchamberAppReady?: boolean }).__openchamberAppReady = true;
     window.dispatchEvent(new Event('openchamber:app-ready'));
   }, [isInitialized, isSwitchingDirectory]);
+
+  // One-shot upgrade path: 1.x builds kept chat drafts in per-session
+  // localStorage keys; v2 keeps a per-directory envelope. Fold the legacy keys
+  // into the new envelope once the runtime is ready and remove the resolved
+  // ones; unresolvable keys stay for a later run (the effect re-runs when the
+  // runtime reconnects).
+  React.useEffect(() => {
+    if (!isInitialized || !isConnected) return;
+    migrateLegacyChatInputDrafts({
+      getRuntimeKey,
+      getCurrentDirectory: () => useDirectoryStore.getState().currentDirectory,
+      getSessionDirectory: (sessionId) => useSessionUIStore.getState().getDirectoryForSession(sessionId),
+    });
+  }, [isInitialized, isConnected]);
 
   // useEventStream replaced by SyncProvider + SyncBridge
 
