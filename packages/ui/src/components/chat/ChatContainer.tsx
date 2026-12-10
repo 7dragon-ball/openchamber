@@ -8,6 +8,7 @@ import { useSessionSelector } from '@/sync/sync-context';
 import { useSessionRecordRefresh } from '@/sync/use-sync';
 import { isCachedTranscriptRecord } from '@/sync/transcript-cache';
 import ChatEmptyState from './ChatEmptyState';
+import { AutoCompactGate } from './AutoCompactGate';
 import { type MessageListHandle } from './MessageList';
 import { useScrollShadow } from '@/components/ui/useScrollShadow';
 import { useMobileCommentComposerOwner } from './composer/comment/MobileCommentComposerContext';
@@ -378,6 +379,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
                 mobileCommentComposer={mobileCommentComposer}
                 quoteHighlights={chatQuoteHighlights}
             >
+                <AutoCompactGate />
                 <ChatQuoteHighlightLayer
                     store={chatQuoteHighlights}
                     scrollNode={scrollNode}
