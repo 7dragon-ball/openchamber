@@ -48,12 +48,15 @@ export const registerFeishuRoutes = (app: FeishuRouteApp, { feishuRuntime }: Fei
     return;
   }
 
+  const APP_SECRET_MASK = '********';
+  const maskFeishuSecret = (secret: string): string => (secret ? APP_SECRET_MASK : '');
+
   app.get('/api/feishu/config', (req, res) => {
     try {
       const config = feishuRuntime.getConfig();
       res.json({
         appId: config.appId,
-        appSecret: config.appSecret,
+        appSecret: maskFeishuSecret(config.appSecret),
         receive: config.receive,
         notifyOnCompletion: config.notifyOnCompletion,
         notifyOnError: config.notifyOnError,
@@ -67,11 +70,17 @@ export const registerFeishuRoutes = (app: FeishuRouteApp, { feishuRuntime }: Fei
 
   app.put('/api/feishu/config', (req, res) => {
     try {
-      const config = feishuRuntime.saveConfig(req.body ?? {});
+      // A masked appSecret means "keep the stored value" — the plaintext
+      // secret never round-trips through the client. saveConfig already keeps
+      // the stored secret for empty/omitted values; only strip the mask here.
+      const source = (req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}) as Record<string, unknown>;
+      const patch = { ...source };
+      if (patch.appSecret === APP_SECRET_MASK) delete patch.appSecret;
+      const config = feishuRuntime.saveConfig(patch);
       res.json({
         ok: true,
         appId: config.appId,
-        appSecret: config.appSecret,
+        appSecret: maskFeishuSecret(config.appSecret),
         receive: config.receive,
         notifyOnCompletion: config.notifyOnCompletion,
         notifyOnError: config.notifyOnError,

@@ -128,7 +128,21 @@ describe('feishu routes', () => {
     });
     expect(saved.status).toBe(200);
     expect(saved.body.configured).toBe(true);
-    expect(saved.body.appSecret).toBe('secret');
+    expect(saved.body.appSecret).toBe('********');
+
+    const readBack = await request<{ appSecret: string; configured: boolean }>('get', '/api/feishu/config');
+    expect(readBack.status).toBe(200);
+    expect(readBack.body.appSecret).toBe('********');
+    expect(readBack.body.configured).toBe(true);
+
+    // A masked round-trip must keep the stored secret, not overwrite it.
+    const maskedSave = await request<{ configured: boolean }>('put', '/api/feishu/config', {
+      appId: 'cli_x',
+      appSecret: '********',
+    });
+    expect(maskedSave.status).toBe(200);
+    expect(maskedSave.body.configured).toBe(true);
+    expect(readBack.body.appSecret).toBe('********');
 
     const test = await request<{ ok: boolean; stage: string }>('post', '/api/feishu/test', {});
     expect(test.status).toBe(200);
