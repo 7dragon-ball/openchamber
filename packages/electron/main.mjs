@@ -3998,6 +3998,36 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       await clearAppCache({ session: session.defaultSession, windows: BrowserWindow.getAllWindows() });
       return null;
 
+    case 'desktop_clear_runtime_caches': {
+      // Last-resort self-heal for a renderer blocked by stale persisted state.
+      // Clears only the Chromium caches (HTTP + V8/JIT code cache); it does NOT
+      // clear storage data or cookies, so the renderer keeps the user data it
+      // chooses to preserve and the UI session stays logged in. One attempt per
+      // window per launch: the BrowserWindow survives the renderer reload, so
+      // this guard prevents a reload loop.
+      if (browserWindow?.__ocRuntimeCacheSelfHealAttempted === true) {
+        return { cleared: false, alreadyAttempted: true };
+      }
+      if (browserWindow) {
+        browserWindow.__ocRuntimeCacheSelfHealAttempted = true;
+      }
+      try {
+        await session.defaultSession.clearCache();
+        if (typeof session.defaultSession.clearCodeCaches === 'function') {
+          await session.defaultSession.clearCodeCaches({});
+        }
+        log.warn('[electron] cleared runtime caches for UI state self-heal');
+        return { cleared: true, alreadyAttempted: false };
+      } catch (error) {
+        log.warn('[electron] runtime cache self-heal failed', error);
+        return {
+          cleared: false,
+          alreadyAttempted: false,
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
+    }
+
     case 'desktop_open_path': {
       const targetPath = typeof args.path === 'string' ? args.path.trim() : '';
       const appName = typeof args.app === 'string' ? args.app.trim() : '';

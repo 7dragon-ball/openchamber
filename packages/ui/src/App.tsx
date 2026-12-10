@@ -44,6 +44,7 @@ import { useServerAvailabilityStore } from '@/lib/serverAvailability';
 import { isDesktopLocalOriginActive, isDesktopShell, restartDesktopApp, invokeDesktop, getMiniChatRuntimeArgs, openSessionInOwningHostWindow, takePendingDesktopSessionLinks } from '@/lib/desktop';
 import { isDesktopSafeStart } from '@/lib/desktopSafeStart';
 import { runPendingDesktopHostActions } from '@/lib/desktopHostActions';
+import { runUiStateSelfHeal } from '@/lib/uiStateRecovery';
 import {
   getInjectedBootOutcome,
   getBootInjectionStatus,
@@ -445,6 +446,32 @@ function App({ apis }: AppProps) {
       setInitRetryExhausted(false);
     }
   }, [isInitialized]);
+
+  // Last-resort self-heal: when boot never completes (init retries exhausted),
+  // or an uncaught error/rejection fires before the app reports ready, clear the
+  // stale renderer state once and reload. The main process refuses a second
+  // attempt per window, so a page that is still broken after the reload falls
+  // through to the normal failure UI instead of looping.
+  React.useEffect(() => {
+    if (!isDesktopRuntime) return;
+
+    const handleBootError = () => {
+      if ((window as unknown as { __openchamberAppReady?: boolean }).__openchamberAppReady) return;
+      void runUiStateSelfHeal('boot-error');
+    };
+
+    window.addEventListener('error', handleBootError);
+    window.addEventListener('unhandledrejection', handleBootError);
+
+    if (initRetryExhausted && !isInitialized) {
+      void runUiStateSelfHeal('init-retry-exhausted');
+    }
+
+    return () => {
+      window.removeEventListener('error', handleBootError);
+      window.removeEventListener('unhandledrejection', handleBootError);
+    };
+  }, [initRetryExhausted, isDesktopRuntime, isInitialized]);
 
   React.useEffect(() => {
     if (!initRetryExhausted) return;
