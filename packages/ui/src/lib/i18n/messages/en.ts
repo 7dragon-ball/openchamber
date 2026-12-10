@@ -4272,6 +4272,25 @@ export const dict = {
   'chat.sendError.dailyLimit': 'Daily trial limit reached. Import a License to continue.',
   'chat.sendError.noModel': 'No model configured. Choose a provider and model in Settings.',
 
+  'chat.composerStats.tokens': '{count} tok',
+  'chat.composerStats.cacheHit': '{percent}% cached',
+  'chat.composerStats.speed': '{rate} tok/s',
+  'chat.composerStats.progress': '{rounds} rounds · {steps} steps',
+  'chat.composerStats.context': '{percent}% context',
+  'chat.composerStats.panel.activity': 'Session stats',
+  'chat.composerStats.panel.modelTime': 'Model time',
+  'chat.composerStats.panel.toolTime': 'Tool time',
+  'chat.composerStats.panel.outputSpeed': 'Output speed',
+  'chat.composerStats.panel.usage': 'Session usage',
+  'chat.composerStats.panel.cacheHitLabel': 'Cache hit',
+  'chat.composerStats.panel.uncachedInput': 'Uncached input',
+  'chat.composerStats.panel.cacheRead': 'Cache read',
+  'chat.composerStats.panel.cacheWrite': 'Cache write',
+  'chat.composerStats.panel.output': 'Output',
+  'chat.composerStats.panel.contextTitle': 'Context used {percent}%',
+  'chat.composerStats.panel.ofTokens': '~{used} / {window}',
+  'chat.composerStats.duration.seconds': '{value}s',
+  'chat.composerStats.duration.minutes': '{minutes}m {seconds}s',
 } as const;
 
 export type I18nKey = keyof typeof dict;

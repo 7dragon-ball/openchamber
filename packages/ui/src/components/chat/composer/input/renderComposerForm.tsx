@@ -35,6 +35,7 @@ import type { useComposerColumn } from './useComposerColumn';
 import type { useComposerAutocompleteState } from './useComposerAutocompleteState';
 import { ParallelComposerStrip } from '../../composer/parallel/ParallelComposerStrip';
 import { BtwPanel } from '../../btw/BtwPanel';
+import { ComposerTokenStats } from '../../ComposerTokenStats';
 import { ActiveEditorFileSuggestion } from '../../FileAttachment';
 import { withAttachmentChips } from '../../message/parts/attachmentCitationChips';
 import { cn } from '@/lib/utils';
@@ -552,6 +553,10 @@ export function renderComposerForm({
                 </div>
                 </div>
                 </div>
+                <ComposerTokenStats
+                    sessionId={currentSessionId}
+                    directory={currentSessionDirectoryForSync ?? currentDirectory}
+                />
                 </>
                 )}
                 {isMobile && !isBtwActive && !mobileCommentActive && (!selectionSessionId || recordingActive) ? (
