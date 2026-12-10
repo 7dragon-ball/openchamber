@@ -73,6 +73,34 @@ describe('conversation quota', () => {
     expect(quota.pendingCount()).toBe(0);
   });
 
+  test('re-reserving a committed idempotency key counts a new conversation', () => {
+    const { quota } = makeQuota();
+    quota.reserveConversation('session-1', 'msg-fixed');
+    quota.processStreamEvent(text('session-1'));
+    expect(quota.processStreamEvent(succeeded('session-1'))).toBe(true);
+    expect(quota.getQuota().started).toBe(1);
+
+    expect(quota.reserveConversation('session-1', 'msg-fixed').allowed).toBe(true);
+    quota.processStreamEvent(text('session-1'));
+    expect(quota.processStreamEvent(succeeded('session-1'))).toBe(true);
+    expect(quota.getQuota().started).toBe(2);
+  });
+
+  test('an undelivered retry reuses the pending reservation without counting twice', () => {
+    const { quota } = makeQuota();
+    const first = quota.reserveConversation('session-1', 'msg-fixed');
+    expect(first.allowed).toBe(true);
+
+    const retry = quota.reserveConversation('session-1', 'msg-fixed');
+    expect(retry.allowed).toBe(true);
+    expect(retry.reservationId).toBe(first.reservationId);
+    expect(quota.pendingCount()).toBe(1);
+
+    quota.processStreamEvent(text('session-1'));
+    expect(quota.processStreamEvent(succeeded('session-1'))).toBe(true);
+    expect(quota.getQuota().started).toBe(1);
+  });
+
   test('ignores shutdown interruptions and counts other interruptions after text', () => {
     const { quota } = makeQuota();
     quota.reserveConversation('session-shutdown');
@@ -99,7 +127,7 @@ describe('conversation quota', () => {
     expect(quota.pendingCount()).toBe(0);
   });
 
-  test('deduplicates the same message id on retry', () => {
+  test('deduplicates the same message id only while the conversation is pending', () => {
     const { quota } = makeQuota();
     quota.reserveConversation('session-retry', 'message-fixed');
     expect(quota.reserveConversation('session-retry', 'message-fixed').allowed).toBe(true);
@@ -109,8 +137,8 @@ describe('conversation quota', () => {
     quota.processStreamEvent(succeeded('session-retry'));
     expect(quota.getQuota().started).toBe(1);
 
-    expect(quota.reserveConversation('session-retry', 'message-fixed').allowed).toBe(true);
-    expect(quota.pendingCount()).toBe(0);
+    quota.reserveConversation('session-retry', 'message-fixed');
+    expect(quota.pendingCount()).toBe(1);
   });
 
   test('restores pending reservations after a restart and drops stale ones', () => {

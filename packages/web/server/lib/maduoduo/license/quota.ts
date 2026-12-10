@@ -93,7 +93,6 @@ export const createConversationQuota = ({
   logger = console,
 }: ConversationQuotaOptions) => {
   let state: QuotaState | null = null;
-  const settledKeys = new Map<string, string>();
 
   const persist = () => {
     if (!state) return;
@@ -143,7 +142,6 @@ export const createConversationQuota = ({
     }
     if (state.date !== date) {
       state = { date, started: 0, pending: [] };
-      settledKeys.clear();
     }
     return state;
   };
@@ -174,9 +172,6 @@ export const createConversationQuota = ({
       const existing = current.pending.find((entry) => entry.sessionID === normalizedSessionID && entry.id === key);
       if (existing) {
         return { allowed: true, quota: quotaOf(current), limit, reservationId: existing.id };
-      }
-      if (settledKeys.get(key) === current.date) {
-        return { allowed: true, quota: quotaOf(current), limit, reservationId: null };
       }
     }
 
@@ -220,7 +215,6 @@ export const createConversationQuota = ({
       return false;
     }
     current.started += 1;
-    settledKeys.set(reservation.id, current.date);
     persist();
     notifyChanged(current);
     return true;
