@@ -7,6 +7,7 @@ import {
     type ComposerStatsMessageRecord,
     type ContextUsageStats,
 } from '@/components/chat/composerStats/composerStatsUtils';
+import { publishSessionContextStats } from '@/lib/contextUsageStats';
 
 const THRESHOLD = 90;
 const MIN_INTERVAL_MS = 5 * 60 * 1000;
@@ -32,6 +33,8 @@ export function useAutoCompact() {
     const idleSinceRef = React.useRef<Map<string, number>>(new Map());
     const latestMessagesRef = React.useRef<ComposerStatsMessageRecord[]>(messages);
     latestMessagesRef.current = messages;
+    const currentSessionIdRef = React.useRef(currentSessionId);
+    currentSessionIdRef.current = currentSessionId;
 
     const [context, setContext] = React.useState<ContextUsageStats | null>(null);
     const aggregateTimerRef = React.useRef<number | null>(null);
@@ -73,6 +76,7 @@ export function useAutoCompact() {
             aggregateTimerRef.current = null;
         }
         setContext(null);
+        publishSessionContextStats(currentSessionId, null);
     }, [currentSessionId]);
 
     React.useEffect(() => () => {
@@ -82,6 +86,7 @@ export function useAutoCompact() {
     React.useEffect(() => {
         const applyStats = (records: ComposerStatsMessageRecord[]) => {
             const nextContext = deriveContextStats(records);
+            publishSessionContextStats(currentSessionIdRef.current, nextContext);
             setContext((prev) => {
                 if (!prev && !nextContext) return prev;
                 if (

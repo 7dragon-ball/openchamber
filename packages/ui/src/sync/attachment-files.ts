@@ -1,3 +1,11 @@
+import { useConfigStore } from "@/stores/useConfigStore"
+import { readSessionContextStats } from "@/lib/contextUsageStats"
+import { INLINE_TEXT_DEFAULT_CHARS, resolveInlineTextBudgetChars } from "@/lib/inlineTextBudget"
+import type { ChatDraftIdentity } from "@/lib/chatDraftPersistence"
+import { useSessionUIStore } from "./session-ui-store"
+
+export type ExtractBudgetOptions = { textBudgetChars?: number }
+
 type OpenCodeAttachmentMimeType =
   | "image/png"
   | "image/jpeg"
@@ -291,6 +299,7 @@ export const prepareAttachmentFile = (
 export const prepareAttachmentFiles = (
   file: File,
   reservedFilenames: Iterable<string> = [],
+  options?: ExtractBudgetOptions,
 ): PreparedAttachmentFile[] | Promise<PreparedAttachmentFile[] | undefined> | undefined => {
   if (!isDocumentAttachmentFilename(file.name)) {
     const prepared = prepareAttachmentFile(file)
@@ -299,7 +308,7 @@ export const prepareAttachmentFiles = (
   }
 
   return import("./document-attachments").then(async ({ extractDocumentAttachments }) => {
-    const extracted = await extractDocumentAttachments(file, reservedFilenames)
+    const extracted = await extractDocumentAttachments(file, reservedFilenames, options)
     if (!extracted) return
     const prepared: PreparedAttachmentFile[] = [{ file: extracted.textFile, mimeType: "text/plain" }]
     for (const image of extracted.images) {
@@ -314,4 +323,22 @@ export const prepareAttachmentFiles = (
     }
     return prepared
   })
+}
+
+// Inline-text budget for document attachments, resolved from the session the
+// attachment lands in (live context stats published by useAutoCompact; model
+// metadata fallback). Previews and other non-send callers omit the budget and
+// keep the fixed upstream limit.
+export const resolveInlineTextBudgetCharsForTarget = (target?: ChatDraftIdentity | null): number => {
+  const sessionId = target?.sessionId ?? useSessionUIStore.getState().currentSessionId
+  if (!sessionId) return INLINE_TEXT_DEFAULT_CHARS
+  const published = readSessionContextStats(sessionId)
+  if (published) {
+    return resolveInlineTextBudgetChars(published.contextWindow ?? undefined, published.used) ?? INLINE_TEXT_DEFAULT_CHARS
+  }
+  const choice = useSessionUIStore.getState().getLastUserChoice(sessionId)
+  const contextLimit = choice?.providerID && choice?.modelID
+    ? useConfigStore.getState().getModelMetadata(choice.providerID, choice.modelID)?.limit?.context
+    : undefined
+  return resolveInlineTextBudgetChars(typeof contextLimit === "number" && contextLimit > 0 ? contextLimit : undefined) ?? INLINE_TEXT_DEFAULT_CHARS
 }

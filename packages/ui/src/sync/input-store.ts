@@ -10,6 +10,7 @@ import {
   isDocumentAttachmentFilename,
   PATH_NOTE_MEDIA_TYPE,
   prepareAttachmentFiles,
+  resolveInlineTextBudgetCharsForTarget,
   savedFileNoteText,
   withRestoredPathNoteMarker,
 } from "./attachment-files"
@@ -93,8 +94,9 @@ const readFileAsDataUrl = (file: File, mime: string): Promise<string> => new Pro
 export const prepareLocalAttachments = async (
   file: File,
   reservedFilenames: Iterable<string> = [],
+  options?: { textBudgetChars?: number },
 ): Promise<AttachedFile[] | undefined> => {
-  const preparedOrPending = prepareAttachmentFiles(file, reservedFilenames)
+  const preparedOrPending = prepareAttachmentFiles(file, reservedFilenames, options)
   const preparedFiles = preparedOrPending instanceof Promise ? await preparedOrPending : preparedOrPending
   if (!preparedFiles || preparedFiles.length === 0) return
 
@@ -586,11 +588,12 @@ export const useInputStore = create<InputState>()((set, get) => ({
       }))
     }
 
+    const inlineTextBudgetChars = resolveInlineTextBudgetCharsForTarget(target)
     for (let attempt = 0; attempt < MAX_ATTACHMENT_PREPARATION_ATTEMPTS; attempt += 1) {
       const reservedFilenames = attachedFilesFor(get(), target).map((attachment) => attachment.filename)
       let attachedFiles: AttachedFile[] | undefined
       try {
-        attachedFiles = await prepareLocalAttachments(file, reservedFilenames)
+        attachedFiles = await prepareLocalAttachments(file, reservedFilenames, { textBudgetChars: inlineTextBudgetChars })
       } catch (error) {
         if (!(error instanceof HeicConversionError) || isStale()) return false
         return referencePath ? attachReference(referencePath) : holdUntilSend()
