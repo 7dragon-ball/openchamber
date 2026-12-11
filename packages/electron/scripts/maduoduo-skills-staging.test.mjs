@@ -4,10 +4,13 @@ import path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEV_SKILLS_SUBMODULE_MANAGED,
   collectSkills,
+  excludeSkills,
   mergeSkills,
   readBuildProfileId,
   resolveV1SkillsRoot,
+  selectSkills,
   stageSkills,
 } from './maduoduo-skills-staging.mjs';
 
@@ -72,6 +75,31 @@ test('stageSkills replaces the output directory with the merged skill tree', () 
   assert.equal(fs.existsSync(path.join(outputRoot, 'stale.txt')), false);
   assert.equal(fs.existsSync(path.join(outputRoot, 'git', 'SKILL.md')), true);
   assert.equal(fs.existsSync(path.join(outputRoot, 'dd-bridge', 'SKILL.md')), true);
+});
+
+test('selectSkills picks managed dev-skills entries sorted and reports missing ones', () => {
+  const root = makeRoot();
+  writeSkill(root, 'ssh-connect');
+  writeSkill(root, 'git');
+
+  assert.deepEqual(
+    selectSkills(root, ['ssh-connect', 'git'], 'dev-skills').map((skill) => skill.name),
+    ['git', 'ssh-connect'],
+  );
+  assert.throws(() => selectSkills(root, ['git', 'install'], 'dev-skills'), /Missing dev-skills skill "install"/);
+});
+
+test('excludeSkills filters submodule-managed names out of the 1.0 package skills', () => {
+  const root = makeRoot();
+  const skills = [
+    { name: 'git', source: writeSkill(root, 'git') },
+    { name: 'infographic-creator', source: writeSkill(root, 'infographic-creator') },
+  ];
+
+  assert.deepEqual(
+    excludeSkills(skills, DEV_SKILLS_SUBMODULE_MANAGED).map((skill) => skill.name),
+    ['infographic-creator'],
+  );
 });
 
 test('readBuildProfileId reads the configured profile relative to the repo root', () => {

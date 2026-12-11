@@ -4,10 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  DEV_SKILLS_SUBMODULE_MANAGED,
   collectSkills,
+  excludeSkills,
   mergeSkills,
   readBuildProfileId,
   resolveV1SkillsRoot,
+  selectSkills,
   stageSkills,
 } from './maduoduo-skills-staging.mjs';
 
@@ -15,6 +18,7 @@ const electronRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 const repoRoot = path.resolve(electronRoot, '..', '..');
 const outputRoot = path.join(electronRoot, 'resources', 'maduoduo-runtime', 'skills');
 const internalSkillsRoot = path.join(electronRoot, 'resources', 'maduoduo-internal-skills');
+const devSkillsRoot = path.join(electronRoot, 'resources', 'dev-skills');
 const defaultPackagePath = path.resolve(repoRoot, '..', 'maduoduo-installer', 'setup', 'maduoduo-darwin.tgz');
 const packagePath = process.env.MADUODUO_V1_PACKAGE
   ? path.resolve(process.env.MADUODUO_V1_PACKAGE)
@@ -34,18 +38,31 @@ const extractPackage = (archivePath, extractRoot) => {
 };
 
 const internalSkills = collectSkills(internalSkillsRoot, 'internal');
+const devSkillsDir = fs.statSync(devSkillsRoot, { throwIfNoEntry: false })?.isDirectory() === true;
+if (!devSkillsDir) {
+  throw new Error(
+    `[electron] dev-skills submodule is missing (${devSkillsRoot}). `
+    + 'Run: git submodule update --init packages/electron/resources/dev-skills',
+  );
+}
+const managedSkills = selectSkills(devSkillsRoot, DEV_SKILLS_SUBMODULE_MANAGED, 'dev-skills');
+
 const packageExists = fs.statSync(packagePath, { throwIfNoEntry: false })?.isFile() === true;
 
 if (!packageExists) {
   const profileId = readBuildProfileId({ electronRoot });
+  const merged = mergeSkills(managedSkills, internalSkills);
   if (REQUIRED_PROFILES.has(profileId)) {
     throw new Error(
       `[electron] Maduoduo 1.0 skill package is required for the ${profileId} build: ${packagePath}. `
       + 'Place it there or set MADUODUO_V1_PACKAGE to a tgz/zip package.',
     );
   }
-  stageSkills(internalSkills, outputRoot);
-  console.log(`[electron] Maduoduo 1.0 package not found (${packagePath}); staged ${internalSkills.length} internal skills only`);
+  stageSkills(merged, outputRoot);
+  console.log(
+    `[electron] Maduoduo 1.0 package not found (${packagePath}); staged ${managedSkills.length} dev-skills submodule skills `
+    + `+ ${internalSkills.length} internal skills (legacy 1.0-only skills skipped): ${outputRoot}`,
+  );
   process.exit(0);
 }
 
@@ -60,10 +77,13 @@ try {
   if (v1Skills.length === 0) {
     throw new Error(`[electron] No Maduoduo 1.0 skills found in package: ${packagePath}`);
   }
-  const v1Count = v1Skills.length;
-  const merged = mergeSkills(v1Skills, internalSkills);
+  const legacySkills = excludeSkills(v1Skills, DEV_SKILLS_SUBMODULE_MANAGED);
+  const merged = mergeSkills([...managedSkills, ...legacySkills], internalSkills);
   stageSkills(merged, outputRoot);
-  console.log(`[electron] staged ${merged.length} Maduoduo skills (${v1Count} from 1.0 package, ${internalSkills.length} internal): ${outputRoot}`);
+  console.log(
+    `[electron] staged ${merged.length} Maduoduo skills (${managedSkills.length} from dev-skills submodule, `
+    + `${legacySkills.length} from 1.0 package, ${internalSkills.length} internal): ${outputRoot}`,
+  );
 } finally {
   fs.rmSync(extractRoot, { recursive: true, force: true });
 }

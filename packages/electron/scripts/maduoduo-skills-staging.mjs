@@ -3,6 +3,15 @@ import path from 'node:path';
 
 export const SKILL_ENTRY = 'SKILL.md';
 
+export const DEV_SKILLS_SUBMODULE_MANAGED = [
+  'git',
+  'install',
+  'planning-with-files-zh',
+  'skill-creator',
+  'ssh-connect',
+  'tech-stack',
+];
+
 export const readBuildProfileId = ({ electronRoot, environment = process.env }) => {
   const profilePath = environment.MADUODUO_BUILD_CONFIG
     ? path.resolve(electronRoot, '..', '..', environment.MADUODUO_BUILD_CONFIG)
@@ -42,6 +51,21 @@ export const resolveV1SkillsRoot = (extractRoot) => {
     path.join(extractRoot, 'maduoduo', 'darwin', 'skills'),
   ];
   return candidates.find((candidate) => fs.statSync(candidate, { throwIfNoEntry: false })?.isDirectory()) ?? null;
+};
+
+export const selectSkills = (root, names, label) => {
+  return [...names].sort().map((name) => {
+    const source = path.join(root, name);
+    if (!fs.statSync(source, { throwIfNoEntry: false })?.isDirectory() || !fs.existsSync(path.join(source, SKILL_ENTRY))) {
+      throw new Error(`Missing ${label} skill "${name}" at ${root}`);
+    }
+    return { name, source };
+  });
+};
+
+export const excludeSkills = (skills, names) => {
+  const excluded = new Set(names);
+  return skills.filter((skill) => !excluded.has(skill.name));
 };
 
 export const stageSkills = (skills, outputRoot) => {
