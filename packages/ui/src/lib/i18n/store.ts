@@ -2,7 +2,8 @@ import { create } from 'zustand';
 
 import { captureRuntimeInstance } from '../runtime-switch';
 import { dict as enDict, type I18nKey } from './messages/en';
-import { DEFAULT_LOCALE, detectInitialLocale, type Locale, writeStoredLocale } from './runtime';
+import { dict as zhCNDict } from './messages/zh-CN';
+import { DEFAULT_LOCALE, PRODUCT_DEFAULT_LOCALE, detectInitialLocale, type Locale, writeStoredLocale } from './runtime';
 import { formatTemplate, type I18nParams } from './format';
 
 export type I18nDictionary = Record<I18nKey, string>;
@@ -16,7 +17,13 @@ type I18nState = {
   applyProfileLocale: (locale: Locale) => Promise<boolean>;
 };
 
-const dictionaries = new Map<Locale, I18nDictionary>([[DEFAULT_LOCALE, enDict]]);
+// 中文与英文一样静态预置：码多多默认中文，首帧不能先闪英文（1.0 两个字典都是静态导入）。
+const dictionaries = new Map<Locale, I18nDictionary>([
+  [DEFAULT_LOCALE, enDict],
+  [PRODUCT_DEFAULT_LOCALE, zhCNDict],
+]);
+
+const initialLocale = detectInitialLocale();
 
 type DictionaryImporter = (locale: Locale) => Promise<I18nDictionary>;
 
@@ -25,6 +32,7 @@ let dictionaryImporterOverride: DictionaryImporter | undefined;
 export function resetI18nDictionaryCacheForTests(): void {
   dictionaries.clear();
   dictionaries.set(DEFAULT_LOCALE, enDict);
+  dictionaries.set(PRODUCT_DEFAULT_LOCALE, zhCNDict);
 }
 
 export function setI18nDictionaryImporterForTests(importer?: DictionaryImporter): void {
@@ -135,8 +143,8 @@ export const useI18nStore = create<I18nState>()((set, get) => {
   };
 
   return {
-    locale: DEFAULT_LOCALE,
-    dictionary: enDict,
+    locale: initialLocale,
+    dictionary: dictionaries.get(initialLocale) ?? enDict,
     loadingLocale: null,
     setLocale: async (locale) => {
       const isCurrent = captureRuntimeInstance();

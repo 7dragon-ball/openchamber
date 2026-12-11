@@ -17,7 +17,7 @@ const makeRuntime = ({ metadata = {}, settings = {}, isInAutoReview, isAnyUiVisi
   const emitDesktopNotification = vi.fn(() => true);
   const broadcastUiNotification = vi.fn();
   const runtime = createNotificationTriggerRuntime({
-    readSettingsFromDisk: async () => ({ nativeNotificationsEnabled: true, notificationMode: 'always', notifyOnCompletion: true, ...settings }),
+    readSettingsFromDisk: async () => ({ nativeNotificationsEnabled: true, notificationMode: 'always', notifyOnCompletion: true, locale: 'en', ...settings }),
     prepareNotificationLastMessage: async ({ message }) => message,
     buildTemplateVariables: async () => ({}),
     extractLastMessageText: () => 'done',
@@ -308,7 +308,7 @@ describe('a machine\'s turn', () => {
       logger: { warn: () => undefined },
     });
     const runtime = createNotificationTriggerRuntime({
-      readSettingsFromDisk: async () => ({ nativeNotificationsEnabled: true, notificationMode: 'always', notifyOnCompletion: true, ...settings }),
+      readSettingsFromDisk: async () => ({ nativeNotificationsEnabled: true, notificationMode: 'always', notifyOnCompletion: true, locale: 'en', ...settings }),
       prepareNotificationLastMessage: async ({ message }) => message,
       buildTemplateVariables: async () => { clock.skew += lookupTakes; return { session_name: 'Remote work' }; },
       extractLastMessageText: () => 'done',
@@ -394,7 +394,7 @@ describe('push content in enterprise mode', () => {
     const sendPushToAllUiSessions = vi.fn(async () => undefined);
     const sendApnsToAllUiSessions = vi.fn(async () => undefined);
     const runtime = createNotificationTriggerRuntime({
-      readSettingsFromDisk: async () => ({ nativeNotificationsEnabled: true, notificationMode: 'always', notifyOnCompletion: true, ...settings }),
+      readSettingsFromDisk: async () => ({ nativeNotificationsEnabled: true, notificationMode: 'always', notifyOnCompletion: true, locale: 'en', ...settings }),
       prepareNotificationLastMessage: async ({ message }) => message,
       buildTemplateVariables: async () => ({ session_name: 'Fix the billing export' }),
       extractLastMessageText: () => 'The customer table is migrated',
@@ -784,7 +784,7 @@ describe('input-needed notification for a page that waits for an answer', () => 
     const emitDesktopNotification = vi.fn(() => true);
     const sendApnsToAllUiSessions = vi.fn(async () => undefined);
     const runtime = createNotificationTriggerRuntime({
-      readSettingsFromDisk: async () => ({ nativeNotificationsEnabled: true, notificationMode: 'always', notifyOnQuestion: true }),
+      readSettingsFromDisk: async () => ({ nativeNotificationsEnabled: true, notificationMode: 'always', notifyOnQuestion: true, locale: 'en' }),
       buildTemplateVariables: async () => ({ session_name: 'Sidebar cleanup' }),
       resolveNotificationTemplate: (template, variables) => template.replace('{last_message}', variables.last_message ?? ''),
       shouldApplyResolvedTemplateMessage: () => true,

@@ -54,11 +54,11 @@ describe('notification template locales', () => {
     expect(notificationTexts('gl-ES')).toBe(NOTIFICATION_TEXT_BY_LOCALE.gl);
   });
 
-  it('falls back to English for a tag it does not know', () => {
-    expect(normalizeNotificationLocale('')).toBe('en');
-    expect(normalizeNotificationLocale(undefined)).toBe('en');
-    expect(normalizeNotificationLocale('xx-YY')).toBe('en');
-    expect(notificationTexts('xx-YY')).toBe(NOTIFICATION_TEXT_BY_LOCALE.en);
+  it('falls back to the product language for a tag it does not know', () => {
+    expect(normalizeNotificationLocale('')).toBe('zh-CN');
+    expect(normalizeNotificationLocale(undefined)).toBe('zh-CN');
+    expect(normalizeNotificationLocale('xx-YY')).toBe('zh-CN');
+    expect(notificationTexts('xx-YY')).toBe(NOTIFICATION_TEXT_BY_LOCALE['zh-CN']);
   });
 
   it('builds the four templates from the language of the caller', () => {
