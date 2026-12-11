@@ -75,6 +75,11 @@ describe('license client runtime', () => {
     expect(missing.calls()).toBe(2);
   });
 
+  test('treats unparseable licensor stdout as invalid even on a clean exit', () => {
+    const polluted = stubRuntime(() => 'Warning: deprecation notice\n{"valid":true}');
+    expect(polluted.runtime.getStatus()).toEqual({ state: 'invalid', code: 'LICENSOR_OUTPUT_UNPARSEABLE' });
+  });
+
   test('returns fingerprint from the licensor client', () => {
     const { runtime } = stubRuntime((args) => (args[0] === 'fingerprint' ? 'device-code' : { valid: true }));
     expect(runtime.getFingerprint()).toBe('device-code');

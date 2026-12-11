@@ -129,7 +129,7 @@ export const createLicenseClientRuntime = ({
       }
       return nextStatus;
     } catch {
-      return { state: result.ok ? 'valid' : 'invalid' };
+      return { state: 'invalid', code: 'LICENSOR_OUTPUT_UNPARSEABLE' };
     }
   };
 
