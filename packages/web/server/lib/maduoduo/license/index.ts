@@ -68,8 +68,8 @@ export const createMaduoduoLicenseRuntime = ({
       return status;
     },
     importLicenseContent,
-    reserveConversation: (sessionID: string, idempotencyKey?: string | null): ReserveConversationResult => (
-      quota.reserveConversation(sessionID, idempotencyKey)
+    reserveConversation: (sessionID: string, idempotencyKey?: string | null, bodyHash?: string | null): ReserveConversationResult => (
+      quota.reserveConversation(sessionID, idempotencyKey, bodyHash)
     ),
     cancelConversation: quota.cancelConversation,
     processStreamEvent: quota.processStreamEvent,

@@ -2,6 +2,7 @@ import { createUpstreamReadSignal } from './upstream-read-signal.js';
 export { createUpstreamReadSignal, type UpstreamReadOptions } from './upstream-read-signal.js';
 import http from 'node:http';
 import https from 'node:https';
+import { createHash } from 'node:crypto';
 
 import express from 'express';
 import { applySettingsSdkScope } from './settings-sdk-scope.js';
@@ -1372,7 +1373,14 @@ export const registerOpenCodeProxy = (app: Application, deps: OpenCodeProxyDepen
       }
 
       const messageHeader = req.get('x-openchamber-message-id');
-      const reserved = licenseRuntime.reserveConversation(sessionID, isString(messageHeader) ? messageHeader : undefined);
+      const bodyHash = isObject(req.body)
+        ? createHash('sha256').update(JSON.stringify(req.body)).digest('hex')
+        : undefined;
+      const reserved = licenseRuntime.reserveConversation(
+        sessionID,
+        isString(messageHeader) ? messageHeader : undefined,
+        bodyHash,
+      );
       if (!reserved.allowed) {
         res.status(429).json({
           error: DAILY_CONVERSATION_LIMIT_REACHED,
