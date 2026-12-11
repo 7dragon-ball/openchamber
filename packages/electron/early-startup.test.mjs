@@ -21,7 +21,7 @@ mock.module('electron', () => ({
     getPrimaryDisplay: () => displays[0],
   },
 }));
-const { buildMainWindowOptions, buildRendererAdditionalArguments, buildWindowChromeOptions, resolveSplashBackgroundColor, resolveMainWindowBounds, resolveRestoredWindowBounds } = await import('./early-startup.mjs');
+const { buildMainWindowOptions, buildRendererAdditionalArguments, buildWindowChromeOptions, resolveSplashBackgroundColor, resolveMainWindowBounds, resolveRestoredWindowBounds, readPreferredLocale } = await import('./early-startup.mjs');
 const { readContextWindowState } = await import('./context-window.mjs');
 
 const originalPlatform = process.platform;
@@ -159,4 +159,12 @@ test('keeps an older maximized window on its narrow display next to a wider one'
     desktopWindowState: { x: -600, y: 0, width: 600, height: 1000, maximized: true, fullscreen: false },
   });
   expect(resolveMainWindowBounds().bounds).toEqual({ x: -600, y: 0, width: 800, height: 800 });
+});
+
+test('desktop shell prefers Chinese until a language is saved', () => {
+  writeSettings({});
+  expect(readPreferredLocale()).toBe('zh-CN');
+
+  writeSettings({ locale: 'fr' });
+  expect(readPreferredLocale()).toBe('fr');
 });

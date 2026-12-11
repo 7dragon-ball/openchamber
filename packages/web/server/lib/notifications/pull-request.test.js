@@ -27,6 +27,11 @@ describe('pull request notifications', () => {
     expect(h.apns).toHaveBeenCalledTimes(1);
     expect(h.channels).toHaveBeenCalledTimes(1);
   });
+  it('titles a pull request notification in Chinese when no language is saved', async () => {
+    const h = harness({ locale: undefined });
+    await h.runtime.notifyPullRequest({ item, event: 'merged' });
+    expect(h.native.mock.calls[0][0]).toMatchObject({ kind: 'pull-request', title: '拉取请求已合并' });
+  });
   it('respects the profile toggle for all delivery channels', async () => {
     const h = harness({ notifyOnPullRequests: false });
     await h.runtime.notifyPullRequest({ item, event: 'merged' });

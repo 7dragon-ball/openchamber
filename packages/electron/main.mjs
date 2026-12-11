@@ -1921,7 +1921,7 @@ const closeTabOrWindow = () => {
 };
 
 let menuShortcuts = {};
-let appMenuLocale = 'en';
+let appMenuLocale = normalizeMenuLocale(readPreferredLocale());
 const menuKey = (id, fallback) => menuAccelerator(menuShortcuts, id, fallback);
 
 const applyApplicationMenu = () => {
@@ -4888,7 +4888,7 @@ const buildAutoHiddenMenu = (locale = 'en') => {
   ]);
 };
 
-const { labels: contextMenuLabels, apply: setContextMenuLocale } = createContextMenuLabels();
+const { labels: contextMenuLabels, apply: setContextMenuLocale } = createContextMenuLabels(normalizeMenuLocale(readPreferredLocale()));
 
 contextMenu({
   labels: contextMenuLabels,
