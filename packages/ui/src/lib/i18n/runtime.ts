@@ -4,6 +4,10 @@ export const LOCALES = ['en', 'de', 'fr', 'nl', 'zh-CN', 'zh-TW', 'uk', 'es', 'p
 
 export const DEFAULT_LOCALE: Locale = 'en';
 
+// 兜底字典仍是英文（见 store.ts 的 eager 字典表），产品默认语言是中文：
+// 码多多 1.0 对新用户一律中文，不跟随宿主机/浏览器语言。
+export const PRODUCT_DEFAULT_LOCALE: Locale = 'zh-CN';
+
 export type LayoutDirection = 'ltr' | 'rtl';
 
 const RTL_LOCALES: ReadonlySet<Locale> = new Set<Locale>(['ar', 'he']);
@@ -155,15 +159,5 @@ export function detectInitialLocale(): Locale {
     return stored;
   }
 
-  const hostLanguage = globalThis.window?.__OPENCHAMBER_HOST_LANGUAGE__;
-  if (hostLanguage) {
-    return normalizeLocale(hostLanguage);
-  }
-
-  for (const language of globalThis.window?.navigator.languages ?? []) {
-    const locale = supportedLocale(language);
-    if (locale) return locale;
-  }
-
-  return DEFAULT_LOCALE;
+  return PRODUCT_DEFAULT_LOCALE;
 }

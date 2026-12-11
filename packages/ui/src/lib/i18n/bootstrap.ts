@@ -1,4 +1,4 @@
-import { LOCALE_STORAGE_KEY, normalizeLocale, type Locale } from './runtime';
+import { LOCALE_STORAGE_KEY, PRODUCT_DEFAULT_LOCALE, normalizeLocale, type Locale } from './runtime';
 
 type BootstrapMessages = {
   startingApi: string;
@@ -404,18 +404,18 @@ const BOOTSTRAP_MESSAGES: Record<Locale, BootstrapMessages> = {
 
 export const readStoredLocaleForBootstrap = (): Locale => {
   if (typeof window === 'undefined') {
-    return 'en';
+    return PRODUCT_DEFAULT_LOCALE;
   }
 
   try {
     const raw = window.localStorage.getItem(LOCALE_STORAGE_KEY);
     if (!raw) {
-      return 'en';
+      return PRODUCT_DEFAULT_LOCALE;
     }
 
     const parsed = JSON.parse(raw) as { locale?: unknown };
-    return typeof parsed.locale === 'string' ? normalizeLocale(parsed.locale) : 'en';
+    return typeof parsed.locale === 'string' ? normalizeLocale(parsed.locale) : PRODUCT_DEFAULT_LOCALE;
   } catch {
-    return 'en';
+    return PRODUCT_DEFAULT_LOCALE;
   }
 };

@@ -2,6 +2,7 @@ export type PullRequestNotificationEvent = 'merged' | 'closed' | 'removed' | 'ch
 
 interface PullRequestNotificationTitles {
   en: Record<PullRequestNotificationEvent, string>;
+  'zh-CN': Record<PullRequestNotificationEvent, string>;
   [locale: string]: Record<PullRequestNotificationEvent, string> | undefined;
 }
 
@@ -25,4 +26,4 @@ const titles: PullRequestNotificationTitles = {
   gl: { merged: 'Pull request fusionada', closed: 'Pull request pechada', removed: 'A pull request xa non agarda a fusión', 'checks-failed': 'Fallaron as comprobacións da pull request' },
 };
 
-export const pullRequestNotificationTitle = (locale: string, event: PullRequestNotificationEvent) => (titles[locale] ?? titles.en)[event];
+export const pullRequestNotificationTitle = (locale: string, event: PullRequestNotificationEvent) => (titles[locale] ?? titles['zh-CN'])[event];

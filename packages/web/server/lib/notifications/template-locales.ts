@@ -393,7 +393,7 @@ export const NOTIFICATION_TEXT_BY_LOCALE = {
   gl,
 };
 
-const DEFAULT_NOTIFICATION_LOCALE = 'en';
+const DEFAULT_NOTIFICATION_LOCALE = 'zh-CN';
 
 const TURN_NOTIFICATION_TITLES = {
   en: { workDone: 'Work looks done', waitingOnYou: 'Waiting on you' },

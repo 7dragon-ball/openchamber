@@ -129,7 +129,7 @@ export const readThemeSource = () => {
 
 export const readPreferredLocale = () => {
   const settings = { ...readSettingsRoot(), ...readPreferencesValues() };
-  return typeof settings.locale === 'string' ? settings.locale : 'en';
+  return typeof settings.locale === 'string' ? settings.locale : 'zh-CN';
 };
 
 export const getWindowIconPath = () => {

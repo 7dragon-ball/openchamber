@@ -1089,12 +1089,12 @@ export const roleMenuItem = (locale, role, key) => (
   normalizeMenuLocale(locale) === 'en' ? { role } : { role, label: menuLabel(locale, key) }
 );
 
-export const createContextMenuLabels = () => {
+export const createContextMenuLabels = (initialLocale = 'en') => {
   const labels = {};
   const apply = (locale) => {
     for (const key of Object.keys(labels)) delete labels[key];
     Object.assign(labels, CONTEXT_MENU_LABEL_DICTIONARIES[normalizeMenuLocale(locale)]);
   };
-  apply('en');
+  apply(initialLocale);
   return { labels, apply };
 };

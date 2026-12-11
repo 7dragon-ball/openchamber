@@ -76,6 +76,15 @@ test('createContextMenuLabels starts in English and applies locale dictionaries'
   assert.equal(labels.copy, '&Copy');
 });
 
+test('createContextMenuLabels can start in the product locale', () => {
+  const { labels, apply } = createContextMenuLabels('zh-CN');
+  assert.equal(labels.copy, '复制');
+  assert.equal(labels.selectAll, '全选');
+
+  apply('en');
+  assert.equal(labels.copy, '&Copy');
+});
+
 test('roleMenuItem keeps Electron role labels in English and translates other locales', () => {
   assert.deepEqual(roleMenuItem('en', 'quit', 'quit'), { role: 'quit' });
   assert.deepEqual(roleMenuItem('xx', 'hide', 'hide'), { role: 'hide' });

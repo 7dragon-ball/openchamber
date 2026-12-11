@@ -22,15 +22,15 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const dictionaryFor = (locale: Locale): I18nDictionary => ({ ...defaultDictionary, 'common.language.french': `French in ${locale}` });
 
-// Startup reads the browser's language through `window`, as it does in a browser.
-const withBrowserLanguage = async (locale: Locale, run: (storage: Map<string, string>) => Promise<void>) => {
+// Startup reads the saved choice through `window`; without one the product language applies.
+const withStoredLocale = async (locale: Locale | undefined, run: (storage: Map<string, string>) => Promise<void>) => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const storage = new Map<string, string>();
+  if (locale) storage.set(LOCALE_STORAGE_KEY, JSON.stringify({ locale }));
   Object.defineProperty(globalThis, 'window', {
     configurable: true,
     writable: true,
     value: {
-      __OPENCHAMBER_HOST_LANGUAGE__: locale,
       localStorage: {
         getItem: (key: string) => storage.get(key) ?? null,
         setItem: (key: string, value: string) => storage.set(key, value),
@@ -138,15 +138,17 @@ describe('i18n store', () => {
     }
   });
 
-  test('startup in the already active English leaves the browser preference unset', async () => {
-    await withBrowserLanguage('en', async (storage) => {
+  test('startup in the already active Chinese leaves the browser preference unset', async () => {
+    await withStoredLocale(undefined, async (storage) => {
+      useI18nStore.setState({ locale: 'zh-CN', dictionary: defaultDictionary, loadingLocale: null });
       useI18nStore.getState().restoreLocale();
       await settle();
-      expect(useI18nStore.getState().locale).toBe('en');
+      expect(useI18nStore.getState().locale).toBe('zh-CN');
+      expect(useI18nStore.getState().loadingLocale).toBeNull();
       expect(storage.has(LOCALE_STORAGE_KEY)).toBe(false);
 
-      expect(await useI18nStore.getState().setLocale('en')).toBe(true);
-      expect(JSON.parse(storage.get(LOCALE_STORAGE_KEY) ?? '{}')).toEqual({ locale: 'en' });
+      expect(await useI18nStore.getState().setLocale('zh-CN')).toBe(true);
+      expect(JSON.parse(storage.get(LOCALE_STORAGE_KEY) ?? '{}')).toEqual({ locale: 'zh-CN' });
     });
   });
 
@@ -155,7 +157,7 @@ describe('i18n store', () => {
       const startup = deferred<I18nDictionary>();
       setI18nDictionaryImporterForTests((locale) => (locale === 'ar' ? startup.promise : Promise.resolve(dictionaryFor(locale))));
 
-      await withBrowserLanguage('ar', async (storage) => {
+      await withStoredLocale('ar', async (storage) => {
         useI18nStore.getState().restoreLocale();
         expect(useI18nStore.getState().loadingLocale).toBe('ar');
 
@@ -181,7 +183,7 @@ describe('i18n store', () => {
       console.error = () => {};
 
       try {
-        await withBrowserLanguage('ar', async (storage) => {
+        await withStoredLocale('ar', async (storage) => {
           useI18nStore.getState().restoreLocale();
 
           expect(await useI18nStore.getState().applyProfileLocale('fr')).toBe(false);
