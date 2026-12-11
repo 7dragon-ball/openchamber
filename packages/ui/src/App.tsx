@@ -4,6 +4,7 @@ import { startDiagnosticCapture } from '@/lib/diagnostics/capture';
 import { AppStartupOverlay } from '@/components/ui/AppStartupOverlay';
 import { WindowLayout } from '@/components/layout/WindowLayout';
 import { AppLinkConfirmDialog } from '@/components/chat/AppLinkConfirmDialog';
+import { ConflictManagerDialog } from '@maduoduo/ui/components/git/ConflictManagerDialog';
 import { SnippetQuickCreateDialog } from '@/components/snippets/SnippetQuickCreateDialog';
 import { GlobalQuestionDialogs } from '@/components/layout/GlobalQuestionDialogs';
 import { OpenCodeTrustDialog } from '@/components/projects/OpenCodeTrustDialog';
@@ -43,6 +44,8 @@ import { useServerAvailabilityStore } from '@/lib/serverAvailability';
 import { isDesktopLocalOriginActive, isDesktopShell, restartDesktopApp, invokeDesktop, getMiniChatRuntimeArgs, openSessionInOwningHostWindow, takePendingDesktopSessionLinks } from '@/lib/desktop';
 import { isDesktopSafeStart } from '@/lib/desktopSafeStart';
 import { runPendingDesktopHostActions } from '@/lib/desktopHostActions';
+import { runUiStateSelfHeal } from '@/lib/uiStateRecovery';
+import { migrateLegacyChatInputDrafts } from '@/lib/legacyChatDraftMigration';
 import {
   getInjectedBootOutcome,
   getBootInjectionStatus,
@@ -445,6 +448,32 @@ function App({ apis }: AppProps) {
     }
   }, [isInitialized]);
 
+  // Last-resort self-heal: when boot never completes (init retries exhausted),
+  // or an uncaught error/rejection fires before the app reports ready, clear the
+  // stale renderer state once and reload. The main process refuses a second
+  // attempt per window, so a page that is still broken after the reload falls
+  // through to the normal failure UI instead of looping.
+  React.useEffect(() => {
+    if (!isDesktopRuntime) return;
+
+    const handleBootError = () => {
+      if ((window as unknown as { __openchamberAppReady?: boolean }).__openchamberAppReady) return;
+      void runUiStateSelfHeal('boot-error');
+    };
+
+    window.addEventListener('error', handleBootError);
+    window.addEventListener('unhandledrejection', handleBootError);
+
+    if (initRetryExhausted && !isInitialized) {
+      void runUiStateSelfHeal('init-retry-exhausted');
+    }
+
+    return () => {
+      window.removeEventListener('error', handleBootError);
+      window.removeEventListener('unhandledrejection', handleBootError);
+    };
+  }, [initRetryExhausted, isDesktopRuntime, isInitialized]);
+
   React.useEffect(() => {
     if (!initRetryExhausted) return;
 
@@ -654,6 +683,20 @@ function App({ apis }: AppProps) {
     (window as unknown as { __openchamberAppReady?: boolean }).__openchamberAppReady = true;
     window.dispatchEvent(new Event('openchamber:app-ready'));
   }, [isInitialized, isSwitchingDirectory]);
+
+  // One-shot upgrade path: 1.x builds kept chat drafts in per-session
+  // localStorage keys; v2 keeps a per-directory envelope. Fold the legacy keys
+  // into the new envelope once the runtime is ready and remove the resolved
+  // ones; unresolvable keys stay for a later run (the effect re-runs when the
+  // runtime reconnects).
+  React.useEffect(() => {
+    if (!isInitialized || !isConnected) return;
+    migrateLegacyChatInputDrafts({
+      getRuntimeKey,
+      getCurrentDirectory: () => useDirectoryStore.getState().currentDirectory,
+      getSessionDirectory: (sessionId) => useSessionUIStore.getState().getDirectoryForSession(sessionId),
+    });
+  }, [isInitialized, isConnected]);
 
   // useEventStream replaced by SyncProvider + SyncBridge
 
@@ -886,6 +929,7 @@ function App({ apis }: AppProps) {
                   <SnippetQuickCreateDialog />
                   <GlobalQuestionDialogs />
                   <OpenCodeTrustDialog />
+                  <ConflictManagerDialog />
                   <ConfigUpdateOverlay />
                   <AboutDialogWrapper />
                   {showMemoryDebug && (

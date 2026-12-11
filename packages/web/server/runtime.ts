@@ -121,6 +121,10 @@ import { createMemoryDreaming, isMemorySyncReconciled } from './lib/agent-memory
 import { isAutoModel, JEV_BACKGROUND_TIMEOUT_MS } from './lib/routing/defaults.js';
 import { createMessageSearchRuntime } from './lib/message-search/runtime.js';
 import { applyOwnedArchiveState } from './lib/opencode/proxy.js';
+import { getMaduoduoBuildProfile } from './lib/maduoduo/customer-provider-policy.js';
+import { createCommunityRuntime, parsePermissionEvent } from './lib/maduoduo/community-runtime.js';
+import type { CommunityRuntime } from './lib/maduoduo/community-runtime.js';
+import { createMaduoduoLicenseRuntime } from './lib/maduoduo/license/index.js';
 import { createScheduledTasksRuntime } from './lib/scheduled-tasks/runtime.js';
 import { createRunCheckCommand } from './lib/scheduled-tasks/run-check.js';
 import { createReadSessionDefaults, resolveSessionDefaults } from './lib/scheduled-tasks/session-defaults.js';
@@ -1032,6 +1036,8 @@ const extensionNotificationChannels = createExtensionNotificationChannels({
   isAnyUiVisible,
 });
 
+let communityRuntime: CommunityRuntime | null = null;
+
 const notificationTriggerRuntime = createNotificationTriggerRuntime({
   readSettingsFromDisk,
   prepareNotificationLastMessage,
@@ -1054,6 +1060,16 @@ const notificationTriggerRuntime = createNotificationTriggerRuntime({
   getSpacesHost: () => spacesHost, openRemoteFetch: openMachineFetch, gateTurnPush: gateMachinePush, subscribeRemoteTurnEnds: subscribeMachineTurnEnds,
   isInAutoReview: (sessionId, turnEndedAt) => autoReviewRuntime.speaksFor(sessionId, turnEndedAt),
   deliverToExtensionChannels: (delivery) => extensionNotificationChannels.deliver(delivery),
+  shouldSendFeishuCompletion: async (sessionId, directory) => Boolean(communityRuntime?.feishu.shouldSendCompletion())
+    && Boolean(await communityRuntime?.dd.shouldNotifyFeishuSession(sessionId, directory)),
+  sendFeishuCompletion: async (payload) => {
+    await communityRuntime?.feishu.sendCompletion(payload);
+  },
+  shouldSendFeishuError: async (sessionId, directory) => Boolean(communityRuntime?.feishu.shouldSendError())
+    && Boolean(await communityRuntime?.dd.shouldNotifyFeishuSession(sessionId, directory)),
+  sendFeishuError: async (payload) => {
+    await communityRuntime?.feishu.sendError(payload);
+  },
 });
 
 const maybeSendPushForTrigger: typeof notificationTriggerRuntime.maybeSendPushForTrigger = (...args) => notificationTriggerRuntime.maybeSendPushForTrigger(...args);
@@ -1219,6 +1235,23 @@ const globalMessageStreamHub = createGlobalMessageStreamHub({
   upstreamStallTimeoutMs: getUpstreamStallTimeoutMs,
   deltaCoalesceWindowMs: resolveDeltaCoalesceWindowMs(),
 });
+
+const maduoduoLicenseRuntime = getMaduoduoBuildProfile() === 'internal'
+  ? null
+  : createMaduoduoLicenseRuntime({
+    stateDir: OPENCHAMBER_USER_CONFIG_ROOT,
+    executablePath: process.env.MADUODUO_LICENSOR_CLIENT,
+    onLicenseUpdated: (snapshot) => broadcastOpenChamberUiEvent({
+      type: 'openchamber:license-updated',
+      properties: snapshot,
+    }),
+  });
+
+if (maduoduoLicenseRuntime) {
+  globalMessageStreamHub.subscribeEvent((event) => {
+    maduoduoLicenseRuntime.processStreamEvent(event.payload, event.translated());
+  });
+}
 
 const sessionIndexRuntime = createSessionIndexRuntime({ buildOpenCodeUrl, getOpenCodeAuthHeaders, globalEventHub: globalMessageStreamHub, hiddenSessions, readArchiveOverlay: () => openChamberSessionService.archiveStore.getAll({ requireComplete: true }) });
 const routingRuntime = createRoutingRuntime({
@@ -1557,6 +1590,7 @@ const serverUtilsRuntime = createServerUtilsRuntime({
   openCodeTrust,
   mcpOAuthSignIn,
   registerAccountActivation: (app) => registerProviderAccountRoutes(app, providerAccounts),
+  licenseRuntime: maduoduoLicenseRuntime,
   readWorktreeBootstrapStatus: (directory) => getWorktreeBootstrapGateStatus(directory, { bootstrapStore: worktreeBootstrapStore }),
   chatsRoot: OPENCHAMBER_CHATS_DIR,
   getSessionDirectoryCanonicalizer,
@@ -2288,6 +2322,7 @@ const gracefulShutdownRuntime = createGracefulShutdownRuntime({
   getRelayService: () => relayServiceInstance, getServerAccount: () => serverAccount,
   getRelayReconcileTimer: () => relayReconcileTimer,
   getSpacesHost: () => spacesHost,
+  getCommunityRuntime: () => communityRuntime,
   stopFolderWatches: async () => { await accountSync.stop(); stopEnterprisePolicyWatch(); featureRoutesRuntime.stopFolderWatches(); await managedConfigRuntime?.close(); },
 });
 
@@ -2677,6 +2712,33 @@ async function main(options: WebUiServerOptions = {}) {
   const { tunnelService, startTunnelWithNormalizedRequest } = tunnelRuntimeContext;
   tunnelRuntimeContextHolder = tunnelRuntimeContext;
 
+  communityRuntime = createCommunityRuntime({
+    dataDir: OPENCHAMBER_DATA_DIR,
+    buildOpenCodeUrl,
+    getOpenCodeAuthHeaders,
+    getDefaultModel: async () => {
+      try {
+        const settings = await readSettingsFromDisk();
+        return isString(settings?.defaultModel) ? settings.defaultModel.trim() : '';
+      } catch {
+        return '';
+      }
+    },
+    getPublicBaseUrl: () => process.env.OPENCHAMBER_PUBLIC_URL || tunnelRuntimeContextHolder?.tunnelService?.getPublicUrl?.() || '',
+    isSessionAutoAccepting: async (sessionId, directory) => {
+      const mode = await permissionAutoAcceptRuntime.effectiveMode(sessionId, directory ?? '');
+      return mode === 'safety' || mode === 'auto';
+    },
+  });
+  globalMessageStreamHub.subscribeEvent((event) => {
+    for (const translated of event.translated()) {
+      if (translated.type !== 'permission.asked') continue;
+      const request = parsePermissionEvent(translated.properties);
+      if (!request) continue;
+      void communityRuntime?.handlePermissionAsked(request, event.directory || undefined);
+    }
+  });
+
   const relayService = createRelayService({
     crypto,
     readSettingsFromDiskMigrated,
@@ -2862,6 +2924,10 @@ async function main(options: WebUiServerOptions = {}) {
     workflowRuntime,
   });
   void extensionServiceLifetime.reconcile();
+
+  app.use('/api/dd', express.json({ limit: '32kb' }));
+  app.use('/api/feishu', express.json({ limit: '64kb' }));
+  communityRuntime?.registerRoutes(app);
 
   guestSurfaceRuntime = createGuestSurfaceRuntime({
     server,

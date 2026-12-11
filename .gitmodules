@@ -1,0 +1,3 @@
+[submodule "packages/electron/resources/dev-skills"]
+	path = packages/electron/resources/dev-skills
+	url = git@gitcode.com:dragon-ball/dev-skills.git

@@ -1301,6 +1301,7 @@ const localServerPaths = () => ({
   distDir: resolveWebDistDir(),
   registryId: desktopManagedProcessRegistryId(app),
   opencodeCwd: resolveManagedOpenCodeCwd({ env: process.env, homedir: () => os.homedir() }),
+  isPackaged: app.isPackaged,
   builtInExtensionsDir: app.isPackaged
     ? path.join(app.getAppPath().endsWith('.asar') ? `${app.getAppPath()}.unpacked` : app.getAppPath(), 'node_modules/@openchamber/web/build/server/built-in-extensions')
     : undefined,
@@ -1402,6 +1403,33 @@ const spawnLocalServer = async () => {
     attachedToRunningService = true;
     applyApplicationMenu();
   }
+  try {
+    const { migrateLegacyOpenCodeProviders } = await import('@openchamber/web/server/lib/maduoduo/legacy-provider-migration.js');
+    const legacyProviderMigration = migrateLegacyOpenCodeProviders();
+    if (legacyProviderMigration.migrated) {
+      log.info('[electron] Migrated legacy OpenCode providers', legacyProviderMigration);
+    }
+  } catch (error) {
+    log.warn('[electron] Legacy OpenCode provider migration failed', error);
+  }
+
+  if (app.isPackaged) {
+    try {
+      const { installBundledMaduoduoRuntime } = await import('@openchamber/web/server/lib/maduoduo/runtime-install.js');
+      const runtime = installBundledMaduoduoRuntime({ resourcesPath: process.resourcesPath });
+      log.info('[electron] Maduoduo runtime installed', {
+        opencodeBinary: runtime.opencodeBinary,
+        bundledVersion: runtime.bundledVersion,
+        previousVersion: runtime.previousVersion,
+        alreadyCurrent: runtime.alreadyCurrent,
+        databaseBackupDir: runtime.databaseBackupDir,
+        legacyServices: runtime.legacyServices,
+      });
+    } catch (error) {
+      log.error('[electron] Maduoduo runtime installation failed; continuing with OpenCode detection', error);
+    }
+  }
+
   const handle = serverServiceEnabled() ? await startServerService(config) : await startEmbeddedServer(config);
   reconcileMacLoginItem();
   const url = buildLocalUrl(handle.getPort());
@@ -3969,6 +3997,36 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
     case 'desktop_clear_cache':
       await clearAppCache({ session: session.defaultSession, windows: BrowserWindow.getAllWindows() });
       return null;
+
+    case 'desktop_clear_runtime_caches': {
+      // Last-resort self-heal for a renderer blocked by stale persisted state.
+      // Clears only the Chromium caches (HTTP + V8/JIT code cache); it does NOT
+      // clear storage data or cookies, so the renderer keeps the user data it
+      // chooses to preserve and the UI session stays logged in. One attempt per
+      // window per launch: the BrowserWindow survives the renderer reload, so
+      // this guard prevents a reload loop.
+      if (browserWindow?.__ocRuntimeCacheSelfHealAttempted === true) {
+        return { cleared: false, alreadyAttempted: true };
+      }
+      if (browserWindow) {
+        browserWindow.__ocRuntimeCacheSelfHealAttempted = true;
+      }
+      try {
+        await session.defaultSession.clearCache();
+        if (typeof session.defaultSession.clearCodeCaches === 'function') {
+          await session.defaultSession.clearCodeCaches({});
+        }
+        log.warn('[electron] cleared runtime caches for UI state self-heal');
+        return { cleared: true, alreadyAttempted: false };
+      } catch (error) {
+        log.warn('[electron] runtime cache self-heal failed', error);
+        return {
+          cleared: false,
+          alreadyAttempted: false,
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
+    }
 
     case 'desktop_open_path': {
       const targetPath = typeof args.path === 'string' ? args.path.trim() : '';

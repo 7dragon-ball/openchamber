@@ -5,7 +5,7 @@ import type { useComposerLanguage } from './useComposerLanguage';
 import type { useComposerDraftText } from './useComposerDraftText';
 import React from 'react';
 import { prepareLocalAttachments } from '@/sync/input-store';
-import { isReadOnSendMentionFilename } from '@/sync/attachment-files';
+import { isReadOnSendMentionFilename, resolveInlineTextBudgetCharsForTarget } from '@/sync/attachment-files';
 import type { AttachedFile } from '@/stores/types/sessionTypes';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { runtimeFetch } from '@/lib/runtime-fetch';
@@ -167,7 +167,7 @@ export function useComposerMentionAttachments({
                     const sourceBlob = await response.blob();
                     if (getRuntimeKey() !== runtimeKey) return { status: 'runtime-changed' };
                     const source = new File([sourceBlob], mention.filename);
-                    const converted = await prepareLocalAttachments(source, reservedFilenames);
+                    const converted = await prepareLocalAttachments(source, reservedFilenames, { textBudgetChars: resolveInlineTextBudgetCharsForTarget() });
                     if (!converted || converted.length === 0) throw new Error(`Failed to prepare ${mention.filename}`);
                     if (getRuntimeKey() !== runtimeKey) return { status: 'runtime-changed' };
                     prepared.set(mention.serverPath, converted);

@@ -1,3 +1,8 @@
+import { INLINE_TEXT_DEFAULT_CHARS, readPublishedSessionContext, resolveInlineTextBudgetChars } from "@/lib/inlineTextBudget"
+import type { ChatDraftIdentity } from "@/lib/chatDraftPersistence"
+
+export type ExtractBudgetOptions = { textBudgetChars?: number }
+
 type OpenCodeAttachmentMimeType =
   | "image/png"
   | "image/jpeg"
@@ -291,6 +296,7 @@ export const prepareAttachmentFile = (
 export const prepareAttachmentFiles = (
   file: File,
   reservedFilenames: Iterable<string> = [],
+  options?: ExtractBudgetOptions,
 ): PreparedAttachmentFile[] | Promise<PreparedAttachmentFile[] | undefined> | undefined => {
   if (!isDocumentAttachmentFilename(file.name)) {
     const prepared = prepareAttachmentFile(file)
@@ -299,7 +305,7 @@ export const prepareAttachmentFiles = (
   }
 
   return import("./document-attachments").then(async ({ extractDocumentAttachments }) => {
-    const extracted = await extractDocumentAttachments(file, reservedFilenames)
+    const extracted = await extractDocumentAttachments(file, reservedFilenames, options)
     if (!extracted) return
     const prepared: PreparedAttachmentFile[] = [{ file: extracted.textFile, mimeType: "text/plain" }]
     for (const image of extracted.images) {
@@ -314,4 +320,25 @@ export const prepareAttachmentFiles = (
     }
     return prepared
   })
+}
+
+// Inline-text budget for document attachments, resolved from the session the
+// attachment lands in (live context stats published by useAutoCompact; model
+// metadata fallback). Previews and other non-send callers omit the budget and
+// keep the fixed upstream limit.
+// Inline-text budget for document attachments, resolved from the session the
+// attachment lands in. The live context stats are published by useAutoCompact
+// (same deriveContextStats source as the stats bar); sessions without stats
+// (fresh chats, previews, non-app runtimes) keep the fixed upstream limit.
+// Deliberately pure and synchronous: importing UI stores here pulled the
+// config-store cluster into input-store's boot-time module evaluation and
+// broke useDirectoryStore's init order (TDZ white screen on startup).
+export const resolveInlineTextBudgetCharsForTarget = (target?: ChatDraftIdentity | null): number => {
+  const published = readPublishedSessionContext()
+  if (!published) return INLINE_TEXT_DEFAULT_CHARS
+  const sessionId = target?.sessionId ?? published.sessionId
+  if (sessionId !== published.sessionId) return INLINE_TEXT_DEFAULT_CHARS
+  const stats = published.stats
+  if (!stats) return INLINE_TEXT_DEFAULT_CHARS
+  return resolveInlineTextBudgetChars(stats.contextWindow ?? undefined, stats.used) ?? INLINE_TEXT_DEFAULT_CHARS
 }

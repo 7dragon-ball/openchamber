@@ -1,4 +1,5 @@
 import { unzip, unzipSync, type UnzipFileInfo, type Unzipped } from "fflate"
+import { cjkAwareCharLimit, TEXT_BUDGET_FLOOR_CHARS, TEXT_TOTAL_MAX_CHARS } from "@/lib/inlineTextBudget"
 
 const MAX_ARCHIVE_BYTES = 20 * 1024 * 1024
 const MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024
@@ -798,10 +799,16 @@ const extractDocumentText = (extension: string, archive: Unzipped, images: Embed
   }
 }
 
-const boundExtractedText = (text: string, imageFilenames: Set<string>): string => {
-  if (text.length <= MAX_EXTRACTED_TEXT_CHARS) return text
+const boundExtractedText = (text: string, imageFilenames: Set<string>, textBudgetChars?: number): string => {
+  // Without an explicit budget (previews, ad-hoc extraction) the fixed upstream
+  // limit applies; document-attachment extraction passes the model-context-aware
+  // budget (lib/inlineTextBudget) so a document cannot overflow a small window.
+  const limit = textBudgetChars === undefined
+    ? MAX_EXTRACTED_TEXT_CHARS
+    : cjkAwareCharLimit(Math.max(TEXT_BUDGET_FLOOR_CHARS, Math.min(textBudgetChars, TEXT_TOTAL_MAX_CHARS)), text)
+  if (text.length <= limit) return text
 
-  let end = MAX_EXTRACTED_TEXT_CHARS - TEXT_TRUNCATION_NOTICE.length
+  let end = limit - TEXT_TRUNCATION_NOTICE.length
   const lastOpenBracket = text.lastIndexOf("[", end - 1)
   const lastCloseBracket = text.lastIndexOf("]", end - 1)
   if (lastOpenBracket > lastCloseBracket) {
@@ -821,6 +828,7 @@ const citedImageFilenames = (text: string): Set<string> => {
 export const extractDocumentAttachments = async (
   file: File,
   reservedFilenames: Iterable<string> = [],
+  options?: { textBudgetChars?: number },
 ): Promise<ExtractedDocumentAttachments | undefined> => {
   const extension = extensionOf(file.name)
   if (!OFFICE_EXTENSIONS.has(extension)) return
@@ -830,7 +838,7 @@ export const extractDocumentAttachments = async (
   if (!text) return
   const extractedImages = images.all()
   const imageFilenames = new Set(extractedImages.map((image) => image.name))
-  const boundedText = boundExtractedText(text, imageFilenames)
+  const boundedText = boundExtractedText(text, imageFilenames, options?.textBudgetChars)
   const citations = citedImageFilenames(boundedText)
   return {
     textFile: new File([boundedText], file.name, { type: "text/plain" }),

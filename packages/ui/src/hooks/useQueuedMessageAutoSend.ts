@@ -12,6 +12,10 @@ import { getRuntimeKey } from '@/lib/runtime-switch';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { createInputHistorySubmission } from '@/stores/useInputHistoryStore';
 import { buildSkillMentionInstruction } from '@/lib/skillMentionInstruction';
+import { isQuickPushCardPinned, useGitQuickPushStore } from '@maduoduo/ui/stores/useGitQuickPushStore';
+import { toast } from '@/components/ui';
+import { useI18n } from '@/lib/i18n';
+import { OpencodeApiError } from '@/lib/opencode/client';
 
 type SessionStatusType = 'idle' | 'busy' | 'retry';
 
@@ -206,6 +210,7 @@ export const resolveQueuedSessionStatusType = (
 };
 
 export function useQueuedMessageAutoSend(enabledOrOptions?: boolean | { enabled?: boolean }) {
+  const { t } = useI18n();
   const enabled = typeof enabledOrOptions === 'boolean' ? enabledOrOptions : (enabledOrOptions?.enabled ?? true);
   const queuedMessages = useMessageQueueStore((state) => state.queuedMessages);
   const sessionStatusRecord = useDirectorySync((state) => state.session_status);
@@ -255,6 +260,11 @@ export function useQueuedMessageAutoSend(enabledOrOptions?: boolean | { enabled?
       const abortHoldUntil = getAbortHoldUntil(sessionId);
       if (abortHoldUntil !== null) {
         retryScheduler.schedule(abortHoldUntil);
+        return;
+      }
+
+      const quickPushTask = useGitQuickPushStore.getState().tasks[sessionId];
+      if (quickPushTask && isQuickPushCardPinned(quickPushTask.stage)) {
         return;
       }
 
@@ -310,6 +320,14 @@ export function useQueuedMessageAutoSend(enabledOrOptions?: boolean | { enabled?
           failures,
           nextAttemptAt,
         });
+        const blockedStatus = error instanceof OpencodeApiError
+          ? error.status
+          : error instanceof Error && error.cause instanceof OpencodeApiError
+            ? error.cause.status
+            : undefined;
+        if (failures === 1 && blockedStatus === 429) {
+          toast.error(t('chat.sendError.dailyLimit'));
+        }
         retryScheduler.schedule(nextAttemptAt);
       } finally {
         inFlightSessionsRef.current.delete(inFlightKey);
@@ -341,5 +359,5 @@ export function useQueuedMessageAutoSend(enabledOrOptions?: boolean | { enabled?
     });
 
     previousStatusRef.current = nextStatusMap;
-  }, [enabled, queuedMessages, sessionStatusRecord, trailingMessageSignature, currentDirectory, retryTick, retryScheduler]);
+  }, [enabled, queuedMessages, sessionStatusRecord, trailingMessageSignature, currentDirectory, retryTick, retryScheduler, t]);
 }

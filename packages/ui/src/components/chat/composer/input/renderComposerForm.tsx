@@ -35,6 +35,7 @@ import type { useComposerColumn } from './useComposerColumn';
 import type { useComposerAutocompleteState } from './useComposerAutocompleteState';
 import { ParallelComposerStrip } from '../../composer/parallel/ParallelComposerStrip';
 import { BtwPanel } from '../../btw/BtwPanel';
+import { ComposerTokenStats } from '../../ComposerTokenStats';
 import { ActiveEditorFileSuggestion } from '../../FileAttachment';
 import { withAttachmentChips } from '../../message/parts/attachmentCitationChips';
 import { cn } from '@/lib/utils';
@@ -101,6 +102,7 @@ type Dependencies = {
     paste: Pick<ReturnType<typeof useComposerPaste>, 'handlePaste'>;
     dictation: Pick<ReturnType<typeof useComposerDictation>, 'handleDictationInsert' | 'handleDictationInsertAndSend' | 'markDictationStart' | 'recordingActive'>;
     selection: Pick<ReturnType<typeof useComposerSelection>, 'effectiveBtwSelection' | 'btwModelSelectorOpen' | 'setBtwModelSelectorOpen' | 'pinnedComposerSelection'>;
+    quickPush: { show: boolean; busy: boolean; disabled?: boolean; onClick: () => void };
 };
 
 export function renderComposerForm({
@@ -109,6 +111,7 @@ export function renderComposerForm({
     sendActions, expansion, preferences, draftTarget, controls, props, mobileShell: mobile, language,
     sendAvailability, runtime, referenceActions, rows, filePicker, referencePicker, editorActions,
     completions, fileDrop, parallelRun: parallelControls, editorHandlers, paste, dictation, selection,
+    quickPush,
 }: Dependencies) {
     const { setPromptHistorySearchForm, promptHistorySearch } = historySearchState;
     const { largeTextPasteGesture, largeTextPasteOffer } = largePasteState;
@@ -542,6 +545,7 @@ export function renderComposerForm({
                         onRunInParallel={!isMobile && !isBtwActive && !columnPinned ? handleRunInParallel : undefined}
                         parallelRun={parallelRun}
                         waitingForOpenCode={waitingForOpenCode}
+                        quickPush={quickPush}
                     />
                     {mobileModelAgentRow}
                     </div>
@@ -549,6 +553,10 @@ export function renderComposerForm({
                 </div>
                 </div>
                 </div>
+                <ComposerTokenStats
+                    sessionId={currentSessionId}
+                    directory={currentSessionDirectoryForSync ?? currentDirectory}
+                />
                 </>
                 )}
                 {isMobile && !isBtwActive && !mobileCommentActive && (!selectionSessionId || recordingActive) ? (

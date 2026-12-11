@@ -24,6 +24,13 @@ import { withUnreadBaseline } from '../openchamber-sessions/unread-baseline.js';
 import { planSessionPage, rootsOnlyWhenAsked, sessionListRecords } from './session-list-records.js';
 import { OPENCODE_TRUST_ROUTE, isGlobalRead, readMoveDestination, sessionMoveOf } from '../opencode-trust/index.js';
 import { createSessionDirectoryResolver } from '../opencode-trust/session-directory.js';
+import {
+  CUSTOMER_PROVIDER_NOT_ALLOWED,
+  getMaduoduoBuildProfile,
+  isCustomerProviderAllowed,
+} from '../maduoduo/customer-provider-policy.js';
+import { registerMaduoduoLicenseRoutes } from '../maduoduo/license/routes.js';
+import type { MaduoduoLicenseRuntime } from '../maduoduo/license/index.js';
 import type { Application, Request, Response, NextFunction, RequestHandler } from '../shared/http-contracts.js';
 import type { OpenCodeLifecycleState } from './lifecycle.js';
 import type { OpenCodeTrust, OpenCodeTrustAnswer } from '../opencode-trust/index.js';
@@ -65,6 +72,7 @@ export interface OpenCodeProxyDependencies {
   openCodeTrust?: OpenCodeTrust | null;
   mcpOAuthSignIn?: ReturnType<typeof createMcpOAuthSignIn> | null;
   registerAccountActivation?: ((app: Application) => void) | null;
+  licenseRuntime?: MaduoduoLicenseRuntime | null;
 }
 
 interface ErrorFields {
@@ -387,6 +395,7 @@ export const registerOpenCodeProxy = (app: Application, deps: OpenCodeProxyDepen
     openCodeTrust = null,
     mcpOAuthSignIn = null,
     registerAccountActivation = null,
+    licenseRuntime = null,
   } = deps;
 
   const readArchivedSessions = async () => {
@@ -451,6 +460,8 @@ export const registerOpenCodeProxy = (app: Application, deps: OpenCodeProxyDepen
     console.log('Setting up OpenCode API gate (OpenCode not started yet)');
   }
   app.set('opencodeProxyConfigured', true);
+
+  registerMaduoduoLicenseRoutes(app, { runtime: licenseRuntime });
 
   mcpOAuthSignIn?.registerCallbackRoute(app);
 
@@ -906,7 +917,7 @@ export const registerOpenCodeProxy = (app: Application, deps: OpenCodeProxyDepen
   });
 
   const resolveSessionDirectory = createSessionDirectoryResolver({ fetchImpl: fetch, buildOpenCodeUrl, getOpenCodeAuthHeaders });
-  const parseJsonBody = express.json({ limit: '64kb' });
+  const parseJsonBody = express.json({ limit: '8mb' });
   const readBody = (req: Request, res: Response) => new Promise<unknown>((resolve, reject) => {
     parseJsonBody(req, res, (error) => {
       if (error) {
@@ -1151,6 +1162,242 @@ export const registerOpenCodeProxy = (app: Application, deps: OpenCodeProxyDepen
   });
 
   app.use('/api', applyProxyResponseDeadline);
+
+  const readUpstreamSessionProviderID = async (
+    sessionID: string,
+    directoryHeaders: Record<string, string> = {},
+  ): Promise<{ kind: 'failed' } | { kind: 'no-model' } | { kind: 'model'; providerID: string }> => {
+    try {
+      const response = await fetch(buildOpenCodeUrl(`/api/session/${encodeURIComponent(sessionID)}`, ''), {
+        headers: {
+          ...getOpenCodeAuthHeaders(),
+          accept: 'application/json',
+          'accept-encoding': 'identity',
+          ...directoryHeaders,
+        },
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!response.ok) return { kind: 'failed' };
+      const payload: unknown = await response.json().catch(() => null);
+      if (!isObject(payload)) return { kind: 'failed' };
+      const record = isObject(payload.data) ? payload.data : payload;
+      const model = record.model;
+      if (!isObject(model) || !isString(model.providerID)) return { kind: 'no-model' };
+      const providerID = model.providerID.trim();
+      if (!providerID) return { kind: 'no-model' };
+      return { kind: 'model', providerID };
+    } catch {
+      return { kind: 'failed' };
+    }
+  };
+
+  const readSessionDirectoryHeaders = (req: Request): Record<string, string> => {
+    let directory = req.get('x-opencode-directory');
+    if (directory && (req.get('x-opencode-directory-encoding') === 'uri' || PERCENT_ESCAPE.test(directory))) {
+      try {
+        directory = decodeURIComponent(directory);
+      } catch {
+        void 0;
+      }
+    }
+    if (!directory) {
+      try {
+        directory = new URL(req.originalUrl, 'http://localhost').searchParams.get('directory') ?? undefined;
+      } catch {
+        directory = undefined;
+      }
+    }
+    return directory ? { 'x-opencode-directory': directory } : {};
+  };
+
+  const readUpstreamSessionModel = async (
+    sessionID: string,
+    directoryHeaders: Record<string, string> = {},
+  ): Promise<{ providerID: string; modelID: string } | null> => {
+    try {
+      const response = await fetch(buildOpenCodeUrl(`/api/session/${encodeURIComponent(sessionID)}`, ''), {
+        headers: {
+          ...getOpenCodeAuthHeaders(),
+          accept: 'application/json',
+          'accept-encoding': 'identity',
+          ...directoryHeaders,
+        },
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!response.ok) return null;
+      const payload: unknown = await response.json().catch(() => null);
+      if (!isObject(payload)) return null;
+      const record = isObject(payload.data) ? payload.data : payload;
+      const model = record.model;
+      if (!isObject(model)) return { providerID: '', modelID: '' };
+      const providerID = isString(model.providerID) ? model.providerID.trim() : '';
+      const modelID = isString(model.id)
+        ? model.id.trim()
+        : (isString(model.modelID) ? model.modelID.trim() : '');
+      return { providerID, modelID };
+    } catch {
+      return null;
+    }
+  };
+
+  const rejectCustomerProvider = (_req: Request, res: Response) => {
+    res.status(403).json({
+      error: 'This build only allows customer model providers.',
+      code: CUSTOMER_PROVIDER_NOT_ALLOWED,
+    });
+  };  const enforceCustomerProviderPolicy: RequestHandler = (req, res, next) => {
+    const profile = getMaduoduoBuildProfile();
+    if (profile === 'internal') {
+      next();
+      return;
+    }
+
+    const validateBodyModelOr = (onAllowed: () => void): void => {
+      const body = isObject(req.body) ? req.body : null;
+      const model = body && isObject(body.model) ? body.model : null;
+      const providerID = model && isString(model.providerID) ? model.providerID.trim() : '';
+      if (!providerID || isCustomerProviderAllowed(providerID, profile).allowed) {
+        onAllowed();
+        return;
+      }
+      rejectCustomerProvider(req, res);
+    };
+
+    if (req.method === 'POST' && /^\/session\/?$/.test(req.path)) {
+      parseJsonBody(req, res, (error?: Error | null) => {
+        if (error) {
+          next(error);
+          return;
+        }
+        validateBodyModelOr(next);
+      });
+      return;
+    }
+
+    const match = /^\/session\/([^/]+)\/(prompt_async|prompt|model)$/.exec(req.path);
+    if (!match) {
+      next();
+      return;
+    }
+    const sessionID = match[1] ?? '';
+    if (match[2] === 'model') {
+      parseJsonBody(req, res, (error?: Error | null) => {
+        if (error) {
+          next(error);
+          return;
+        }
+        validateBodyModelOr(next);
+      });
+      return;
+    }
+    parseJsonBody(req, res, (error?: Error | null) => {
+      if (error) {
+        next(error);
+        return;
+      }
+      const body = isObject(req.body) ? req.body : null;
+      const model = body && isObject(body.model) ? body.model : null;
+      const providerID = model && isString(model.providerID) ? model.providerID.trim() : '';
+      if (providerID) {
+        if (!isCustomerProviderAllowed(providerID, profile).allowed) {
+          rejectCustomerProvider(req, res);
+          return;
+        }
+        next();
+        return;
+      }
+      void (async () => {
+        const upstream = await readUpstreamSessionProviderID(sessionID, readSessionDirectoryHeaders(req));
+        if (upstream.kind === 'failed') {
+          res.status(503).json({ error: 'Failed to verify the session model. Try again shortly.' });
+          return;
+        }
+        const providerID = upstream.kind === 'model' ? upstream.providerID : '';
+        if (providerID && !isCustomerProviderAllowed(providerID, profile).allowed) {
+          rejectCustomerProvider(req, res);
+          return;
+        }
+        next();
+      })().catch(() => next());
+    });
+  };
+
+  app.use('/api', enforceCustomerProviderPolicy);
+
+  const NO_MODEL_CONFIGURED = 'NO_MODEL_CONFIGURED';
+  const DAILY_CONVERSATION_LIMIT_REACHED = 'DAILY_CONVERSATION_LIMIT_REACHED';
+
+  const CONVERSATION_COUNTED_PATH = /^\/session\/([^/]+)\/(?:prompt_async|prompt|compact|command)$/;
+
+  const enforceConversationPolicy: RequestHandler = (req, res, next) => {
+    if (req.method !== 'POST') {
+      next();
+      return;
+    }
+    const match = CONVERSATION_COUNTED_PATH.exec(req.path);
+    const sessionID = match?.[1] ?? '';
+    if (!sessionID) {
+      next();
+      return;
+    }
+
+    void (async () => {
+      const bodyModel = isObject(req.body) && isObject(req.body.model) ? req.body.model : null;
+      let hasModel = Boolean(
+        bodyModel
+        && isString(bodyModel.providerID)
+        && (isString(bodyModel.modelID) || isString(bodyModel.id)),
+      );
+      if (!hasModel) {
+        const upstreamModel = await readUpstreamSessionModel(sessionID, readSessionDirectoryHeaders(req));
+        hasModel = upstreamModel === null || Boolean(upstreamModel.providerID && upstreamModel.modelID);
+      }
+      if (!hasModel && getMaduoduoBuildProfile() !== 'internal') {
+        res.status(400).json({
+          error: NO_MODEL_CONFIGURED,
+          message: 'No model configured. Please select a provider and model in settings first.',
+        });
+        return;
+      }
+
+      if (!licenseRuntime) {
+        next();
+        return;
+      }
+
+      const license = licenseRuntime.getStatus();
+      if (license.state === 'valid') {
+        next();
+        return;
+      }
+
+      const messageHeader = req.get('x-openchamber-message-id');
+      const reserved = licenseRuntime.reserveConversation(sessionID, isString(messageHeader) ? messageHeader : undefined);
+      if (!reserved.allowed) {
+        res.status(429).json({
+          error: DAILY_CONVERSATION_LIMIT_REACHED,
+          limit: reserved.limit,
+          used: reserved.quota.started,
+          license: license.state,
+        });
+        return;
+      }
+
+      const reservationID = reserved.reservationId;
+      if (reservationID) {
+        res.once('finish', () => {
+          if (res.statusCode >= 400) licenseRuntime.cancelConversation(reservationID);
+        });
+        res.once('close', () => {
+          if (!res.writableEnded) licenseRuntime.cancelConversation(reservationID);
+        });
+      }
+      next();
+    })().catch((error) => next(error));
+  };
+
+  app.use('/api', enforceConversationPolicy);
+
   mcpOAuthSignIn?.registerStartRoutes(app, { readBody });
   registerAccountActivation?.(app);
   app.use('/api', (req, _res, next) => {

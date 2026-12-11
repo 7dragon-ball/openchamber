@@ -1,4 +1,5 @@
 import type { I18nKey } from '@/lib/i18n/store';
+import { isCustomerModeBuild } from '@maduoduo/ui/build-profile';
 import type { SettingsPageSlug } from './metadata';
 
 const SETTINGS_PAGE_TITLE_KEYS = {
@@ -7,6 +8,7 @@ const SETTINGS_PAGE_TITLE_KEYS = {
   projects: 'settings.page.projects.title',
   'remote-instances': 'settings.page.remoteInstances.title',
   providers: 'settings.page.providers.title',
+  license: 'settings.license.title',
   'web-search': 'settings.page.webSearch.title',
   usage: 'settings.page.usage.title',
   agents: 'settings.page.agents.title',
@@ -34,4 +36,8 @@ const SETTINGS_PAGE_TITLE_KEYS = {
   account: 'settings.page.account.title',
 } satisfies Record<SettingsPageSlug, I18nKey>;
 
-export const settingsPageTitleKey = (slug: SettingsPageSlug): I18nKey => SETTINGS_PAGE_TITLE_KEYS[slug];
+export const settingsPageTitleKey = (slug: SettingsPageSlug): I18nKey => (
+  slug === 'providers' && isCustomerModeBuild
+    ? 'settings.page.modelConfig.title'
+    : SETTINGS_PAGE_TITLE_KEYS[slug]
+);

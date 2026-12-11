@@ -58,12 +58,13 @@ interface QueuedMessageRowProps {
     message: QueuedMessage;
     target: MessageQueueTarget;
     composerAgentName: string | null | undefined;
+    sendDisabled?: boolean;
     onEdit: (message: QueuedMessage) => void;
     onSend: (message: QueuedMessage) => void;
     lead: React.ReactNode;
 }
 
-const QueuedMessageRow: React.FC<QueuedMessageRowProps> = ({ message, target, composerAgentName, onEdit, onSend, lead }) => {
+const QueuedMessageRow: React.FC<QueuedMessageRowProps> = ({ message, target, composerAgentName, sendDisabled, onEdit, onSend, lead }) => {
     const { t } = useI18n();
     const offline = useChatActionUnavailable();
     const removeFromQueue = useMessageQueueStore((state) => state.removeFromQueue);
@@ -122,7 +123,7 @@ const QueuedMessageRow: React.FC<QueuedMessageRowProps> = ({ message, target, co
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => onSend(message)}
-                                disabled={offline}
+                                disabled={offline || sendDisabled}
                                 onMouseDown={(event) => event.preventDefault()}
                                 className={ROW_ACTION_CLASS}
                             >
@@ -194,13 +195,14 @@ SortableQueuedMessageRow.displayName = 'SortableQueuedMessageRow';
 interface QueuedMessagesStripProps {
     target: MessageQueueTarget | null;
     composerAgentName: string | null | undefined;
+    sendDisabled?: boolean;
     onEditMessage: (messageId: string) => void;
     onSendMessage: (messageId: string) => void;
 }
 
 const EMPTY_QUEUE: QueuedMessage[] = [];
 
-export const QueuedMessagesStrip = memo(({ target, composerAgentName, onEditMessage, onSendMessage }: QueuedMessagesStripProps) => {
+export const QueuedMessagesStrip = memo(({ target, composerAgentName, sendDisabled, onEditMessage, onSendMessage }: QueuedMessagesStripProps) => {
     const { t } = useI18n();
     const expanded = useUIStore((state) => state.messageQueueExpanded);
     const setMessageQueueExpanded = useUIStore((state) => state.setMessageQueueExpanded);
@@ -262,6 +264,7 @@ export const QueuedMessagesStrip = memo(({ target, composerAgentName, onEditMess
                     message={queuedMessages[0]}
                     target={target}
                     composerAgentName={composerAgentName}
+                    sendDisabled={sendDisabled}
                     onEdit={handleEdit}
                     onSend={handleSend}
                     lead={<Icon name="time" className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
@@ -317,6 +320,7 @@ export const QueuedMessagesStrip = memo(({ target, composerAgentName, onEditMess
                                     message={message}
                                     target={target}
                                     composerAgentName={composerAgentName}
+                                    sendDisabled={sendDisabled}
                                     onEdit={handleEdit}
                                     onSend={handleSend}
                                 />
