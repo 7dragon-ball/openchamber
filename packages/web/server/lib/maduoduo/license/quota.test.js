@@ -88,10 +88,10 @@ describe('conversation quota', () => {
 
   test('an undelivered retry reuses the pending reservation without counting twice', () => {
     const { quota } = makeQuota();
-    const first = quota.reserveConversation('session-1', 'msg-fixed');
+    const first = quota.reserveConversation('session-1', 'msg-fixed', 'hash-1');
     expect(first.allowed).toBe(true);
 
-    const retry = quota.reserveConversation('session-1', 'msg-fixed');
+    const retry = quota.reserveConversation('session-1', 'msg-fixed', 'hash-1');
     expect(retry.allowed).toBe(true);
     expect(retry.reservationId).toBe(first.reservationId);
     expect(quota.pendingCount()).toBe(1);
@@ -129,15 +129,47 @@ describe('conversation quota', () => {
 
   test('deduplicates the same message id only while the conversation is pending', () => {
     const { quota } = makeQuota();
-    quota.reserveConversation('session-retry', 'message-fixed');
-    expect(quota.reserveConversation('session-retry', 'message-fixed').allowed).toBe(true);
+    quota.reserveConversation('session-retry', 'message-fixed', 'hash-a');
+    expect(quota.reserveConversation('session-retry', 'message-fixed', 'hash-a').allowed).toBe(true);
     expect(quota.pendingCount()).toBe(1);
 
     quota.processStreamEvent(text('session-retry'));
     quota.processStreamEvent(succeeded('session-retry'));
     expect(quota.getQuota().started).toBe(1);
 
-    quota.reserveConversation('session-retry', 'message-fixed');
+    quota.reserveConversation('session-retry', 'message-fixed', 'hash-a');
+    expect(quota.pendingCount()).toBe(1);
+  });
+
+  test('reusing a pending reservation requires a matching body fingerprint', () => {
+    const { quota } = makeQuota();
+    const first = quota.reserveConversation('session-1', 'msg-fixed', 'hash-1');
+    expect(first.allowed).toBe(true);
+    expect(first.reservationId).not.toBe('msg-fixed');
+
+    const sameContent = quota.reserveConversation('session-1', 'msg-fixed', 'hash-1');
+    expect(sameContent.reservationId).toBe(first.reservationId);
+    expect(quota.pendingCount()).toBe(1);
+
+    const differentContent = quota.reserveConversation('session-1', 'msg-fixed', 'hash-2');
+    expect(differentContent.allowed).toBe(true);
+    expect(differentContent.reservationId).not.toBe(first.reservationId);
+
+    const withoutFingerprint = quota.reserveConversation('session-1', 'msg-fixed');
+    expect(withoutFingerprint.allowed).toBe(true);
+    expect(withoutFingerprint.reservationId).not.toBe(first.reservationId);
+    expect(quota.pendingCount()).toBe(3);
+  });
+
+  test('isolates a client idempotency key across sessions with server-generated ids', () => {
+    const { quota } = makeQuota();
+    const a = quota.reserveConversation('session-a', 'shared-key', 'hash-1');
+    const b = quota.reserveConversation('session-b', 'shared-key', 'hash-1');
+    expect(a.reservationId).not.toBe(b.reservationId);
+    expect(a.reservationId).not.toBe('shared-key');
+    expect(quota.pendingCount()).toBe(2);
+
+    expect(quota.cancelConversation(a.reservationId)).toBe(true);
     expect(quota.pendingCount()).toBe(1);
   });
 

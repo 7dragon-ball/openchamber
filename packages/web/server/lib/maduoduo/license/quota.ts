@@ -21,6 +21,8 @@ export interface ConversationReservation {
   sessionID: string;
   reservedAt: number;
   hasText: boolean;
+  idempotencyKey?: string;
+  bodyHash?: string;
 }
 
 interface QuotaState {
@@ -41,6 +43,8 @@ const storedReservationSchema = z.object({
   sessionID: z.string().min(1),
   reservedAt: z.number().finite(),
   hasText: z.boolean().optional(),
+  idempotencyKey: z.string().optional(),
+  bodyHash: z.string().optional(),
 });
 
 const storedQuotaSchema = z.object({
@@ -124,12 +128,17 @@ export const createConversationQuota = ({
     if (!parsed || !parsed.success || parsed.data.date !== date) return fresh;
     const pending = (parsed.data.pending ?? [])
       .filter((entry) => timestamp - entry.reservedAt <= PENDING_RESERVATION_TTL_MS)
-      .map((entry) => ({
-        id: entry.id,
-        sessionID: entry.sessionID,
-        reservedAt: entry.reservedAt,
-        hasText: entry.hasText === true,
-      }));
+      .map((entry) => {
+        const reservation: ConversationReservation = {
+          id: entry.id,
+          sessionID: entry.sessionID,
+          reservedAt: entry.reservedAt,
+          hasText: entry.hasText === true,
+        };
+        if (entry.idempotencyKey) reservation.idempotencyKey = entry.idempotencyKey;
+        if (entry.bodyHash) reservation.bodyHash = entry.bodyHash;
+        return reservation;
+      });
     return { date, started: parsed.data.started, pending };
   };
 
@@ -160,16 +169,21 @@ export const createConversationQuota = ({
 
   const pendingCount = () => getState().pending.length;
 
-  const reserveConversation = (sessionID: string, idempotencyKey?: string | null): ReserveConversationResult => {
+  const reserveConversation = (sessionID: string, idempotencyKey?: string | null, bodyHash?: string | null): ReserveConversationResult => {
     const current = getState();
     const normalizedSessionID = asNonEmptyString(sessionID) ?? '';
     const key = asNonEmptyString(idempotencyKey);
+    const fingerprint = asNonEmptyString(bodyHash);
     if (!normalizedSessionID) {
       return { allowed: false, quota: quotaOf(current), limit };
     }
 
-    if (key) {
-      const existing = current.pending.find((entry) => entry.sessionID === normalizedSessionID && entry.id === key);
+    if (key && fingerprint) {
+      const existing = current.pending.find(
+        (entry) => entry.sessionID === normalizedSessionID
+          && entry.idempotencyKey === key
+          && entry.bodyHash === fingerprint,
+      );
       if (existing) {
         return { allowed: true, quota: quotaOf(current), limit, reservationId: existing.id };
       }
@@ -180,11 +194,13 @@ export const createConversationQuota = ({
     }
 
     const reservation: ConversationReservation = {
-      id: key ?? createReservationID(),
+      id: createReservationID(),
       sessionID: normalizedSessionID,
       reservedAt: now(),
       hasText: false,
     };
+    if (key) reservation.idempotencyKey = key;
+    if (fingerprint) reservation.bodyHash = fingerprint;
     current.pending.push(reservation);
     persist();
     return { allowed: true, quota: quotaOf(current), limit, reservationId: reservation.id };
