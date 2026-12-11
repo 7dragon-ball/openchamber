@@ -52,11 +52,11 @@ describe('license conversation gate', () => {
     vi.unstubAllEnvs();
   });
 
-  const setup = async ({ session, promptStatus = 200, licenseRuntime = null, upstreamCalls = [] } = {}) => {
+  const setup = async ({ session, sessionStatus = 200, promptStatus = 200, licenseRuntime = null, upstreamCalls = [] } = {}) => {
     const upstream = express();
     upstream.use(express.json());
     upstream.get('/api/session/:sessionID', (req, res) => {
-      res.json(session ?? { id: req.params.sessionID });
+      res.status(sessionStatus).json(session ?? { id: req.params.sessionID });
     });
     const recordTurn = (action) => (req, res) => {
       upstreamCalls.push({ sessionID: req.params.sessionID, action, body: req.body });
@@ -327,5 +327,14 @@ describe('license conversation gate', () => {
     });
     expect(response.status).toBe(200);
     expect(upstreamCalls.map((entry) => entry.action)).toEqual(['create']);
+  });
+
+  it('fails closed with 503 when the session model cannot be verified', async () => {
+    const upstreamCalls = [];
+    const baseUrl = await setup({ sessionStatus: 500, upstreamCalls });
+
+    const response = await sendTurn(baseUrl, 'ses_1', 'prompt_async');
+    expect(response.status).toBe(503);
+    expect(upstreamCalls).toHaveLength(0);
   });
 });
