@@ -499,4 +499,5 @@ export const TRAY_LOCALE_DICTIONARIES = {
 
 export const trayLabel = (locale, key, count) => applyBrandName(
   (TRAY_LOCALE_DICTIONARIES[normalizeMenuLocale(locale)][key] ?? key).replace('{count}', String(count)),
+  locale,
 );

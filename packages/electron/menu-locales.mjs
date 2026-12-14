@@ -1083,7 +1083,7 @@ export const MENU_LOCALE_DICTIONARIES = {
 export const normalizeMenuLocale = (locale) => (Object.hasOwn(MENU_LOCALE_DICTIONARIES, locale) ? locale : 'en');
 
 export const menuLabel = (locale, key) => (
-  applyBrandName(MENU_LOCALE_DICTIONARIES[normalizeMenuLocale(locale)][key] ?? key)
+  applyBrandName(MENU_LOCALE_DICTIONARIES[normalizeMenuLocale(locale)][key] ?? key, locale)
 );
 
 export const roleMenuItem = (locale, role, key) => (

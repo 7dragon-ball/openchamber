@@ -342,12 +342,13 @@ jobs:
           # NSIS takes /D last and unquoted.
           $install = Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$installDir" -Wait -PassThru
           Write-Host "Installer $($installer.Name) exited with $($install.ExitCode)"
-          $app = Get-Item (Join-Path $installDir 'OpenChamber.exe') -ErrorAction SilentlyContinue
+          $exe = (node packages/electron/scripts/artifact-name.mjs windows-executable)
+          $app = Get-Item (Join-Path $installDir $exe) -ErrorAction SilentlyContinue
           if (-not $app) {
             Get-ChildItem $installDir, "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue | Out-Host
-            throw "OpenChamber.exe is not installed in $installDir"
+            throw "$exe is not installed in $installDir"
           }
-          Get-Process OpenChamber -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Process ($exe -replace '\.exe$', '') -ErrorAction SilentlyContinue | Stop-Process -Force
           $env:ELECTRON_RUN_AS_NODE = '1'
           # The app is a GUI executable: PowerShell waits for it and shows its
           # output only when the output is piped.

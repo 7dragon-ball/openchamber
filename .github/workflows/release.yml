@@ -741,9 +741,10 @@ jobs:
           RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
         run: |
           set -euo pipefail
+          PRODUCT=$(node packages/electron/scripts/artifact-name.mjs product-name)
           mkdir -p "$RUNNER_TEMP/release"
           gh api --paginate "repos/$REPOSITORY/releases/$RELEASE_ID/assets" \
-            -q ".[] | select(.name | startswith(\"OpenChamber-$VERSION-\") or test(\"^latest.*\\\\.yml$\")) | \"\\(.id) \\(.name)\"" |
+            -q ".[] | select(.name | startswith(\"${PRODUCT}-${VERSION}-\") or test(\"^latest.*\\\\.yml$\")) | \"\\(.id) \\(.name)\"" |
             while read -r id name; do
               gh api -H 'Accept: application/octet-stream' "repos/$REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/release/$name"
             done

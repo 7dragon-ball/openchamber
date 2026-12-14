@@ -182,9 +182,9 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
-          APP_PATH=$(find packages/electron/dist/mac* -maxdepth 1 -name "OpenChamber.app" -print -quit)
+          APP_PATH=$(find packages/electron/dist/mac* -maxdepth 1 -name "*.app" -print -quit)
           if [ -z "$APP_PATH" ]; then
-            echo "Error: OpenChamber.app not found"
+            echo "Error: packaged .app not found"
             ls -la packages/electron/dist/
             exit 1
           fi
@@ -204,7 +204,7 @@ jobs:
             sleep 30
           done
           # The same app as the release, at the Canary version.
-          test "$(defaults read "$PWD/$APP_PATH/Contents/Info" CFBundleIdentifier)" = "dev.openchamber.desktop"
+          test "$(defaults read "$PWD/$APP_PATH/Contents/Info" CFBundleIdentifier)" = "$(node packages/electron/scripts/artifact-name.mjs app-id)"
           test "$(defaults read "$PWD/$APP_PATH/Contents/Info" CFBundleShortVersionString)" = "$VERSION"
 
       - name: Upload macOS files
@@ -212,9 +212,9 @@ jobs:
         with:
           name: canary-files-macos-${{ matrix.arch }}
           path: |
-            packages/electron/dist/OpenChamber-*.dmg
-            packages/electron/dist/OpenChamber-*.zip
-            packages/electron/dist/OpenChamber-*.blockmap
+            packages/electron/dist/*.dmg
+            packages/electron/dist/*.zip
+            packages/electron/dist/*.blockmap
           if-no-files-found: error
           retention-days: 3
 
@@ -323,8 +323,8 @@ jobs:
         with:
           name: canary-files-windows-${{ matrix.arch }}
           path: |
-            packages/electron/dist/OpenChamber-*.exe
-            packages/electron/dist/OpenChamber-*.blockmap
+            packages/electron/dist/*.exe
+            packages/electron/dist/*.blockmap
           if-no-files-found: error
           retention-days: 3
 
@@ -687,7 +687,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/mirror"
-          cp files/OpenChamber-* files/latest-linux.yml files/latest-linux-arm64.yml \
+          cp files/*.dmg files/*.zip files/*.exe files/*.AppImage files/*.deb files/*.rpm files/*.blockmap files/*.apk \
+            files/latest-linux.yml files/latest-linux-arm64.yml \
             "$RUNNER_TEMP/latest-mac.yml" "$RUNNER_TEMP/latest.yml" "$RUNNER_TEMP/latest-arm64.yml" \
             "$RUNNER_TEMP/canary-notes.json" "$RUNNER_TEMP/mirror/"
           node scripts/release-mirror/mirror-to-r2.mjs --channel canary --dir "$RUNNER_TEMP/mirror" --version "$VERSION"
@@ -697,8 +698,10 @@ jobs:
           BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
         run: |
           set -euo pipefail
-          BASE="https://github.com/openchamber/openchamber/releases/download/canary/OpenChamber-${VERSION}"
-          NOTES="OpenChamber Canary ${VERSION}, built from ${SHA}. The nightly build of main. In the desktop app, or in the browser page of a server installed from npm (@openchamber/web@canary), Settings → About → Updates: pick Canary to update into it, Stable to go back. Expect rough edges.
+          PRODUCT=$(node packages/electron/scripts/artifact-name.mjs product-name)
+          FLAVOR=$(node packages/electron/scripts/artifact-name.mjs build-flavor)
+          BASE="https://github.com/${{ github.repository }}/releases/download/canary/${PRODUCT}-${VERSION}-${FLAVOR}"
+          NOTES="${PRODUCT} Canary ${VERSION}, built from ${SHA}. The nightly build of main. In the desktop app, or in the browser page of a server installed from npm (@openchamber/web@canary), Settings → About → Updates: pick Canary to update into it, Stable to go back. Expect rough edges.
 
           ## Downloads
 
@@ -714,7 +717,7 @@ jobs:
           # The notes name the published commit, which tells the next night
           # whether main moved, so they are written last, once every file is up.
           if ! gh release view canary >/dev/null 2>&1; then
-            gh release create canary --prerelease --latest=false --target "$SHA" --title "OpenChamber Canary" --notes "OpenChamber Canary: the first build is being published."
+            gh release create canary --prerelease --latest=false --target "$SHA" --title "${PRODUCT} Canary" --notes "${PRODUCT} Canary: the first build is being published."
           fi
           OLD_ASSETS=$(gh release view canary --json assets --jq '.assets[].name')
           # Only this build stays, so the release page lists one file per
@@ -722,7 +725,7 @@ jobs:
           # its download and finds this build on its next update check.
           # New files first, then the manifests that name them, then the old
           # files: an updater always reads a manifest whose files exist.
-          gh release upload canary files/OpenChamber-* "$RUNNER_TEMP/canary-notes.json" --clobber
+          gh release upload canary files/*.dmg files/*.zip files/*.exe files/*.AppImage files/*.deb files/*.rpm files/*.blockmap files/*.apk "$RUNNER_TEMP/canary-notes.json" --clobber
           gh release upload canary \
             "$RUNNER_TEMP/latest-mac.yml" "$RUNNER_TEMP/latest.yml" "$RUNNER_TEMP/latest-arm64.yml" \
             files/latest-linux.yml files/latest-linux-arm64.yml --clobber

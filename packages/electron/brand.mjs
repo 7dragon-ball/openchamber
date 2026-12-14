@@ -49,4 +49,11 @@ export const readBrandProfile = (env = process.env) => {
   return cache.get(file);
 };
 
-export const applyBrandName = (text) => text.replaceAll('{brand}', readBrandProfile().productName);
+export const brandDisplayName = (locale) => {
+  const brand = readBrandProfile();
+  return brand.displayNames?.[locale] || brand.productName;
+};
+
+export const applyBrandName = (text, locale) => (
+  text.replaceAll('{brand}', locale ? brandDisplayName(locale) : readBrandProfile().productName)
+);

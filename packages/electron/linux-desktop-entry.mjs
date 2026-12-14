@@ -2,6 +2,8 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { readBrandProfile } from './brand.mjs';
+
 
 const DESKTOP_FILE_NAME = 'openchamber.desktop';
 const WM_CLASS = 'openchamber';
@@ -21,8 +23,8 @@ const quoteExecArgument = (value) => `"${value.replace(/(["`$\\])/g, '\\$1')}"`.
 export const buildAppImageDesktopEntry = ({ appImagePath, iconPath }) => [
   '[Desktop Entry]',
   'Type=Application',
-  'Name=OpenChamber',
-  'Comment=Desktop runtime for OpenChamber',
+  `Name=${readBrandProfile().productName}`,
+  `Comment=Desktop runtime for ${readBrandProfile().productName}`,
   `Exec=${escapeDesktopString(quoteExecArgument(appImagePath))} %U`,
   `TryExec=${escapeDesktopString(appImagePath)}`,
   `Icon=${escapeDesktopString(iconPath)}`,
