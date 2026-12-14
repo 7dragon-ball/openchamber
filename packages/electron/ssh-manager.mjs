@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 import { mutateDesktopSettings, parseJsonFileText } from './settings-writer.mjs';
+import { readBrandProfile } from './brand.mjs';
 import { createDesktopMachines } from './desktop-machines.mjs';
 import {
   installRemoteOpenChamber,
@@ -895,7 +896,7 @@ export class ElectronSshManager {
         password,
         trustDevice: true,
         issueClientToken: true,
-        clientLabel: 'OpenChamber Desktop SSH',
+        clientLabel: `${readBrandProfile().productName} Desktop SSH`,
       }),
     });
     if (!loginResponse.ok) {
@@ -917,7 +918,7 @@ export class ElectronSshManager {
         'Content-Type': 'application/json',
         Cookie: cookie,
       },
-      body: JSON.stringify({ label: 'OpenChamber Desktop SSH' }),
+      body: JSON.stringify({ label: `${readBrandProfile().productName} Desktop SSH` }),
     });
     if (!tokenResponse.ok) return '';
     const tokenPayload = await tokenResponse.json().catch(() => null);

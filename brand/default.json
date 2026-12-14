@@ -1,0 +1,9 @@
+{
+  "id": "default",
+  "productName": "Maduoduo",
+  "appId": "com.maduoduo.desktop",
+  "displayNames": {
+    "zh-CN": "码多多",
+    "zh-TW": "碼多多"
+  }
+}

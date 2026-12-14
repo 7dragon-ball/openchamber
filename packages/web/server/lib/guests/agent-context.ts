@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { GUEST_BLOCK_RESERVED_NAMES, isGuestApproved, parseOpenChamberVersion, requestedGuestCapabilities } from '@openchamber/sdk';
 
+import { serverBrandName } from '../maduoduo/brand.js';
 import { listInstalledGuests } from './catalog.js';
 import { resolveOpenCodePluginFolder } from './opencode-plugin.js';
 import { withGuestCheckoutLock } from './persist.js';
@@ -112,7 +113,7 @@ export const materializeAuthoringSkill = async ({ fsPromises, instanceDir, openc
   return {
     skillsRoot,
     command: {
-      description: 'Build a Maduoduo extension',
+      description: `Build a ${serverBrandName()} extension`,
       template: `Read ${target} and follow it to build this extension:\n\n$ARGUMENTS`,
     },
   };

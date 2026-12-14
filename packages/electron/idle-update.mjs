@@ -1,3 +1,6 @@
+
+import { readBrandProfile } from './brand.mjs';
+
 export const createIdleUpdateQueue = ({
   readIdle,
   onChange,
@@ -84,10 +87,10 @@ export const createIdleUpdateQueue = ({
 
   const beginInstall = () => {
     if (installPromise) return installPromise;
-    if (stopped) return Promise.reject(new Error('Maduoduo is quitting'));
+    if (stopped) return Promise.reject(new Error(`${readBrandProfile().productName} is quitting`));
     transition('installing');
     installPromise = Promise.resolve().then(() => {
-      if (stopped) throw new Error('Maduoduo is quitting');
+      if (stopped) throw new Error(`${readBrandProfile().productName} is quitting`);
       return install();
     }).catch((error) => {
       reason = 'install-failed';

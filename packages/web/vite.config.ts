@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, realpathSync } from 'node:fs';
 import { VitePWA } from 'vite-plugin-pwa';
+import { brandHtmlPlugin, brandProfileDefine } from './vite-brand';
 import { cacheReactBabel } from './vite-react-babel-cache';
 import { SHARE_DOCUMENT_FILE, shareDocumentPlugin } from './vite-share-document';
 import { localeSlicesPlugins } from './vite-locale-slices';
@@ -80,6 +81,7 @@ export default defineConfig({
       },
     },
     themeJsonHmrPlugin(),
+    brandHtmlPlugin(),
     ...localeSlicesPlugins(),
     oneByteChunksPlugin(),
     preloadAppGraph({
@@ -124,6 +126,7 @@ export default defineConfig({
     'process.env': {},
     global: 'globalThis',
     __APP_VERSION__: JSON.stringify(packageJson.version),
+    'import.meta.env.VITE_MADUODUO_BRAND_PROFILE': brandProfileDefine(),
     'import.meta.env.OPENCHAMBER_ACCOUNT_API_URL': JSON.stringify(accountApiUrl ?? ''),
     'import.meta.env.OPENCHAMBER_ACCOUNT_RELAY_URL': JSON.stringify(accountRelayUrl ?? ''),
     'import.meta.env.OPENCHAMBER_ACCOUNT_PRODUCTION_API_URL': JSON.stringify(PRODUCTION_ACCOUNT_API_URL),

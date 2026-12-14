@@ -1,4 +1,6 @@
+import { maduoduoBrandName } from '@maduoduo/ui/brand';
 import { LOCALE_STORAGE_KEY, PRODUCT_DEFAULT_LOCALE, normalizeLocale, type Locale } from './runtime';
+import { formatTemplate } from './format';
 
 type BootstrapMessages = {
   startingApi: string;
@@ -38,7 +40,7 @@ const EN_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `Starting webview dev server (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `Waiting for webview dev server (${hostLabel})... attempt ${attempt}`,
   loadingData: (providersText, agentsText) => `Loading data (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "Maduoduo didn't load",
+  startupLoadFailed: "{brand} didn't load",
   reload: "Reload",
 };
 
@@ -59,7 +61,7 @@ const FR_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `Démarrage du serveur de développement de la webview (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `En attente du serveur de développement de la webview (${hostLabel})... tentative ${attempt}`,
   loadingData: (providersText, agentsText) => `Chargement des données (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "Maduoduo ne s'est pas chargé",
+  startupLoadFailed: "{brand} ne s'est pas chargé",
   reload: "Recharger",
 };
 
@@ -80,7 +82,7 @@ const NL_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `Dev-server voor de webview wordt gestart (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `Wachten op de dev-server voor de webview (${hostLabel})... poging ${attempt}`,
   loadingData: (providersText, agentsText) => `Gegevens laden (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "Maduoduo is niet geladen",
+  startupLoadFailed: "{brand} is niet geladen",
   reload: "Herladen",
 };
 
@@ -101,7 +103,7 @@ const ZH_CN_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `正在启动 webview 开发服务器 (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `正在等待 webview 开发服务器 (${hostLabel})... 第 ${attempt} 次尝试`,
   loadingData: (providersText, agentsText) => `正在加载数据 (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "码多多未能加载",
+  startupLoadFailed: "{brand}未能加载",
   reload: "重新加载",
 };
 
@@ -122,7 +124,7 @@ const ZH_TW_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `正在啟動 webview 開發伺服器 (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `正在等待 webview 開發伺服器 (${hostLabel})... 第 ${attempt} 次嘗試`,
   loadingData: (providersText, agentsText) => `正在載入資料 (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "碼多多未能載入",
+  startupLoadFailed: "{brand}未能載入",
   reload: "重新載入",
 };
 
@@ -143,7 +145,7 @@ const UK_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `Запуск dev-сервера webview (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `Очікування dev-сервера webview (${hostLabel})... спроба ${attempt}`,
   loadingData: (providersText, agentsText) => `Завантаження даних (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "Maduoduo не завантажився",
+  startupLoadFailed: "{brand} не завантажився",
   reload: "Перезавантажити",
 };
 
@@ -164,7 +166,7 @@ const ES_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `Iniciando el servidor de desarrollo de webview (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `Esperando el servidor de desarrollo de webview (${hostLabel})... intento ${attempt}`,
   loadingData: (providersText, agentsText) => `Cargando datos (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "Maduoduo no se cargó",
+  startupLoadFailed: "{brand} no se cargó",
   reload: "Recargar",
 };
 
@@ -185,7 +187,7 @@ const PT_BR_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `Iniciando o servidor de desenvolvimento da webview (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `Aguardando o servidor de desenvolvimento da webview (${hostLabel})... tentativa ${attempt}`,
   loadingData: (providersText, agentsText) => `Carregando dados (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "O Maduoduo não carregou",
+  startupLoadFailed: "O {brand} não carregou",
   reload: "Recarregar",
 };
 
@@ -206,7 +208,7 @@ const KO_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `webview 개발 서버 시작 중 (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `webview 개발 서버 대기 중 (${hostLabel})... ${attempt}번째 시도`,
   loadingData: (providersText, agentsText) => `데이터 로드 중 (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "Maduoduo를 불러오지 못했습니다",
+  startupLoadFailed: "{brand}를 불러오지 못했습니다",
   reload: "새로고침",
 };
 
@@ -227,7 +229,7 @@ const PL_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `Uruchamianie serwera deweloperskiego webview (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `Oczekiwanie na serwer deweloperski webview (${hostLabel})... próba ${attempt}`,
   loadingData: (providersText, agentsText) => `Ładowanie danych (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "Maduoduo się nie wczytał",
+  startupLoadFailed: "{brand} się nie wczytał",
   reload: "Odśwież",
 };
 
@@ -248,7 +250,7 @@ const JA_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `Webview 開発サーバーを起動中 (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `Webview 開発サーバーを待機中 (${hostLabel})... 試行 ${attempt}`,
   loadingData: (providersText, agentsText) => `データを読み込み中 (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "Maduoduo を読み込めませんでした",
+  startupLoadFailed: "{brand} を読み込めませんでした",
   reload: "再読み込み",
 };
 
@@ -269,7 +271,7 @@ const DE_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `Webview-Entwicklungsserver wird gestartet (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `Warten auf den Webview-Entwicklungsserver (${hostLabel})... Versuch ${attempt}`,
   loadingData: (providersText, agentsText) => `Daten werden geladen (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "Maduoduo wurde nicht geladen",
+  startupLoadFailed: "{brand} wurde nicht geladen",
   reload: "Neu laden",
 };
 
@@ -290,7 +292,7 @@ const TR_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `Webview dev sunucusu başlatılıyor (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `Webview dev sunucusu bekleniyor (${hostLabel})... deneme ${attempt}`,
   loadingData: (providersText, agentsText) => `Veriler yükleniyor (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "Maduoduo yüklenemedi",
+  startupLoadFailed: "{brand} yüklenemedi",
   reload: "Yeniden yükle",
 };
 
@@ -311,7 +313,7 @@ const AR_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `جارٍ تشغيل خادم تطوير webview (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `بانتظار خادم تطوير webview (${hostLabel})... المحاولة ${attempt}`,
   loadingData: (providersText, agentsText) => `جارٍ تحميل البيانات (${providersText}، ${agentsText})…`,
-  startupLoadFailed: "تعذّر تحميل Maduoduo",
+  startupLoadFailed: "تعذّر تحميل {brand}",
   reload: "إعادة التحميل",
 };
 
@@ -332,7 +334,7 @@ const HE_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `מפעיל את שרת הפיתוח של ה-webview (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `ממתין לשרת הפיתוח של ה-webview (${hostLabel})... ניסיון ${attempt}`,
   loadingData: (providersText, agentsText) => `טוען נתונים (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "Maduoduo לא נטען",
+  startupLoadFailed: "{brand} לא נטען",
   reload: "טען מחדש",
 };
 
@@ -353,7 +355,7 @@ const IT_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `Avvio del server di sviluppo della webview (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `In attesa del server di sviluppo della webview (${hostLabel})... tentativo ${attempt}`,
   loadingData: (providersText, agentsText) => `Caricamento dei dati (${providersText}, ${agentsText})…`,
-  startupLoadFailed: "Impossibile caricare Maduoduo",
+  startupLoadFailed: "Impossibile caricare {brand}",
   reload: "Ricarica",
 };
 
@@ -374,12 +376,22 @@ const GL_MESSAGES: BootstrapMessages = {
   startingDevServer: (hostLabel) => `Iniciando o servidor de desenvolvemento da webview (${hostLabel})...`,
   waitingDevServer: (hostLabel, attempt) => `Agardando polo servidor de desenvolvemento da webview (${hostLabel})... intento ${attempt}`,
   loadingData: (providersText, agentsText) => `Cargando datos (${providersText}, ${agentsText})…`,
-  startupLoadFailed: 'Maduoduo non se cargou',
+  startupLoadFailed: '{brand} non se cargou',
   reload: 'Recargar',
 };
 
+const localizedBootstrapMessages = new Map<Locale, BootstrapMessages>();
+
 export const getBootstrapMessages = (locale: Locale): BootstrapMessages => {
-  return BOOTSTRAP_MESSAGES[locale];
+  const cached = localizedBootstrapMessages.get(locale);
+  if (cached) return cached;
+  const messages = BOOTSTRAP_MESSAGES[locale];
+  const localized: BootstrapMessages = {
+    ...messages,
+    startupLoadFailed: formatTemplate(messages.startupLoadFailed, { brand: maduoduoBrandName(locale) }),
+  };
+  localizedBootstrapMessages.set(locale, localized);
+  return localized;
 };
 
 const BOOTSTRAP_MESSAGES: Record<Locale, BootstrapMessages> = {

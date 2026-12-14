@@ -1,5 +1,6 @@
 
 import { menuLabel, normalizeMenuLocale } from './menu-locales.mjs';
+import { readBrandProfile } from './brand.mjs';
 import { trayLabel } from './tray-locales.mjs';
 import { serverServiceLabel } from './server-service/locales.mjs';
 
@@ -18,7 +19,7 @@ export const computeTrayTooltip = (counts, sessionCount, locale = 'en') => {
   if (counts.unseen > 0) bits.push(t('unread', counts.unseen));
   const category = new Intl.PluralRules(normalizeMenuLocale(locale)).select(sessionCount);
   const sessionKey = category === 'one' ? 'sessionOne' : category === 'few' ? 'sessionFew' : 'sessionMany';
-  return `Maduoduo — ${t(sessionKey, sessionCount)} · ${bits.length ? bits.join(', ') : t('idle')}`;
+  return `${readBrandProfile().productName} — ${t(sessionKey, sessionCount)} · ${bits.length ? bits.join(', ') : t('idle')}`;
 };
 
 const truncate = (value, max) => {
@@ -52,7 +53,7 @@ export const buildTrayMenuTemplate = (snapshot, { onAction, statusIcons, locale 
   const approvals = Array.isArray(snapshot.approvals) ? snapshot.approvals : [];
   const header = typeof snapshot.instanceName === 'string' && snapshot.instanceName.trim()
     ? snapshot.instanceName.trim()
-    : 'Maduoduo';
+    : readBrandProfile().productName;
 
   const template = [
     { label: header, enabled: false },

@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import { maduoduoProductName } from '@maduoduo/ui/brand';
 import { isVSCodeRuntime } from './desktop';
 import { getBootstrapMessages, readStoredLocaleForBootstrap } from './i18n/bootstrap';
 
@@ -101,7 +102,7 @@ export function importAtStartup<T>(load: () => Promise<T>): Promise<T> {
 
 export function startApp(start: () => Promise<void>): void {
   start().catch((error) => {
-    console.error('[startup] Maduoduo did not load:', error);
+    console.error(`[startup] ${maduoduoProductName} did not load:`, error);
   });
 }
 

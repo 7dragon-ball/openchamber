@@ -18,8 +18,8 @@
     <!-- Web app manifest (endpoint-first with data URL fallback) -->
     <script>
       const baseUrl = location.origin;
-      const defaultAppName = 'Maduoduo - AI Coding Assistant';
-      const defaultShortName = 'Maduoduo';
+      const defaultAppName = '%MADUODUO_BRAND_APP_TITLE%';
+      const defaultShortName = '%MADUODUO_BRAND_NAME%';
       const pwaNameStorageKey = 'openchamber.pwaName';
       const pwaOrientationStorageKey = 'openchamber.pwaOrientation';
       const mobileKeyboardModeStorageKey = 'openchamber.mobileKeyboardMode';
@@ -422,12 +422,12 @@
     <!-- iOS Safari PWA styling -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Maduoduo" />
+    <meta name="apple-mobile-web-app-title" content="%MADUODUO_BRAND_NAME%" />
 
-    <title>Maduoduo - AI Coding Assistant</title>
+    <title>%MADUODUO_BRAND_APP_TITLE%</title>
     <meta name="description" content="Web interface companion for OpenCode AI coding agent" />
-    <meta name="application-name" content="Maduoduo" />
-    <meta name="apple-mobile-web-app-title" content="Maduoduo" />
+    <meta name="application-name" content="%MADUODUO_BRAND_NAME%" />
+    <meta name="apple-mobile-web-app-title" content="%MADUODUO_BRAND_NAME%" />
 
     <!-- Inline CSS for the loading screen (before Tailwind loads). Terminal
          prompt symbols come from the bundled Symbols Nerd Font (lib/ghostty),

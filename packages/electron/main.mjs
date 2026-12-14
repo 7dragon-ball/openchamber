@@ -12,6 +12,7 @@ import { execFile, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import updaterPkg from 'electron-updater';
+import { readBrandProfile } from './brand.mjs';
 import { createDesktopIdleUpdate } from './idle-update-window.mjs';
 import { installDownloadedDesktopUpdate } from './update-install.mjs';
 import { z } from 'zod';
@@ -569,10 +570,11 @@ const requestQuitWithConfirmation = async ({ stopServer = false } = {}) => {
   }
 
   try {
+    const productName = readBrandProfile().productName;
     const result = await dialog.showMessageBox({
       type: 'warning',
-      title: 'Quit Maduoduo?',
-      message: 'Quit Maduoduo?',
+      title: `Quit ${productName}?`,
+      message: `Quit ${productName}?`,
       detail: quitRisk.message(),
       buttons: ['Quit', 'Cancel'],
       defaultId: 1,
@@ -1205,7 +1207,7 @@ const maybeShowNativeNotification = (rawInput) => {
 
   const title = typeof payload.title === 'string' && payload.title.trim()
     ? payload.title.trim()
-    : 'Maduoduo';
+    : readBrandProfile().productName;
   const body = typeof payload.body === 'string' ? payload.body : '';
   const sessionId = typeof payload.sessionId === 'string' && payload.sessionId.trim()
     ? payload.sessionId.trim()
@@ -1352,7 +1354,7 @@ const startServerService = async (serverConfig) => {
       keepRunning: false,
       serverConfig,
       notifierPath: resolveNotifierPath({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, mainDirectory: __dirname }),
-      appId: process.platform === 'win32' ? APP_USER_MODEL_ID : 'OpenChamber',
+      appId: process.platform === 'win32' ? APP_USER_MODEL_ID : readBrandProfile().appId,
     },
     logsDir: app.getPath('logs'),
     clientToken: localPreflight.ownToken(),
@@ -1365,7 +1367,7 @@ const startServerService = async (serverConfig) => {
     openSshForward: openSshForwardForHub,
     onPortChanged: () => void handleInvoke(null, 'desktop_restart'),
     onInstallChanged: () => void performConfirmedQuit({ relaunch: true, installOnQuit: false }),
-    onGaveUp: () => log.warn('[service] the Maduoduo server could not be restarted'),
+    onGaveUp: () => log.warn(`[service] the ${readBrandProfile().productName} server could not be restarted`),
     log,
   });
   state.startingServer = service.handle;
@@ -1614,7 +1616,7 @@ const loginRemoteAndIssueClientToken = async ({ url, password, trustDevice, requ
       password: candidatePassword,
       trustDevice: trustDevice === true,
       issueClientToken: true,
-      clientLabel: 'Maduoduo Desktop',
+      clientLabel: `${readBrandProfile().productName} Desktop`,
       ...clientIdentity,
     }),
   });
@@ -1642,7 +1644,7 @@ const loginRemoteAndIssueClientToken = async ({ url, password, trustDevice, requ
       Cookie: cookie,
     },
     body: JSON.stringify({
-      label: 'Maduoduo Desktop',
+      label: `${readBrandProfile().productName} Desktop`,
       ...clientIdentity,
     }),
   });
@@ -2719,7 +2721,7 @@ const createMiniChatWindow = async ({ mode, sessionId = '', directory = '', proj
   const desktopClientToken = effectiveRuntimeConfig.clientToken || '';
   const desktopRequestHeaders = effectiveRuntimeConfig.requestHeaders || {};
   const browserWindow = new BrowserWindow({
-    title: 'Maduoduo Mini Chat',
+    title: `${readBrandProfile().productName} Mini Chat`,
     width: MINI_CHAT_WINDOW_WIDTH,
     height: MINI_CHAT_WINDOW_HEIGHT,
     minWidth: MINI_CHAT_MIN_WINDOW_WIDTH,
@@ -3118,7 +3120,7 @@ const assertDownloadedUpdateReady = () => {
   assertUpdaterCapability({ packaged: app.isPackaged });
   if (!state.pendingUpdate?.downloaded) throw new Error('No downloaded update');
   if (process.platform === 'darwin' && typeof app.isInApplicationsFolder === 'function' && !app.isInApplicationsFolder()) {
-    throw new Error('Desktop update requires Maduoduo.app to be installed in /Applications');
+    throw new Error(`Desktop update requires ${readBrandProfile().productName}.app to be installed in /Applications`);
   }
 };
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { readBrandProfile } from './brand.mjs';
 
 const countSchema = z.coerce.number().refine(Number.isFinite).catch(0).default(0);
 const scheduledSchema = z.object({
@@ -67,6 +68,7 @@ export const createQuitRisk = ({ getServerHandle, getServerUrl }) => {
     },
     requiresConfirmation: () => risk.hasActiveTunnel || risk.hasRunningScheduledTasks || risk.hasEnabledScheduledTasks,
     message: () => {
+      const productName = readBrandProfile().productName;
       const reasons = [];
       if (risk.hasActiveTunnel) reasons.push('an active tunnel');
       if (risk.runningScheduledTasksCount > 0) {
@@ -75,8 +77,8 @@ export const createQuitRisk = ({ getServerHandle, getServerUrl }) => {
       if (risk.enabledScheduledTasksCount > 0) {
         reasons.push(`${risk.enabledScheduledTasksCount} enabled scheduled task${risk.enabledScheduledTasksCount === 1 ? '' : 's'}`);
       }
-      if (reasons.length === 0) return 'Quitting stops the Maduoduo server, its terminals and SSH connections.';
-      return `Quitting stops the Maduoduo server, so ${reasons.join(', ')} will stop until you open Maduoduo again.`;
+      if (reasons.length === 0) return `Quitting stops the ${productName} server, its terminals and SSH connections.`;
+      return `Quitting stops the ${productName} server, so ${reasons.join(', ')} will stop until you open ${productName} again.`;
     },
   };
 };

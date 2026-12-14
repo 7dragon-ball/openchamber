@@ -1,6 +1,8 @@
 import type { IconName } from '@/components/icon/icons';
 import type { I18nKey } from '@/lib/i18n';
 
+import { maduoduoProductName } from '@maduoduo/ui/brand';
+
 export type CatalogCategory = 'product' | 'openchamber' | 'code' | 'design' | 'cloud' | 'data' | 'quality' | 'ai' | 'other';
 
 export type CatalogEntryStatus = 'stable' | 'beta';
@@ -2389,7 +2391,7 @@ export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   {
     id: 'opencode-search-providers',
     name: 'Search Providers',
-    publisher: 'OpenChamber',
+    publisher: maduoduoProductName,
     verified: true,
     descriptionKey: 'integrationsCatalog.entry.opencode-search-providers.description',
     detailsKey: 'integrationsCatalog.entry.opencode-search-providers.details',
@@ -2403,7 +2405,7 @@ export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   {
     id: 'excalidraw',
     name: 'Excalidraw',
-    publisher: 'OpenChamber',
+    publisher: maduoduoProductName,
     verified: true,
     descriptionKey: 'integrationsCatalog.entry.excalidraw.description',
     detailsKey: 'integrationsCatalog.entry.excalidraw.details',
@@ -2416,7 +2418,7 @@ export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   {
     id: 'resource-monitor',
     name: 'Resource Monitor',
-    publisher: 'OpenChamber',
+    publisher: maduoduoProductName,
     verified: true,
     descriptionKey: 'integrationsCatalog.entry.resource-monitor.description',
     detailsKey: 'integrationsCatalog.entry.resource-monitor.details',

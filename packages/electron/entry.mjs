@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import v8 from 'node:v8';
+import { readBrandProfile } from './brand.mjs';
 import { plainChromeUserAgent } from './browser-panel-security.mjs';
 import { enableMainProcessCompileCache } from './compile-cache.mjs';
 import { startIdleHeapTrim } from './idle-heap-trim.mjs';
@@ -29,7 +30,10 @@ startIdleHeapTrim();
 widenThreadPool();
 
 const versionBeforeRename = app.getVersion();
-app.setName('Maduoduo');
+const brand = readBrandProfile();
+app.setName(brand.productName);
+// 内置服务与它拉起的子进程从环境变量取同一份品牌 profile（服务端见 packages/web/server/lib/maduoduo/brand.ts）。
+process.env.MADUODUO_BRAND_PROFILE = JSON.stringify({ productName: brand.productName, displayNames: brand.displayNames });
 // external: https://github.com/electron/electron/blob/main/default_app/main.ts Preserve the version before renaming an unpackaged app; Electron default_app uses setVersion for package versions.
 if (app.getVersion() !== versionBeforeRename) {
   app.setVersion(versionBeforeRename);
@@ -42,7 +46,7 @@ if (process.platform === 'linux') {
 // external: https://www.electronjs.org/docs/latest/api/app#appuseragentfallback Set the worker user agent before any window loads so workers and panel pages present the same browser identity.
 app.userAgentFallback = plainChromeUserAgent(app.userAgentFallback);
 if (isDev) {
-  app.setPath('userData', path.join(app.getPath('appData'), 'Maduoduo Dev'));
+  app.setPath('userData', path.join(app.getPath('appData'), `${brand.productName} Dev`));
 }
 const userDataOverride = String(process.env.OPENCHAMBER_DESKTOP_USER_DATA_DIR || '').trim();
 if (userDataOverride) {

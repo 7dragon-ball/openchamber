@@ -1,4 +1,5 @@
 import React from 'react';
+import { maduoduoProductName } from '@maduoduo/ui/brand';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { isDesktopShell } from '@/lib/desktop';
 import { desktopHostsGet, redactSensitiveUrl } from '@/lib/desktopHosts';
@@ -9,7 +10,7 @@ import { useI18n } from '@/lib/i18n';
 import { isContextWindow } from '@/lib/contextWindow/role';
 import { isMiniChatWindow } from '@/lib/miniChatWindow';
 
-const APP_TITLE = 'Maduoduo';
+const APP_TITLE = maduoduoProductName;
 
 const formatProjectLabel = (label: string): string => label.trim();
 

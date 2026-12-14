@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { maduoduoProductName } from '@maduoduo/ui/brand';
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
@@ -592,7 +593,7 @@ export const MobileConnectionsView: React.FC<Props> = (props) => {
           {leadConnection || pendingConnection ? (
             <header className="flex items-center gap-2 px-1 pb-4 pt-2">
               {logo(24)}
-              <span className="typography-ui-label font-semibold">OpenChamber</span>
+              <span className="typography-ui-label font-semibold">{maduoduoProductName}</span>
             </header>
           ) : null}
           {body}

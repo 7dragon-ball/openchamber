@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url';
 import type fs from 'node:fs/promises';
 import type nodePath from 'node:path';
 
+import { serverBrandName } from '../maduoduo/brand.js';
+
 export const THEME_AUTHORING_COMMAND = 'new-theme';
 
 const SKILL_NAME = 'openchamber-themes';
@@ -20,7 +22,7 @@ export const materializeThemeAuthoringSkill = async ({ fsPromises, path, instanc
   const current = await fsPromises.readFile(target, 'utf8').catch(() => null);
   if (current !== skill) await fsPromises.writeFile(target, skill, 'utf8');
   return {
-    description: 'Make a Maduoduo theme',
+    description: `Make a ${serverBrandName()} theme`,
     template: `Read ${target} and follow it to make this theme:\n\n$ARGUMENTS`,
   };
 };

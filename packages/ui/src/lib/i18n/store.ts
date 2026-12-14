@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { maduoduoBrandName } from '@maduoduo/ui/brand';
 import { captureRuntimeInstance } from '../runtime-switch';
 import { dict as enDict, type I18nKey } from './messages/en';
 import { dict as zhCNDict } from './messages/zh-CN';
@@ -185,7 +186,9 @@ export function initializeLocale(): void {
 }
 
 export function formatMessage(dictionary: I18nDictionary, key: I18nKey, params?: I18nParams): string {
-  return formatTemplate(dictionary[key] ?? enDict[key] ?? key, params);
+  // 语言包里的品牌词统一写成 {brand}，按当前语言注入展示名（简体中文为“码多多”，其余为 productName）。
+  const brand = maduoduoBrandName(useI18nStore.getState().locale);
+  return formatTemplate(dictionary[key] ?? enDict[key] ?? key, { ...params, brand });
 }
 
 export type { I18nKey, I18nParams, Locale };
