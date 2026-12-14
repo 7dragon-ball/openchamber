@@ -135,7 +135,7 @@ describe('ExternalOpenCodePluginBanner', () => {
     });
     await flush();
 
-    expect(container.textContent).toContain(`Added OpenChamber plugin to ${GLOBAL_PATH}`);
+    expect(container.textContent).toContain(`Added Maduoduo plugin to ${GLOBAL_PATH}`);
     const removeButton = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes('Remove'));
     expect(removeButton).toBeTruthy();
 

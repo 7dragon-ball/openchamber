@@ -2,6 +2,7 @@ import path from 'node:path';
 import { build, type InlineConfig, type Plugin, type PluginOption } from 'vite';
 
 import { SHARE_DOCUMENT_ENTRY, SHARE_DOCUMENT_SHIMS } from '../ui/src/share-document/shims';
+import { brandProfileDefine } from './vite-brand';
 
 
 export const SHARE_DOCUMENT_FILE = 'share-document.js';
@@ -57,6 +58,7 @@ async function buildShareDocument({ uiSource, aliases, react }: Options): Promis
       'process.env.NODE_ENV': JSON.stringify(mode),
       'process.env': {},
       global: 'globalThis',
+      'import.meta.env.VITE_MADUODUO_BRAND_PROFILE': brandProfileDefine(),
     },
     build: {
       write: false,

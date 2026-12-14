@@ -1,5 +1,6 @@
 import React from 'react';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
+import { maduoduoBrandName } from '@maduoduo/ui/brand';
 
 import { UiBlock, type UiBlockHost } from '@/components/chat/uiBlocks/UiBlock';
 import { pageAnswerSummary, uiBlockAnswerData, type UiBlockAnswer } from '@/components/chat/uiBlocks/answer';
@@ -52,7 +53,10 @@ export function SharePage({ page, initialLocale, subscribeLocale, subscribeAnswe
   const i18n = React.useMemo<I18nContextValue>(() => {
     const dictionary = new Map(Object.entries(SHARE_DOCUMENT_MESSAGES[locale]));
     const english = new Map(Object.entries(SHARE_DOCUMENT_MESSAGES.en));
-    const t: I18nContextValue['t'] = (key, params) => formatTemplate(dictionary.get(key) ?? english.get(key) ?? key, params);
+    const t: I18nContextValue['t'] = (key, params) => formatTemplate(
+      dictionary.get(key) ?? english.get(key) ?? key,
+      { ...params, brand: maduoduoBrandName(locale) },
+    );
     return { locale, direction, locales: LOCALES, setLocale: noop, label: (target) => t(LOCALE_LABEL_KEYS[target]), t };
   }, [direction, locale]);
 

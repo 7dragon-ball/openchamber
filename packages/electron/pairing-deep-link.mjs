@@ -1,5 +1,6 @@
 import { connectLinkHeadersI18n } from '../ui/src/lib/i18n/messages/connect-link-headers.i18n.ts';
 import { maskedPairingHeaderLines, pairingHeaderOrigin, pairingHeadersSchema } from '../ui/src/lib/pairingHeaders.ts';
+import { readBrandProfile } from './brand.mjs';
 const decodePayload = (value) => {
   if (!value) return null;
   try {
@@ -79,7 +80,7 @@ export const parsePairingDeepLink = (raw, { protocol = 'openchamber', now = Date
   if (!headers.success || origin?.ok === false) return null;
   const preferred = candidates.find((candidate) => candidate.direct) || candidates[0];
   return {
-    label: readText(payload.label) || 'OpenChamber',
+    label: readText(payload.label) || readBrandProfile().productName,
     fingerprint: readText(payload.fingerprint),
     target: origin ? origin.origin : preferred.target,
     headerNames: Object.keys(headers.data ?? {}),
@@ -90,7 +91,7 @@ export const connectDeepLinkPrompt = (locale, pairing) => {
   const label = pairing.fingerprint ? `${pairing.label} (${pairing.fingerprint})` : pairing.label;
   if (pairing.headerNames.length === 0) {
     return {
-      title: 'Connect to OpenChamber server?',
+      title: `Connect to ${readBrandProfile().productName} server?`,
       message: `Connect to "${label}"?`,
       detail:
         `This will add ${pairing.target} as a remote instance and route this app's activity ` +

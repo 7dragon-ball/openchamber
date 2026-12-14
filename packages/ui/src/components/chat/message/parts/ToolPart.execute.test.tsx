@@ -111,7 +111,7 @@ test('a Code Mode call shows its script, the tools it called, and the truncation
     expect(container.querySelector('use[href="#oc-braces"]')).not.toBeNull();
 
     // The description names the called tools, deduplicated and counted.
-    expect(container.textContent).toContain('linear.list_issues \u00d72, OpenChamber Web ×2, Listed worktrees, session_rename');
+    expect(container.textContent).toContain('linear.list_issues \u00d72, Maduoduo Web ×2, Listed worktrees, session_rename');
     // The failed OpenCode call (session_rename) keeps its tool's name: its verb would claim it happened.
 
     // The body lists every call with its input, and reports the truncated output.

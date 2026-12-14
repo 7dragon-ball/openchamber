@@ -134,7 +134,7 @@ jobs:
           # recompile native deps on its own. Rebuild against the target
           # Electron ABI before packaging, matching the release workflow.
           bun run rebuild:native
-          bunx electron-builder --mac --${{ matrix.arch }} --publish=never
+          node ./scripts/package.mjs --mac --${{ matrix.arch }} --publish=never
           bun run verify:opencode-server:packaged
 
       - name: Verify signature + entitlements + notarization
@@ -326,7 +326,12 @@ jobs:
         with:
           repository: ${{ inputs.repository || github.repository }}
           ref: ${{ inputs.ref || github.ref }}
-          sparse-checkout: packages/electron/scripts
+          sparse-checkout: |
+            packages/electron/scripts
+            packages/electron/build-profiles
+            packages/electron/brand.mjs
+            brand/default.json
+          sparse-checkout-cone-mode: false
 
       - name: Download installer
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -342,12 +347,13 @@ jobs:
           # NSIS takes /D last and unquoted.
           $install = Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$installDir" -Wait -PassThru
           Write-Host "Installer $($installer.Name) exited with $($install.ExitCode)"
-          $app = Get-Item (Join-Path $installDir 'OpenChamber.exe') -ErrorAction SilentlyContinue
+          $exe = (node packages/electron/scripts/artifact-name.mjs windows-executable)
+          $app = Get-Item (Join-Path $installDir $exe) -ErrorAction SilentlyContinue
           if (-not $app) {
             Get-ChildItem $installDir, "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue | Out-Host
-            throw "OpenChamber.exe is not installed in $installDir"
+            throw "$exe is not installed in $installDir"
           }
-          Get-Process OpenChamber -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Process ($exe -replace '\.exe$', '') -ErrorAction SilentlyContinue | Stop-Process -Force
           $env:ELECTRON_RUN_AS_NODE = '1'
           # The app is a GUI executable: PowerShell waits for it and shows its
           # output only when the output is piped.
@@ -492,19 +498,22 @@ jobs:
           MANIFEST: ${{ matrix.manifest }}
         run: |
           set -euo pipefail
+          APPIMAGE=$(node ./scripts/artifact-name.mjs linux "${ARTIFACT_ARCH}" AppImage "$VERSION")
+          DEB=$(node ./scripts/artifact-name.mjs linux "${DEB_ARCH}" deb "$VERSION")
+          RPM=$(node ./scripts/artifact-name.mjs linux "${RPM_ARCH}" rpm "$VERSION")
           node ./scripts/verify-update-manifest.mjs "dist/${MANIFEST}" "$VERSION" \
-            "dist/OpenChamber-${VERSION}-linux-${ARTIFACT_ARCH}.AppImage" \
-            "dist/OpenChamber-${VERSION}-linux-${DEB_ARCH}.deb" \
-            "dist/OpenChamber-${VERSION}-linux-${RPM_ARCH}.rpm"
+            "dist/${APPIMAGE}" \
+            "dist/${DEB}" \
+            "dist/${RPM}"
 
       - name: Upload Linux installable artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-release-smoke-linux-${{ matrix.arch }}
           path: |
-            packages/electron/dist/OpenChamber-${{ steps.versions.outputs.app }}-linux-${{ matrix.artifact_arch }}.AppImage
-            packages/electron/dist/OpenChamber-${{ steps.versions.outputs.app }}-linux-${{ matrix.deb_arch }}.deb
-            packages/electron/dist/OpenChamber-${{ steps.versions.outputs.app }}-linux-${{ matrix.rpm_arch }}.rpm
+            packages/electron/dist/*.AppImage
+            packages/electron/dist/*.deb
+            packages/electron/dist/*.rpm
             packages/electron/dist/${{ matrix.manifest }}
           if-no-files-found: error
           retention-days: ${{ fromJSON(inputs.retention_days) }}

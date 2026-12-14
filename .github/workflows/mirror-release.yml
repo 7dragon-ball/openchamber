@@ -58,7 +58,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           gh release download "v$VERSION" -R "$REPOSITORY" -D "$RUNNER_TEMP/release" \
-            -p "OpenChamber-$VERSION-*" -p 'latest*.yml'
+            -p "$(node packages/electron/scripts/artifact-name.mjs product-name)-$VERSION-*" -p 'latest*.yml'
           ls -la "$RUNNER_TEMP/release"
 
       - name: Mirror to R2

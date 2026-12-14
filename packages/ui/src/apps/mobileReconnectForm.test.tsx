@@ -1,5 +1,6 @@
 import React, { act } from 'react';
 import { expect, test } from 'bun:test';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import { Window } from 'happy-dom';
 import { serveTestHttp } from '@/lib/test-http-server';
 
@@ -43,6 +44,7 @@ test('manual reconnect preserves secure headers through success and password can
   Object.assign(dom, { Capacitor: { isNativePlatform: () => true } });
   const { createRoot } = await import('react-dom/client');
   const { I18nProvider } = await import('@/lib/i18n');
+  pinEnglishLocale();
   const { MobileConnectionWelcome } = await import('./MobileConnectionWelcome');
   const { MobileInstancesSurface } = await import('./MobileInstancesSurface');
   const { upsertMobileConnection, loadMobileConnectionHeaders, loadMobileConnections } = await import('./mobileConnections');

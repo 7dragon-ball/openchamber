@@ -11,6 +11,7 @@ const { flushSync } = await import('react-dom');
 const { OpenChamberToolOutput } = await import('./OpenChamberToolOutput');
 const { I18nProvider, useI18nStore } = await import('@/lib/i18n');
 const { dict: enDict } = await import('@/lib/i18n/messages/en');
+useI18nStore.setState({ locale: 'en', dictionary: enDict, loadingLocale: null });
 
 const part: ToolPart = {
   id: 'part_usage',

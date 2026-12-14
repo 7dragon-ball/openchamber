@@ -1,4 +1,5 @@
 import React from 'react';
+import { maduoduoBrandName, maduoduoProductName } from '@maduoduo/ui/brand';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { isDesktopShell } from '@/lib/desktop';
 import { desktopHostsGet, redactSensitiveUrl } from '@/lib/desktopHosts';
@@ -9,8 +10,6 @@ import { useI18n } from '@/lib/i18n';
 import { isContextWindow } from '@/lib/contextWindow/role';
 import { isMiniChatWindow } from '@/lib/miniChatWindow';
 
-const APP_TITLE = 'OpenChamber';
-
 const formatProjectLabel = (label: string): string => label.trim();
 
 const getProjectNameFromPath = (path: string): string => {
@@ -19,13 +18,13 @@ const getProjectNameFromPath = (path: string): string => {
   return segments[segments.length - 1] ?? '';
 };
 
-const buildWindowTitle = (projectLabel: string | null, windowLabel: string | null, instanceLabel: string | null): string => {
-  const parts = [projectLabel, windowLabel, instanceLabel, APP_TITLE].filter((part): part is string => typeof part === 'string' && part.trim().length > 0);
+const buildWindowTitle = (projectLabel: string | null, windowLabel: string | null, instanceLabel: string | null, appTitle: string = maduoduoProductName): string => {
+  const parts = [projectLabel, windowLabel, instanceLabel, appTitle].filter((part): part is string => typeof part === 'string' && part.trim().length > 0);
   return parts.join(' | ');
 };
 
 export const useWindowTitle = () => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const runtimeKey = React.useSyncExternalStore(subscribeRuntimeEndpointChanged, getRuntimeKey, getRuntimeKey);
   const windowLabel = isContextWindow()
     ? t('contextPanel.window.title')
@@ -99,7 +98,7 @@ export const useWindowTitle = () => {
     : instance?.runtimeKey === runtimeKey
       ? instance.label
       : t(runtimeKey === LOCAL_HOST_ID ? 'desktopHostSwitcher.instance.local' : 'desktopHostSwitcher.instance.fallback');
-  const title = buildWindowTitle(projectLabel, windowLabel, instanceLabel);
+  const title = buildWindowTitle(projectLabel, windowLabel, instanceLabel, maduoduoBrandName(locale));
 
   React.useEffect(() => {
     if (typeof document !== 'undefined') {

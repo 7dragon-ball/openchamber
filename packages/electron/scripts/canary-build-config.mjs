@@ -10,5 +10,6 @@ export const canaryBuildConfig = (releaseConfig) => {
   config.extraResources = config.extraResources.map((entry) => ({ ...entry, from: canaryIcon(entry.from) }));
   for (const platform of ['mac', 'win', 'linux']) config[platform].icon = canaryIcon(config[platform].icon);
   for (const key of ['installerIcon', 'uninstallerIcon', 'installerHeaderIcon']) config.nsis[key] = canaryIcon(config.nsis[key]);
+  if (config.dmg?.background) config.dmg.background = canaryIcon(config.dmg.background);
   return config;
 };

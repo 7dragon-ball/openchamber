@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:tes
 import React, { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 
 // React reads the DOM once when react-dom loads (input-event support among it),
 // so the globals go in before react-dom and the components that import it.
@@ -31,6 +32,7 @@ for (const [key, value] of Object.entries({
 }
 const { createRoot } = await import('react-dom/client');
 const { I18nProvider } = await import('@/lib/i18n');
+pinEnglishLocale();
 const { TooltipProvider } = await import('@/components/ui/tooltip');
 const { SidebarHeader } = await import('./SidebarHeader');
 const { closeSectionsManager, useSidebarSectionsUiStore } = await import('../sections/sectionActions');

@@ -107,9 +107,9 @@ describe('chunk load recovery', () => {
     }));
 
     expect(caught).not.toBeNull();
-    expect(root.querySelector('p')?.textContent).toBe("OpenChamber didn't load");
+    expect(root.querySelector('p')?.textContent).toBe('码多多未能加载');
     const reload = root.querySelector('button');
-    expect(reload?.textContent).toBe('Reload');
+    expect(reload?.textContent).toBe('重新加载');
     expect(reloads).toBe(0);
     reload?.click();
     expect(reloads).toBe(1);
@@ -133,9 +133,9 @@ describe('chunk load recovery', () => {
       await loggedOnce;
       await new Promise((resolve) => setImmediate(resolve));
 
-      expect(root.querySelector('p')?.textContent).toBe("OpenChamber didn't load");
+      expect(root.querySelector('p')?.textContent).toBe('码多多未能加载');
       expect(logged).toHaveBeenCalledTimes(1);
-      expect(String(logged.mock.calls[0]?.[0])).toBe('[startup] OpenChamber did not load:');
+      expect(String(logged.mock.calls[0]?.[0])).toBe('[startup] Maduoduo did not load:');
       expect(unhandled).toEqual([]);
     } finally {
       process.off('unhandledRejection', onUnhandled);

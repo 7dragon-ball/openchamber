@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 
 // Base UI reads the DOM globals when it loads, so the DOM goes in before the
 // components are imported.
@@ -30,6 +31,7 @@ const installDom = () => {
 const renderPages = async () => {
   const { createRoot } = await import('react-dom/client');
   const { I18nProvider } = await import('@/lib/i18n');
+  pinEnglishLocale();
   const { TooltipProvider } = await import('@/components/ui/tooltip');
   const { useSidebarPages } = await import('./useSidebarPages');
   const { SidebarPageRow } = await import('./SidebarPageRow');

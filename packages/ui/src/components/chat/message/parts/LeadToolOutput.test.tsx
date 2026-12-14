@@ -8,7 +8,9 @@ Object.assign(globalThis, { window: dom, document: dom.document, CustomEvent: do
 const { createRoot } = await import('react-dom/client');
 const { flushSync } = await import('react-dom');
 const { LeadToolOutput } = await import('./LeadToolOutput');
-const { I18nProvider } = await import('@/lib/i18n');
+const { I18nProvider, useI18nStore } = await import('@/lib/i18n');
+const { dict: enDict } = await import('@/lib/i18n/messages/en');
+useI18nStore.setState({ locale: 'en', dictionary: enDict, loadingLocale: null });
 
 const render = (data: JsonValue, strands: Record<string, string | boolean>[] = []) => {
   const host = document.createElement('div');

@@ -1,4 +1,5 @@
 import React from 'react';
+import { maduoduoProductName } from '@maduoduo/ui/brand';
 import { ThemeAppearancePicker } from './ThemeAppearancePicker';
 
 import { DEFAULT_EDITOR_FONT_SIZE, useUIStore } from '@/stores/useUIStore';
@@ -55,7 +56,7 @@ interface Option<T extends string> {
     descriptionKey?: I18nKey;
 }
 
-const DEFAULT_PWA_INSTALL_NAME = 'OpenChamber - AI Coding Assistant';
+const DEFAULT_PWA_INSTALL_NAME = `${maduoduoProductName} - AI Coding Assistant`;
 const PWA_ORIENTATION_OPTIONS: Option<'system' | 'portrait' | 'landscape'>[] = [
     {
         id: 'system',

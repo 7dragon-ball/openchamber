@@ -1,4 +1,5 @@
 import React from 'react';
+import { maduoduoBrandName } from '@maduoduo/ui/brand';
 import {
   Dialog,
   DialogContent,
@@ -24,7 +25,7 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({
   open,
   onOpenChange,
 }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const showDiagnostics = import.meta.env.DEV;
   const [version, setVersion] = React.useState<string | null | undefined>(undefined);
   const [openCodeVersion, setOpenCodeVersion] = React.useState<string | null | undefined>(undefined);
@@ -167,7 +168,7 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({
           <AboutLogo />
 
           <div className="space-y-1">
-            <h2 className="text-lg font-semibold">OpenChamber</h2>
+            <h2 className="text-lg font-semibold">{maduoduoBrandName(locale)}</h2>
             <div className="space-y-0.5 typography-meta text-muted-foreground">
               {renderVersionRow('aboutDialog.openChamberVersionLabel', version)}
               {renderVersionRow('aboutDialog.openCodeVersionLabel', openCodeVersion)}

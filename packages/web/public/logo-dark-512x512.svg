@@ -1,1 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-50 -50 100 100"><defs><linearGradient id="oc-logo-l" gradientUnits="userSpaceOnUse" x1="-42" y1="-20" x2="-2" y2="12"><stop offset="0" stop-color="#f5f5f7" stop-opacity="0.025"/><stop offset="0.72" stop-color="#f5f5f7" stop-opacity="0.143"/><stop offset="1" stop-color="#f5f5f7" stop-opacity="0.198"/></linearGradient><linearGradient id="oc-logo-r" gradientUnits="userSpaceOnUse" x1="40" y1="3" x2="3" y2="-16"><stop offset="0" stop-color="#f5f5f7" stop-opacity="0.071"/><stop offset="0.68" stop-color="#f5f5f7" stop-opacity="0.174"/><stop offset="1" stop-color="#f5f5f7" stop-opacity="0.223"/></linearGradient></defs><path d="M-41.568 -24 L-41.568 24 L0 0 Z" fill="url(#oc-logo-l)"/><path d="M41.568 -24 L0 0 L41.568 24 Z" fill="url(#oc-logo-r)"/><path d="M0 -48 L41.568 -24 L0 0 L-41.568 -24 Z" fill="#f5f5f7" fill-opacity="0.08"/><path data-tier="0" d="M0 -43.2 L33.254 -24 L0 -4.8 L-33.254 -24 Z" fill="#f5f5f7" fill-opacity="0.22"/><path data-tier="1" d="M0 -37.92 L24.109 -24 L0 -10.08 L-24.109 -24 Z" fill="#f5f5f7" fill-opacity="0.27"/><path data-tier="2" d="M0 -32.64 L14.964 -24 L0 -15.36 L-14.964 -24 Z" fill="#f5f5f7" fill-opacity="0.85"/><g fill="none" stroke="#f5f5f7" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M0 -48 L-41.568 -24 L0 0 L41.568 -24 Z"/><path d="M-41.568 -24 L-41.568 24 L0 48 L41.568 24 L41.568 -24"/><path d="M0 0 L0 48"/></g></svg>
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_9317_105341)">
+<path d="M416.658 0H95.3422C42.6862 0 0 42.6862 0 95.3422V416.658C0 469.314 42.6862 512 95.3422 512H416.658C469.314 512 512 469.314 512 416.658V95.3422C512 42.6862 469.314 0 416.658 0Z" fill="white"/>
+<path opacity="0.92" fill-rule="evenodd" clip-rule="evenodd" d="M139.159 106.956L303.523 265.729C312.449 274.352 312.097 282.574 302.467 290.395L160.258 405.905C150.628 413.726 141.071 413.637 131.587 405.639L68.6221 352.535C59.1382 344.537 56.1253 334.565 59.5831 322.619L120.583 111.94C124.041 99.9941 130.233 98.3326 139.159 106.956Z" fill="url(#paint0_linear_9317_105341)"/>
+<path opacity="0.92" fill-rule="evenodd" clip-rule="evenodd" d="M388.779 111.882L452.321 322.678C455.909 334.585 452.992 344.577 443.57 352.653L381.886 405.522C372.464 413.598 362.917 413.752 353.244 405.983L209.207 290.317C199.534 282.548 199.133 274.323 208.004 265.64L370.09 107.044C378.961 98.3623 385.191 99.9747 388.779 111.882Z" fill="url(#paint1_linear_9317_105341)"/>
+<g filter="url(#filter0_f_9317_105341)">
+<path d="M238.977 306.732L279.838 341.127L306.149 288.813L282.262 273.645L238.977 306.732Z" fill="#24D5FE" fill-opacity="0.2"/>
+</g>
+<path d="M205.98 267.077L255.382 219.164L305.623 267.166C312.126 273.38 311.661 283.902 304.633 289.517L256.311 328.127L207.134 289.418C200.067 283.855 199.524 273.338 205.98 267.077Z" fill="url(#paint2_linear_9317_105341)"/>
+</g>
+<defs>
+<filter id="filter0_f_9317_105341" x="189.448" y="224.116" width="166.231" height="166.539" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="24.7642" result="effect1_foregroundBlur_9317_105341"/>
+</filter>
+<linearGradient id="paint0_linear_9317_105341" x1="84.7055" y1="106.789" x2="291.299" y2="410.386" gradientUnits="userSpaceOnUse">
+<stop stop-color="#41E5FE"/>
+<stop offset="1" stop-color="#22D1FE"/>
+</linearGradient>
+<linearGradient id="paint1_linear_9317_105341" x1="267.764" y1="256.929" x2="454.48" y2="412.884" gradientUnits="userSpaceOnUse">
+<stop stop-color="#026FFA"/>
+<stop offset="0.971154" stop-color="#0055FC"/>
+</linearGradient>
+<linearGradient id="paint2_linear_9317_105341" x1="214.831" y1="287.266" x2="305.53" y2="282.003" gradientUnits="userSpaceOnUse">
+<stop stop-color="#2889FA"/>
+<stop offset="1" stop-color="#268DFF"/>
+</linearGradient>
+<clipPath id="clip0_9317_105341">
+<rect width="512" height="512" fill="white"/>
+</clipPath>
+</defs>
+</svg>

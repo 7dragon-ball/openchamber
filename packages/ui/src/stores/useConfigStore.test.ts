@@ -4,6 +4,7 @@ import type { ModelMetadata } from '@/types';
 import type { DesktopSettings } from '@/lib/desktop';
 import type { GitWorktreeBootstrapStatus } from '@/lib/api/types';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged, switchRuntimeEndpoint } from '@/lib/runtime-switch';
+import { formatMessage, useI18nStore } from '@/lib/i18n';
 import { directoryEnvironment } from './test-support/directoryEnvironment';
 import { flushDeferredStorage } from './utils/safeStorage';
 
@@ -2255,7 +2256,8 @@ describe('useConfigStore provider persistence', () => {
     expect(getWorktreeBootstrapState(DIRECTORY)?.status).toBe('failed');
     expect(listAgentsCalls).toBe(1);
     const shown = toast.getHistory().slice(toastsBefore);
-    expect(shown.map((entry) => ('title' in entry ? entry.title : undefined))).toEqual(['Worktree setup failed']);
+    expect(shown.map((entry) => ('title' in entry ? entry.title : undefined)))
+      .toEqual([formatMessage(useI18nStore.getState().dictionary, 'worktree.bootstrap.toast.failed')]);
   }, 10_000);
 
   test('a 503 from a folder whose setup did not fail still fails startup', async () => {

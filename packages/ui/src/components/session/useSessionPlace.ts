@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { maduoduoProductName } from '@maduoduo/ui/brand';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { normalizePath } from '@/lib/pathNormalization';
 import { findWorktreeHoldingDirectory } from '@/lib/worktrees/worktreePaths';
@@ -77,7 +78,7 @@ export const useSessionPlace = ({ sessionId, session, fallbackDirectory, chatCon
     if (chatContext) return null;
     if (resolvedProjectLabel) return resolvedProjectLabel;
     const project = pathMatchedProject ?? (activeProjectFallback ? activeProject : null);
-    if (!project) return compactPath(openDirectory) || 'OpenChamber';
+    if (!project) return compactPath(openDirectory) || maduoduoProductName;
     const label = project.label?.trim();
     if (label) return label;
     return project.path.split(/[\\/]/).filter(Boolean).at(-1) ?? project.path;

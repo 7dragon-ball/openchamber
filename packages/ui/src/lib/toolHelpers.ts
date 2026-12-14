@@ -1,3 +1,4 @@
+import { maduoduoProductName } from '@maduoduo/ui/brand';
 import { CANCEL_TOOL, CANCEL_TOOL_METADATA } from '@/lib/opencode/cancelTool';
 import { isEditTool, isPatchTool, isShellTool, isSubagentTool, isWriteTool, normalizeToolName, opencodeNamespaceTool } from '@/lib/opencode/tools';
 
@@ -20,19 +21,19 @@ export interface ToolMetadata {
 }
 
 const OPENCHAMBER_TOOL_NAMES: [string, string][] = [
-  ['openchamber', 'OpenChamber'],
-  ['openchamber_schedule', 'OpenChamber Schedule'],
-  ['openchamber_web', 'OpenChamber Web'],
-  ['openchamber_memory', 'OpenChamber Memory'],
-  ['openchamber_knowledge', 'OpenChamber Knowledge'],
-  ['openchamber_notify', 'OpenChamber Notify'],
-  ['openchamber_usage', 'OpenChamber Usage'],
-  ['openchamber_render', 'OpenChamber Render'],
-  ['openchamber_image', 'OpenChamber Image'],
-  ['openchamber_secret', 'OpenChamber Secret'],
-  ['openchamber_workflow', 'OpenChamber Workflow'],
-  ['openchamber_terminal', 'OpenChamber Terminal'],
-  ['openchamber_actions', 'OpenChamber Project Actions'],
+  ['openchamber', maduoduoProductName],
+  ['openchamber_schedule', `${maduoduoProductName} Schedule`],
+  ['openchamber_web', `${maduoduoProductName} Web`],
+  ['openchamber_memory', `${maduoduoProductName} Memory`],
+  ['openchamber_knowledge', `${maduoduoProductName} Knowledge`],
+  ['openchamber_notify', `${maduoduoProductName} Notify`],
+  ['openchamber_usage', `${maduoduoProductName} Usage`],
+  ['openchamber_render', `${maduoduoProductName} Render`],
+  ['openchamber_image', `${maduoduoProductName} Image`],
+  ['openchamber_secret', `${maduoduoProductName} Secret`],
+  ['openchamber_workflow', `${maduoduoProductName} Workflow`],
+  ['openchamber_terminal', `${maduoduoProductName} Terminal`],
+  ['openchamber_actions', `${maduoduoProductName} Project Actions`],
 ];
 
 const TOOL_METADATA: Record<string, ToolMetadata> = {

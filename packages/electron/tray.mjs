@@ -19,7 +19,7 @@ const computeIconState = (counts) => {
   return 'idle';
 };
 
-const ANIM_INTERVAL_MS = 200;
+const ANIM_INTERVAL_MS = 75;
 
 const toTemplateImage = (p) => {
   let image = nativeImage.createFromPath(p);

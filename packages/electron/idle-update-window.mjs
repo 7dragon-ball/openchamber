@@ -1,5 +1,6 @@
 import { BrowserWindow } from 'electron';
 
+import { readBrandProfile } from './brand.mjs';
 import { createIdleUpdateQueue } from './idle-update.mjs';
 import { countdownText, idleUpdateWindowHtml } from './idle-update-locales.mjs';
 
@@ -65,7 +66,7 @@ export const createDesktopIdleUpdate = ({
         fullscreenable: false,
         alwaysOnTop: true,
         autoHideMenuBar: true,
-        title: 'OpenChamber',
+        title: readBrandProfile().productName,
         backgroundColor: '#1c1c1c',
         webPreferences: {
           contextIsolation: true,

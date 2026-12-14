@@ -3,6 +3,7 @@ import React, { act } from 'react';
 import { Window } from 'happy-dom';
 import { z } from 'zod';
 import type { fetchProjectContext, ProjectNote } from '@/lib/projectContextApi';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import type { RuntimeAPIs } from '@/lib/api/types';
 
 class TestEventSource {
@@ -109,6 +110,7 @@ globalThis.fetch = Object.assign(async (input: RequestInfo | URL, init?: Request
 
 const { createRoot } = await import('react-dom/client');
 const { I18nProvider } = await import('@/lib/i18n');
+pinEnglishLocale();
 const { RuntimeAPIContext } = await import('@/contexts/runtimeAPIContext');
 const { SyncProvider } = await import('@/sync/sync-context');
 const { OpenCode } = await import('@opencode/client');

@@ -44,52 +44,52 @@ test('desktop titles follow saved instance names across transport changes and re
   try {
     switchRuntimeEndpoint({ apiBaseUrl: 'http://localhost:4100', runtimeKey: 'local' });
     await act(async () => { root.render(<I18nProvider><Harness /></I18nProvider>); });
-    expect(document.title).toBe('Local | OpenChamber');
+    expect(document.title).toBe('本地 | 码多多');
 
     // Windows on the same host stay apart by their project.
     await act(async () => {
       useProjectsStore.setState({ projects: [{ id: 'p', path: '/work/demo' }], activeProjectId: 'p' });
     });
-    expect(document.title).toBe('demo | Local | OpenChamber');
+    expect(document.title).toBe('demo | 本地 | 码多多');
     await act(async () => {
       switchRuntimeEndpoint({ apiBaseUrl: 'https://server.example', runtimeKey: 'host:remote' });
     });
-    expect(document.title).toBe('demo | Build server | OpenChamber');
+    expect(document.title).toBe('demo | Build server | 码多多');
     await act(async () => {
       useProjectsStore.setState({ projects: [], activeProjectId: null });
       switchRuntimeEndpoint({ apiBaseUrl: 'http://localhost:4100', runtimeKey: 'local' });
     });
-    expect(document.title).toBe('Local | OpenChamber');
+    expect(document.title).toBe('本地 | 码多多');
 
     await act(async () => {
       switchRuntimeEndpoint({ apiBaseUrl: 'https://server.example', runtimeKey: 'host:remote' });
     });
-    expect(document.title).toBe('Build server | OpenChamber');
+    expect(document.title).toBe('Build server | 码多多');
 
     // The stable host key still names the server when its transport URL changes.
     await act(async () => {
       switchRuntimeEndpoint({ apiBaseUrl: '', runtimeKey: 'host:remote' });
       dom.dispatchEvent(new dom.Event('focus'));
     });
-    expect(document.title).toBe('Build server | OpenChamber');
+    expect(document.title).toBe('Build server | 码多多');
 
     hosts[0].label = 'Production';
     await act(async () => { dom.dispatchEvent(new dom.Event('focus')); });
-    expect(document.title).toBe('Production | OpenChamber');
+    expect(document.title).toBe('Production | 码多多');
     failHostRead = true;
     await act(async () => { dom.dispatchEvent(new dom.Event('focus')); });
-    expect(document.title).toBe('Production | OpenChamber');
+    expect(document.title).toBe('Production | 码多多');
 
     await act(async () => {
       switchRuntimeEndpoint({ apiBaseUrl: 'http://localhost:4100', runtimeKey: 'local' });
     });
-    expect(document.title).toBe('Local | OpenChamber');
+    expect(document.title).toBe('本地 | 码多多');
 
     await act(async () => { root.unmount(); });
     Object.assign(dom, { __OPENCHAMBER_ELECTRON__: undefined });
     const webRoot = createRoot(document.createElement('div'));
     await act(async () => { webRoot.render(<I18nProvider><Harness /></I18nProvider>); });
-    expect(document.title).toBe('OpenChamber');
+    expect(document.title).toBe('码多多');
     await act(async () => { webRoot.unmount(); });
 
     // A Mini Chat on the same project and host stays apart from the main window in the Window menu.
@@ -98,7 +98,7 @@ test('desktop titles follow saved instance names across transport changes and re
     useProjectsStore.setState({ projects: [{ id: 'p', path: '/work/demo' }], activeProjectId: 'p' });
     const miniChatRoot = createRoot(document.createElement('div'));
     await act(async () => { miniChatRoot.render(<I18nProvider><Harness /></I18nProvider>); });
-    expect(document.title).toBe('demo | Mini Chat | Local | OpenChamber');
+    expect(document.title).toBe('demo | Mini Chat | 本地 | 码多多');
     await act(async () => { miniChatRoot.unmount(); });
   } finally {
     await act(async () => { root.unmount(); });

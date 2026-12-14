@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { buildArtifactName } from './artifact-name.mjs';
+
 const dir = process.env.LATEST_YML_DIR;
 const repo = process.env.GH_REPO;
 const version = process.env.OPENCHAMBER_VERSION;
@@ -110,8 +112,8 @@ if (windowsFromRelease) {
   });
   if (!response.ok) throw new Error(`Failed to read release ${releaseId}: ${response.status} ${await response.text()}`);
   const { assets } = await response.json();
-  output['latest.yml'] = serialize(await manifestFromReleaseAsset(assets, `OpenChamber-${version}-win-x64.exe`, token));
-  output['latest-arm64.yml'] = serialize(await manifestFromReleaseAsset(assets, `OpenChamber-${version}-win-arm64.exe`, token));
+  output['latest.yml'] = serialize(await manifestFromReleaseAsset(assets, buildArtifactName({ platform: 'win', arch: 'x64', ext: 'exe', version }), token));
+  output['latest-arm64.yml'] = serialize(await manifestFromReleaseAsset(assets, buildArtifactName({ platform: 'win', arch: 'arm64', ext: 'exe', version }), token));
 } else {
   const winX64 = await read('latest-yml-x86_64-pc-windows-msvc', 'latest.yml');
   const winArm64 = await read('latest-yml-aarch64-pc-windows-msvc', 'latest.yml');

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';
 
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import type { JsonValue } from '@/lib/opencode/model';
 
 
@@ -16,6 +17,7 @@ const { createRoot } = await import('react-dom/client');
 const { PlanSharePage } = await import('./AuthoredSharePage');
 const { messageAnswer, planAnswer } = await import('./authoredAnswers');
 const { I18nProvider } = await import('@/lib/i18n');
+pinEnglishLocale();
 
 const host = document.createElement('div');
 document.body.append(host);

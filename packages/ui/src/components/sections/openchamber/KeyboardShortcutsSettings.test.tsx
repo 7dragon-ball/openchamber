@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
 import React, { act } from 'react';
 import { Window } from 'happy-dom';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 
 const browser = new Window({ url: 'http://localhost' });
 const descriptors = new Map<string, PropertyDescriptor | undefined>();
@@ -29,6 +30,7 @@ globalThis.fetch = Object.assign(async (input: RequestInfo | URL, init?: Request
 }, originalFetch);
 const { createRoot } = await import('react-dom/client');
 const { I18nProvider } = await import('@/lib/i18n');
+pinEnglishLocale();
 const { getEffectiveShortcutCombo, shortcutRegistry, ShortcutDispatcher, UNASSIGNED_SHORTCUT } = await import('@/lib/shortcuts');
 const { isMacOS } = await import('@/lib/utils');
 const { useUIStore } = await import('@/stores/useUIStore');

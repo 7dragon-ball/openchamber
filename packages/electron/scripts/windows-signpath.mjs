@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeTargetArchitecture } from './target-architecture.mjs';
+import { readAppIdentity } from './artifact-name.mjs';
 import { readPeArchitecture } from './windows-executable.mjs';
 import { verifyUpdateManifest } from './verify-update-manifest.mjs';
 
@@ -15,7 +16,7 @@ const STAGE_ENV = 'OPENCHAMBER_SIGNPATH_STAGE';
 const DIR_ENV = 'OPENCHAMBER_SIGNPATH_DIR';
 const BUILDER_UNINSTALLER_SUFFIX = '__uninstaller.exe';
 
-const APP_EXE = 'OpenChamber.exe';
+const APP_EXE = readAppIdentity().windowsExecutable;
 const UNINSTALLER_EXE = 'uninstaller.exe';
 
 const unpackedDirName = (arch) => (arch === 'x64' ? 'win-unpacked' : `win-${arch}-unpacked`);

@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:
 import React, { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import type { Session } from '@/lib/opencode/model';
 import type { SessionMenuSlots } from '@/components/session/sidebar/sessions/sessionMenuSlots';
 
@@ -20,6 +21,7 @@ mock.module('@/sync/use-sync', () => ({
 mock.module('@/components/session/SessionAiRenameMenuItem', () => ({ SessionAiRenameMenuItem: () => null }));
 const { createRoot } = await import('react-dom/client');
 const { I18nProvider } = await import('@/lib/i18n');
+pinEnglishLocale();
 const { toast } = await import('@/components/ui');
 const { useGlobalSessionsStore } = await import('@/stores/useGlobalSessionsStore');
 const { useSessionUIStore } = await import('@/sync/session-ui-store');

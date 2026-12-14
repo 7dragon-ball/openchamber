@@ -231,7 +231,7 @@ jobs:
           # target Electron ABI before packaging, otherwise node-pty/bun-pty
           # crash on require inside the packaged app.
           bun run rebuild:native
-          bunx electron-builder --mac --${{ matrix.arch }} --publish=never
+          node ./scripts/package.mjs --mac --${{ matrix.arch }} --publish=never
           bun run verify:opencode-server:packaged
 
       - name: Verify signature + entitlements + notarization
@@ -517,19 +517,22 @@ jobs:
           MANIFEST: ${{ matrix.manifest }}
         run: |
           set -euo pipefail
+          APPIMAGE=$(node ./scripts/artifact-name.mjs linux "${ARTIFACT_ARCH}" AppImage)
+          DEB=$(node ./scripts/artifact-name.mjs linux "${DEB_ARCH}" deb)
+          RPM=$(node ./scripts/artifact-name.mjs linux "${RPM_ARCH}" rpm)
           node ./scripts/verify-update-manifest.mjs "dist/${MANIFEST}" "$VERSION" \
-            "dist/OpenChamber-${VERSION}-linux-${ARTIFACT_ARCH}.AppImage" \
-            "dist/OpenChamber-${VERSION}-linux-${DEB_ARCH}.deb" \
-            "dist/OpenChamber-${VERSION}-linux-${RPM_ARCH}.rpm"
+            "dist/${APPIMAGE}" \
+            "dist/${DEB}" \
+            "dist/${RPM}"
 
       - name: Upload validated Linux release files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-release-${{ matrix.arch }}
           path: |
-            packages/electron/dist/OpenChamber-${{ needs.create-release.outputs.version }}-linux-${{ matrix.artifact_arch }}.AppImage
-            packages/electron/dist/OpenChamber-${{ needs.create-release.outputs.version }}-linux-${{ matrix.deb_arch }}.deb
-            packages/electron/dist/OpenChamber-${{ needs.create-release.outputs.version }}-linux-${{ matrix.rpm_arch }}.rpm
+            packages/electron/dist/*.AppImage
+            packages/electron/dist/*.deb
+            packages/electron/dist/*.rpm
             packages/electron/dist/${{ matrix.manifest }}
           if-no-files-found: error
           retention-days: 1
@@ -552,21 +555,40 @@ jobs:
           name: linux-release-arm64
           path: artifacts/arm64
 
-      - name: Revalidate separate Linux manifests
+      - name: Resolve Linux artifact names
+        id: names
         env:
           VERSION: ${{ needs.create-release.outputs.version }}
         run: |
           set -euo pipefail
+          for entry in "x64_appimage x86_64 AppImage" "x64_deb amd64 deb" "x64_rpm x86_64 rpm" \
+                       "arm64_appimage arm64 AppImage" "arm64_deb arm64 deb" "arm64_rpm aarch64 rpm"; do
+            read -r key arch ext <<< "$entry"
+            name=$(node packages/electron/scripts/artifact-name.mjs linux "$arch" "$ext" "$VERSION")
+            echo "${key}=${name}" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Revalidate separate Linux manifests
+        env:
+          VERSION: ${{ needs.create-release.outputs.version }}
+          APPIMAGE_X64: ${{ steps.names.outputs.x64_appimage }}
+          DEB_X64: ${{ steps.names.outputs.x64_deb }}
+          RPM_X64: ${{ steps.names.outputs.x64_rpm }}
+          APPIMAGE_ARM64: ${{ steps.names.outputs.arm64_appimage }}
+          DEB_ARM64: ${{ steps.names.outputs.arm64_deb }}
+          RPM_ARM64: ${{ steps.names.outputs.arm64_rpm }}
+        run: |
+          set -euo pipefail
           node packages/electron/scripts/verify-update-manifest.mjs \
             artifacts/x64/latest-linux.yml "$VERSION" \
-            "artifacts/x64/OpenChamber-${VERSION}-linux-x86_64.AppImage" \
-            "artifacts/x64/OpenChamber-${VERSION}-linux-amd64.deb" \
-            "artifacts/x64/OpenChamber-${VERSION}-linux-x86_64.rpm"
+            "artifacts/x64/${APPIMAGE_X64}" \
+            "artifacts/x64/${DEB_X64}" \
+            "artifacts/x64/${RPM_X64}"
           node packages/electron/scripts/verify-update-manifest.mjs \
             artifacts/arm64/latest-linux-arm64.yml "$VERSION" \
-            "artifacts/arm64/OpenChamber-${VERSION}-linux-arm64.AppImage" \
-            "artifacts/arm64/OpenChamber-${VERSION}-linux-arm64.deb" \
-            "artifacts/arm64/OpenChamber-${VERSION}-linux-aarch64.rpm"
+            "artifacts/arm64/${APPIMAGE_ARM64}" \
+            "artifacts/arm64/${DEB_ARM64}" \
+            "artifacts/arm64/${RPM_ARM64}"
 
       - name: Upload Linux packages and manifests to release
         if: ${{ github.event.inputs.dry_run != 'true' }}
@@ -575,13 +597,13 @@ jobs:
           tag_name: v${{ needs.create-release.outputs.version }}
           draft: true
           files: |
-            artifacts/x64/OpenChamber-${{ needs.create-release.outputs.version }}-linux-x86_64.AppImage
-            artifacts/x64/OpenChamber-${{ needs.create-release.outputs.version }}-linux-amd64.deb
-            artifacts/x64/OpenChamber-${{ needs.create-release.outputs.version }}-linux-x86_64.rpm
+            artifacts/x64/${{ steps.names.outputs.x64_appimage }}
+            artifacts/x64/${{ steps.names.outputs.x64_deb }}
+            artifacts/x64/${{ steps.names.outputs.x64_rpm }}
             artifacts/x64/latest-linux.yml
-            artifacts/arm64/OpenChamber-${{ needs.create-release.outputs.version }}-linux-arm64.AppImage
-            artifacts/arm64/OpenChamber-${{ needs.create-release.outputs.version }}-linux-arm64.deb
-            artifacts/arm64/OpenChamber-${{ needs.create-release.outputs.version }}-linux-aarch64.rpm
+            artifacts/arm64/${{ steps.names.outputs.arm64_appimage }}
+            artifacts/arm64/${{ steps.names.outputs.arm64_deb }}
+            artifacts/arm64/${{ steps.names.outputs.arm64_rpm }}
             artifacts/arm64/latest-linux-arm64.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -639,6 +661,21 @@ jobs:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       DISCORD_UPDATE_ROLE_ID: ${{ secrets.DISCORD_UPDATE_ROLE_ID }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Resolve Linux artifact names
+        id: names
+        env:
+          VERSION: ${{ needs.create-release.outputs.version }}
+        run: |
+          set -euo pipefail
+          for entry in "x64_appimage x86_64 AppImage" "x64_deb amd64 deb" "x64_rpm x86_64 rpm" \
+                       "arm64_appimage arm64 AppImage" "arm64_deb arm64 deb" "arm64_rpm aarch64 rpm"; do
+            read -r key arch ext <<< "$entry"
+            name=$(node packages/electron/scripts/artifact-name.mjs linux "$arch" "$ext" "$VERSION")
+            echo "${key}=${name}" >> "$GITHUB_OUTPUT"
+          done
+
       - name: Verify final Linux release asset inventory
         if: ${{ github.event.inputs.dry_run != 'true' }}
         env:
@@ -646,18 +683,24 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           VERSION: ${{ needs.create-release.outputs.version }}
           RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
+          APPIMAGE_X64: ${{ steps.names.outputs.x64_appimage }}
+          DEB_X64: ${{ steps.names.outputs.x64_deb }}
+          RPM_X64: ${{ steps.names.outputs.x64_rpm }}
+          APPIMAGE_ARM64: ${{ steps.names.outputs.arm64_appimage }}
+          DEB_ARM64: ${{ steps.names.outputs.arm64_deb }}
+          RPM_ARM64: ${{ steps.names.outputs.arm64_rpm }}
         run: |
           node - <<'NODE'
           (async () => {
           const { REPOSITORY: repo, VERSION: version, RELEASE_ID: releaseId, GITHUB_TOKEN: token } = process.env;
           const expected = [
-            `OpenChamber-${version}-linux-x86_64.AppImage`,
-            `OpenChamber-${version}-linux-amd64.deb`,
-            `OpenChamber-${version}-linux-x86_64.rpm`,
+            process.env.APPIMAGE_X64,
+            process.env.DEB_X64,
+            process.env.RPM_X64,
             'latest-linux.yml',
-            `OpenChamber-${version}-linux-arm64.AppImage`,
-            `OpenChamber-${version}-linux-arm64.deb`,
-            `OpenChamber-${version}-linux-aarch64.rpm`,
+            process.env.APPIMAGE_ARM64,
+            process.env.DEB_ARM64,
+            process.env.RPM_ARM64,
             'latest-linux-arm64.yml',
           ];
           // The release is still a draft here, and the by-tag endpoint
@@ -700,9 +743,10 @@ jobs:
           RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
         run: |
           set -euo pipefail
+          PRODUCT=$(node packages/electron/scripts/artifact-name.mjs product-name)
           mkdir -p "$RUNNER_TEMP/release"
           gh api --paginate "repos/$REPOSITORY/releases/$RELEASE_ID/assets" \
-            -q ".[] | select(.name | startswith(\"OpenChamber-$VERSION-\") or test(\"^latest.*\\\\.yml$\")) | \"\\(.id) \\(.name)\"" |
+            -q ".[] | select(.name | startswith(\"${PRODUCT}-${VERSION}-\") or test(\"^latest.*\\\\.yml$\")) | \"\\(.id) \\(.name)\"" |
             while read -r id name; do
               gh api -H 'Accept: application/octet-stream' "repos/$REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/release/$name"
             done
