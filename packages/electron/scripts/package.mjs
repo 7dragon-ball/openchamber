@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canaryBuildConfig } from './canary-build-config.mjs';
 import { resolveBuildFlavor } from './build-flavor.mjs';
+import { readBrandProfile } from '../brand.mjs';
 import { resolveTargetArchitecture } from './target-architecture.mjs';
 
 const env = { ...process.env };
@@ -12,15 +13,32 @@ const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const packageDir = path.resolve(scriptsDir, '..');
 
 env.MADUODUO_BUILD_FLAVOR = resolveBuildFlavor({ env, packageDir });
-console.log(`[electron] Packaging ${env.MADUODUO_BUILD_FLAVOR} build.`);
+const brand = readBrandProfile(env);
+console.log(`[electron] Packaging ${brand.productName} (${env.MADUODUO_BUILD_FLAVOR} build).`);
 
-if (env.OPENCHAMBER_DESKTOP_CHANNEL === 'canary') {
+{
   const releaseConfig = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8')).build;
-  const configPath = path.join(packageDir, '.cache', 'canary-builder-config.json');
+  const config = env.OPENCHAMBER_DESKTOP_CHANNEL === 'canary' ? canaryBuildConfig(releaseConfig) : releaseConfig;
+  console.log(env.OPENCHAMBER_DESKTOP_CHANNEL === 'canary'
+    ? '[electron] building Canary: the release app with the Canary icons'
+    : '[electron] building the stable app');
+  config.appId = brand.appId;
+  config.productName = brand.productName;
+  config.artifactName = `${brand.productName}-\${version}-${env.MADUODUO_BUILD_FLAVOR}-\${arch}.\${ext}`;
+  for (const platform of ['mac', 'win', 'linux']) {
+    config[platform].artifactName = `${brand.productName}-\${version}-${env.MADUODUO_BUILD_FLAVOR}-${platform}-\${arch}.\${ext}`;
+  }
+  config.dmg.title = `${brand.productName} \${version}`;
+  config.linux.vendor = brand.productName;
+  config.linux.synopsis = `Desktop runtime for ${brand.productName}`;
+  config.linux.desktop.entry.Name = brand.productName;
+  config.linux.desktop.entry.Comment = `Desktop runtime for ${brand.productName}`;
+  const brandResource = path.relative(packageDir, brand.file).split(path.sep).join('/');
+  config.extraResources.push({ from: brandResource, to: 'brand.json' });
+  const configPath = path.join(packageDir, '.cache', 'maduoduo-builder-config.json');
   fs.mkdirSync(path.dirname(configPath), { recursive: true });
-  fs.writeFileSync(configPath, `${JSON.stringify(canaryBuildConfig(releaseConfig), null, 2)}\n`);
+  fs.writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
   builderArgs.unshift('--config', configPath);
-  console.log('[electron] building Canary: the release app with the Canary icons');
 }
 
 // afterPack copies the compiled macOS icon catalog from resources; it only

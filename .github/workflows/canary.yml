@@ -435,7 +435,12 @@ jobs:
           bun run rebuild:native
           node ./scripts/package.mjs --linux --${{ matrix.arch }} --publish=never
           bun run verify:opencode-server:packaged
-          node ./scripts/verify-linux-appimage.mjs "dist/OpenChamber-${VERSION}-linux-${{ matrix.artifact_arch }}.AppImage"
+
+      - name: Verify Linux AppImage payload
+        working-directory: packages/electron
+        env:
+          OPENCHAMBER_TARGET_ARCH: ${{ matrix.arch }}
+        run: node ./scripts/verify-linux-appimage.mjs
 
       - name: Validate Linux update manifest
         working-directory: packages/electron
@@ -447,19 +452,22 @@ jobs:
           MANIFEST: ${{ matrix.manifest }}
         run: |
           set -euo pipefail
+          APPIMAGE=$(node ./scripts/artifact-name.mjs linux "${ARTIFACT_ARCH}" AppImage "$VERSION")
+          DEB=$(node ./scripts/artifact-name.mjs linux "${DEB_ARCH}" deb "$VERSION")
+          RPM=$(node ./scripts/artifact-name.mjs linux "${RPM_ARCH}" rpm "$VERSION")
           node ./scripts/verify-update-manifest.mjs "dist/${MANIFEST}" "$VERSION" \
-            "dist/OpenChamber-${VERSION}-linux-${ARTIFACT_ARCH}.AppImage" \
-            "dist/OpenChamber-${VERSION}-linux-${DEB_ARCH}.deb" \
-            "dist/OpenChamber-${VERSION}-linux-${RPM_ARCH}.rpm"
+            "dist/${APPIMAGE}" \
+            "dist/${DEB}" \
+            "dist/${RPM}"
 
       - name: Upload Linux files and manifest
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: canary-files-linux-${{ matrix.arch }}
           path: |
-            packages/electron/dist/OpenChamber-*.AppImage
-            packages/electron/dist/OpenChamber-*.deb
-            packages/electron/dist/OpenChamber-*.rpm
+            packages/electron/dist/*.AppImage
+            packages/electron/dist/*.deb
+            packages/electron/dist/*.rpm
             packages/electron/dist/${{ matrix.manifest }}
           if-no-files-found: error
           retention-days: 3
