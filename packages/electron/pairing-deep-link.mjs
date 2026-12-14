@@ -79,7 +79,7 @@ export const parsePairingDeepLink = (raw, { protocol = 'openchamber', now = Date
   if (!headers.success || origin?.ok === false) return null;
   const preferred = candidates.find((candidate) => candidate.direct) || candidates[0];
   return {
-    label: readText(payload.label) || 'OpenChamber',
+    label: readText(payload.label) || 'Maduoduo',
     fingerprint: readText(payload.fingerprint),
     target: origin ? origin.origin : preferred.target,
     headerNames: Object.keys(headers.data ?? {}),
@@ -90,7 +90,7 @@ export const connectDeepLinkPrompt = (locale, pairing) => {
   const label = pairing.fingerprint ? `${pairing.label} (${pairing.fingerprint})` : pairing.label;
   if (pairing.headerNames.length === 0) {
     return {
-      title: 'Connect to OpenChamber server?',
+      title: 'Connect to Maduoduo server?',
       message: `Connect to "${label}"?`,
       detail:
         `This will add ${pairing.target} as a remote instance and route this app's activity ` +

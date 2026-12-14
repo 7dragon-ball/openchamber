@@ -571,8 +571,8 @@ const requestQuitWithConfirmation = async ({ stopServer = false } = {}) => {
   try {
     const result = await dialog.showMessageBox({
       type: 'warning',
-      title: 'Quit OpenChamber?',
-      message: 'Quit OpenChamber?',
+      title: 'Quit Maduoduo?',
+      message: 'Quit Maduoduo?',
       detail: quitRisk.message(),
       buttons: ['Quit', 'Cancel'],
       defaultId: 1,
@@ -1205,7 +1205,7 @@ const maybeShowNativeNotification = (rawInput) => {
 
   const title = typeof payload.title === 'string' && payload.title.trim()
     ? payload.title.trim()
-    : 'OpenChamber';
+    : 'Maduoduo';
   const body = typeof payload.body === 'string' ? payload.body : '';
   const sessionId = typeof payload.sessionId === 'string' && payload.sessionId.trim()
     ? payload.sessionId.trim()
@@ -1365,7 +1365,7 @@ const startServerService = async (serverConfig) => {
     openSshForward: openSshForwardForHub,
     onPortChanged: () => void handleInvoke(null, 'desktop_restart'),
     onInstallChanged: () => void performConfirmedQuit({ relaunch: true, installOnQuit: false }),
-    onGaveUp: () => log.warn('[service] the OpenChamber server could not be restarted'),
+    onGaveUp: () => log.warn('[service] the Maduoduo server could not be restarted'),
     log,
   });
   state.startingServer = service.handle;
@@ -1614,7 +1614,7 @@ const loginRemoteAndIssueClientToken = async ({ url, password, trustDevice, requ
       password: candidatePassword,
       trustDevice: trustDevice === true,
       issueClientToken: true,
-      clientLabel: 'OpenChamber Desktop',
+      clientLabel: 'Maduoduo Desktop',
       ...clientIdentity,
     }),
   });
@@ -1642,7 +1642,7 @@ const loginRemoteAndIssueClientToken = async ({ url, password, trustDevice, requ
       Cookie: cookie,
     },
     body: JSON.stringify({
-      label: 'OpenChamber Desktop',
+      label: 'Maduoduo Desktop',
       ...clientIdentity,
     }),
   });
@@ -2719,7 +2719,7 @@ const createMiniChatWindow = async ({ mode, sessionId = '', directory = '', proj
   const desktopClientToken = effectiveRuntimeConfig.clientToken || '';
   const desktopRequestHeaders = effectiveRuntimeConfig.requestHeaders || {};
   const browserWindow = new BrowserWindow({
-    title: 'OpenChamber Mini Chat',
+    title: 'Maduoduo Mini Chat',
     width: MINI_CHAT_WINDOW_WIDTH,
     height: MINI_CHAT_WINDOW_HEIGHT,
     minWidth: MINI_CHAT_MIN_WINDOW_WIDTH,
@@ -3118,7 +3118,7 @@ const assertDownloadedUpdateReady = () => {
   assertUpdaterCapability({ packaged: app.isPackaged });
   if (!state.pendingUpdate?.downloaded) throw new Error('No downloaded update');
   if (process.platform === 'darwin' && typeof app.isInApplicationsFolder === 'function' && !app.isInApplicationsFolder()) {
-    throw new Error('Desktop update requires OpenChamber.app to be installed in /Applications');
+    throw new Error('Desktop update requires Maduoduo.app to be installed in /Applications');
   }
 };
 
@@ -5058,7 +5058,7 @@ ipcMain.handle('openchamber:file:grant-existing', async (event, filePath) => {
 });
 
 
-const TRAY_BREATH_FRAMES = [0, 3, 6, 9, 12, 15];
+const TRAY_BREATH_FRAME_COUNT = 16;
 const resolveTraySurface = () => {
   const focused = BrowserWindow.getFocusedWindow();
   if (focused && !focused.isDestroyed()) return focused;
@@ -5092,7 +5092,7 @@ const trayIconAssets = () => {
   return {
     idleIconPath: path.join(dir, 'trayTemplate-idle.png'),
     unseenIconPath: path.join(dir, 'trayTemplate-unseen.png'),
-    breathIconPaths: TRAY_BREATH_FRAMES.map((i) =>
+    breathIconPaths: Array.from({ length: TRAY_BREATH_FRAME_COUNT }, (_, i) =>
       path.join(dir, `trayTemplate-breath-${String(i).padStart(2, '0')}.png`)),
     statusIconPaths: {
       busy: path.join(statusDir, 'busy.png'),

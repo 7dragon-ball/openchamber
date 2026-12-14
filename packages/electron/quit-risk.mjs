@@ -75,8 +75,8 @@ export const createQuitRisk = ({ getServerHandle, getServerUrl }) => {
       if (risk.enabledScheduledTasksCount > 0) {
         reasons.push(`${risk.enabledScheduledTasksCount} enabled scheduled task${risk.enabledScheduledTasksCount === 1 ? '' : 's'}`);
       }
-      if (reasons.length === 0) return 'Quitting stops the OpenChamber server, its terminals and SSH connections.';
-      return `Quitting stops the OpenChamber server, so ${reasons.join(', ')} will stop until you open OpenChamber again.`;
+      if (reasons.length === 0) return 'Quitting stops the Maduoduo server, its terminals and SSH connections.';
+      return `Quitting stops the Maduoduo server, so ${reasons.join(', ')} will stop until you open Maduoduo again.`;
     },
   };
 };

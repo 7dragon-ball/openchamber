@@ -2,8 +2,8 @@
   "name": "@openchamber/electron",
   "version": "2.9.1",
   "private": true,
-  "description": "Electron desktop runtime for OpenChamber",
-  "author": "OpenChamber",
+  "description": "Electron desktop runtime for Maduoduo",
+  "author": "Maduoduo",
   "homepage": "https://openchamber.dev",
   "type": "module",
   "main": "./dist-bundle/entry.mjs",
@@ -66,8 +66,8 @@
     "lint": "oxlint -c ../../oxlint.config.ts --report-unused-disable-directives --ignore-pattern 'resources/**' ."
   },
   "build": {
-    "appId": "dev.openchamber.desktop",
-    "productName": "OpenChamber",
+    "appId": "com.maduoduo.desktop",
+    "productName": "Maduoduo",
     "asarUnpack": [
       "node_modules/@openchamber/web/build/bin/heavy.cjs",
       "node_modules/@openchamber/web/build/server/lib/heavy-runs/**/*",
@@ -157,7 +157,7 @@
       "buildResources": "resources/icons",
       "output": "dist"
     },
-    "artifactName": "${productName}-${version}-${arch}.${ext}",
+    "artifactName": "${productName}-${version}-${env.MADUODUO_BUILD_FLAVOR}-${arch}.${ext}",
     "npmRebuild": false,
     "mac": {
       "category": "public.app-category.developer-tools",
@@ -168,17 +168,17 @@
         }
       ],
       "icon": "resources/icons/icon.icns",
-      "artifactName": "${productName}-${version}-mac-${arch}.${ext}",
+      "artifactName": "${productName}-${version}-${env.MADUODUO_BUILD_FLAVOR}-mac-${arch}.${ext}",
       "extendInfo": {
         "CFBundleIconName": "AppIcon",
-        "NSLocalNetworkUsageDescription": "OpenChamber needs access to devices and services on your local network.",
-        "NSAppleEventsUsageDescription": "Lets commands that you or an agent run in OpenChamber control other apps.",
-        "NSCalendarsUsageDescription": "Lets commands that you or an agent run in OpenChamber use your calendars.",
-        "NSCalendarsFullAccessUsageDescription": "Lets commands that you or an agent run in OpenChamber use your calendars.",
-        "NSCalendarsWriteOnlyAccessUsageDescription": "Lets commands that you or an agent run in OpenChamber add events to your calendars.",
-        "NSRemindersUsageDescription": "Lets commands that you or an agent run in OpenChamber use your reminders.",
-        "NSRemindersFullAccessUsageDescription": "Lets commands that you or an agent run in OpenChamber use your reminders.",
-        "NSCameraUsageDescription": "Lets commands that you or an agent run in OpenChamber use your camera."
+        "NSLocalNetworkUsageDescription": "Maduoduo needs access to devices and services on your local network.",
+        "NSAppleEventsUsageDescription": "Lets commands that you or an agent run in Maduoduo control other apps.",
+        "NSCalendarsUsageDescription": "Lets commands that you or an agent run in Maduoduo use your calendars.",
+        "NSCalendarsFullAccessUsageDescription": "Lets commands that you or an agent run in Maduoduo use your calendars.",
+        "NSCalendarsWriteOnlyAccessUsageDescription": "Lets commands that you or an agent run in Maduoduo add events to your calendars.",
+        "NSRemindersUsageDescription": "Lets commands that you or an agent run in Maduoduo use your reminders.",
+        "NSRemindersFullAccessUsageDescription": "Lets commands that you or an agent run in Maduoduo use your reminders.",
+        "NSCameraUsageDescription": "Lets commands that you or an agent run in Maduoduo use your camera."
       },
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
@@ -196,7 +196,7 @@
         "nsis"
       ],
       "verifyUpdateCodeSignature": false,
-      "artifactName": "${productName}-${version}-win-${arch}.${ext}"
+      "artifactName": "${productName}-${version}-${env.MADUODUO_BUILD_FLAVOR}-win-${arch}.${ext}"
     },
     "linux": {
       "target": [
@@ -205,16 +205,16 @@
         "rpm"
       ],
       "category": "Development",
-      "maintainer": "OpenChamber <security@openchamber.dev>",
-      "vendor": "OpenChamber",
-      "synopsis": "Desktop runtime for OpenChamber",
+      "maintainer": "Maduoduo <security@openchamber.dev>",
+      "vendor": "Maduoduo",
+      "synopsis": "Desktop runtime for Maduoduo",
       "icon": "resources/icons/app-icon.png",
       "executableName": "openchamber",
       "artifactName": "${productName}-${version}-linux-${arch}.${ext}",
       "desktop": {
         "entry": {
-          "Name": "OpenChamber",
-          "Comment": "Desktop runtime for OpenChamber",
+          "Name": "Maduoduo",
+          "Comment": "Desktop runtime for Maduoduo",
           "Icon": "openchamber",
           "StartupWMClass": "openchamber"
         }
@@ -239,6 +239,7 @@
     "dmg": {
       "sign": true,
       "title": "${productName} ${version}",
+      "background": "resources/icons/dmg-background.png",
       "backgroundColor": "#FFFCF0",
       "iconSize": 100,
       "iconTextSize": 13,

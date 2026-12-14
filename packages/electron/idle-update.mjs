@@ -84,10 +84,10 @@ export const createIdleUpdateQueue = ({
 
   const beginInstall = () => {
     if (installPromise) return installPromise;
-    if (stopped) return Promise.reject(new Error('OpenChamber is quitting'));
+    if (stopped) return Promise.reject(new Error('Maduoduo is quitting'));
     transition('installing');
     installPromise = Promise.resolve().then(() => {
-      if (stopped) throw new Error('OpenChamber is quitting');
+      if (stopped) throw new Error('Maduoduo is quitting');
       return install();
     }).catch((error) => {
       reason = 'install-failed';

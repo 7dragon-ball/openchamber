@@ -35,22 +35,22 @@ test('the native menu lifecycle reports each opening through the renderer action
 test('changing locale rebuilds the current menu and tooltip without a new snapshot', () => {
   const tray = createTrayController({ idleIconPath: '', unseenIconPath: '', breathIconPaths: [], onAction: () => {}, locale: 'en' });
   try {
-    expect(tooltip).toBe('OpenChamber — no active sessions');
+    expect(tooltip).toBe('Maduoduo — no active sessions');
     tray.setLocale('de');
-    expect(tooltip).toBe('OpenChamber — keine aktiven Sitzungen');
+    expect(tooltip).toBe('Maduoduo — keine aktiven Sitzungen');
     expect(attachedMenu.template.map((item) => item.label)).toContain('Keine aktiven Sitzungen');
     tray.setLocale('xx');
-    expect(tooltip).toBe('OpenChamber — no active sessions');
+    expect(tooltip).toBe('Maduoduo — no active sessions');
     tray.destroy();
     tray.setLocale('de');
-    expect(tooltip).toBe('OpenChamber — no active sessions');
+    expect(tooltip).toBe('Maduoduo — no active sessions');
   } finally { tray.destroy(); }
 });
 
 test('the tray starts in the preferred locale before the renderer sends a snapshot', () => {
   const tray = createTrayController({ idleIconPath: '', unseenIconPath: '', breathIconPaths: [], onAction: () => {}, locale: 'de' });
   try {
-    expect(tooltip).toBe('OpenChamber — keine aktiven Sitzungen');
+    expect(tooltip).toBe('Maduoduo — keine aktiven Sitzungen');
     expect(attachedMenu.template.map((item) => item.label)).toContain('Keine aktiven Sitzungen');
   } finally { tray.destroy(); }
 });
@@ -69,14 +69,14 @@ test('only the window whose snapshot the tray shows relabels it, remote-served i
   try {
     expect(invoke(remoteMain, 'desktop_set_locale', { locale: 'de' })).toBe('rejected');
     invoke(remoteMain, 'desktop_set_tray_locale', { locale: 'de' });
-    expect(tooltip).toBe('OpenChamber — no active sessions');
+    expect(tooltip).toBe('Maduoduo — no active sessions');
     invoke(remoteMain, 'desktop_tray_update', { sessions: [], approvals: [] });
-    expect(tooltip).toBe('OpenChamber — keine aktiven Sitzungen');
+    expect(tooltip).toBe('Maduoduo — keine aktiven Sitzungen');
     invoke(miniChat, 'desktop_set_tray_locale', { locale: 'en' });
-    expect(tooltip).toBe('OpenChamber — keine aktiven Sitzungen');
+    expect(tooltip).toBe('Maduoduo — keine aktiven Sitzungen');
     expect(attachedMenu.template.map((item) => item.label)).toContain('Keine aktiven Sitzungen');
     invoke(remoteMain, 'desktop_set_tray_locale', { locale: 'en' });
-    expect(tooltip).toBe('OpenChamber — no active sessions');
+    expect(tooltip).toBe('Maduoduo — no active sessions');
     expect(attachedMenu.template.map((item) => item.label)).toContain('No active sessions');
   } finally { tray.destroy(); }
 });

@@ -18,7 +18,7 @@ export const computeTrayTooltip = (counts, sessionCount, locale = 'en') => {
   if (counts.unseen > 0) bits.push(t('unread', counts.unseen));
   const category = new Intl.PluralRules(normalizeMenuLocale(locale)).select(sessionCount);
   const sessionKey = category === 'one' ? 'sessionOne' : category === 'few' ? 'sessionFew' : 'sessionMany';
-  return `OpenChamber — ${t(sessionKey, sessionCount)} · ${bits.length ? bits.join(', ') : t('idle')}`;
+  return `Maduoduo — ${t(sessionKey, sessionCount)} · ${bits.length ? bits.join(', ') : t('idle')}`;
 };
 
 const truncate = (value, max) => {
@@ -52,7 +52,7 @@ export const buildTrayMenuTemplate = (snapshot, { onAction, statusIcons, locale 
   const approvals = Array.isArray(snapshot.approvals) ? snapshot.approvals : [];
   const header = typeof snapshot.instanceName === 'string' && snapshot.instanceName.trim()
     ? snapshot.instanceName.trim()
-    : 'OpenChamber';
+    : 'Maduoduo';
 
   const template = [
     { label: header, enabled: false },

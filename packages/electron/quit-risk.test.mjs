@@ -12,7 +12,7 @@ const riskWith = async (status) => {
 test('the quit warning says the server stops and names the work that stops with it', async () => {
   const risk = await riskWith({ scheduledTasks: { enabledScheduledTasksCount: 2, runningScheduledTasksCount: 1 }, tunnel: { active: true } });
   assert.equal(risk.requiresConfirmation(), true);
-  assert.equal(risk.message(), 'Quitting stops the OpenChamber server, so an active tunnel, 1 running scheduled task, 2 enabled scheduled tasks will stop until you open OpenChamber again.');
+  assert.equal(risk.message(), 'Quitting stops the Maduoduo server, so an active tunnel, 1 running scheduled task, 2 enabled scheduled tasks will stop until you open Maduoduo again.');
   assert.doesNotMatch(risk.message(), /sidecar/i);
 });
 
