@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { maduoduoProductName } from '@maduoduo/ui/brand';
+import { maduoduoBrandName } from '@maduoduo/ui/brand';
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
@@ -53,7 +53,7 @@ const hasAnyHeader = (headers: MobileHeaderDraft[]): boolean =>
 
 export const MobileConnectionsView: React.FC<Props> = (props) => {
   const { mode, onConnected } = props;
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const conn = useMobileConnection(onConnected);
   const {
     connections, isBusy, isPasswordBusy, error, pendingConnection,
@@ -593,7 +593,7 @@ export const MobileConnectionsView: React.FC<Props> = (props) => {
           {leadConnection || pendingConnection ? (
             <header className="flex items-center gap-2 px-1 pb-4 pt-2">
               {logo(24)}
-              <span className="typography-ui-label font-semibold">{maduoduoProductName}</span>
+              <span className="typography-ui-label font-semibold">{maduoduoBrandName(locale)}</span>
             </header>
           ) : null}
           {body}
