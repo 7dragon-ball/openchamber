@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import { Window } from 'happy-dom';
 import { expect, spyOn, test } from 'bun:test';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import type { FileManager } from '@/lib/api/files-api';
 
 const REVEAL_LABEL = /Finder|Explorer|file manager/i;
@@ -55,6 +56,7 @@ const renderOpenProjectMenu = async (options: ProjectMenuOptions = {}) => {
   const { createRoot } = await import('react-dom/client');
   const { ThemeSystemProvider } = await import('@/contexts/ThemeSystemContext');
   const { I18nProvider } = await import('@/lib/i18n');
+  pinEnglishLocale();
   const { SortableProjectItem } = await import('./sortableItems');
   const container = document.createElement('div');
   document.body.append(container);

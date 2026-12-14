@@ -2,6 +2,7 @@ import React, { act } from 'react';
 import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import type { GitStatus } from '@/lib/api/types';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import { changed, createRepositoriesServer, status } from '@/components/views/git/repositoriesServer.fixture';
 
 const cleanups: Array<() => void | Promise<void>> = [];
@@ -37,6 +38,7 @@ const mountRail = async (options: { root: string; nested?: string[]; statuses: A
 
   const { createRoot } = await import('react-dom/client');
   const { I18nProvider } = await import('@/lib/i18n');
+  pinEnglishLocale();
   const { OpenCode } = await import('@opencode/client');
   const { SyncProvider } = await import('@/sync/sync-context');
   const sdk = OpenCode.make({ baseUrl: 'http://context-rail.test', fetch: () => new Promise<Response>(() => undefined) });

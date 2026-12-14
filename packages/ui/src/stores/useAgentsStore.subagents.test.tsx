@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from '
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import type { AgentWithExtras } from './useAgentsStore';
 import { createProjectIdFromPath } from '@/lib/projectId';
 
@@ -51,6 +52,7 @@ const { useProjectsStore } = await import('./useProjectsStore');
 const { useUIStore } = await import('./useUIStore');
 const { AgentsSidebar } = await import('@/components/sections/agents/AgentsSidebar');
 const { I18nProvider } = await import('@/lib/i18n');
+pinEnglishLocale();
 const { TooltipProvider } = await import('@/components/ui/tooltip');
 const { ThemeSystemProvider } = await import('@/contexts/ThemeSystemContext');
 

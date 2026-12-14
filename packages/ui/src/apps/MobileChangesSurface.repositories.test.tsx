@@ -2,6 +2,7 @@ import React, { act } from 'react';
 import { afterEach, expect, test } from 'bun:test';
 import { plugin } from 'bun';
 import { Window } from 'happy-dom';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import type { MobileChangesInitialDiff } from '@/hooks/useMobileChangesNavigation';
 import type { GitStatus } from '@/lib/api/types';
 import { changed, comparisonRoutes, connectGitHub, countsOf, createRepositoriesServer, remoteRoutes, staged, status, type Route } from '@/components/views/git/repositoriesServer.fixture';
@@ -56,6 +57,7 @@ const mountChanges = async (options: {
 
   const { createRoot } = await import('react-dom/client');
   const { I18nProvider } = await import('@/lib/i18n');
+  pinEnglishLocale();
   const { OpenCode } = await import('@opencode/client');
   const { SyncProvider } = await import('@/sync/sync-context');
   const sdk = OpenCode.make({ baseUrl: 'http://mobile-repositories.test', fetch: () => new Promise<Response>(() => undefined) });

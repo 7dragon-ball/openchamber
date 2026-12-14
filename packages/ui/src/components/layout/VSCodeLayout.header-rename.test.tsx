@@ -3,6 +3,7 @@ import React, { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { create } from 'zustand';
 import { Window } from 'happy-dom';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import { opencodeClient } from '@/lib/opencode/client';
 
 const browser = new Window({ url: 'http://localhost' });
@@ -74,6 +75,7 @@ mock.module('@/components/ui/dropdown-menu', () => ({
 
 const { createRoot } = await import('react-dom/client');
 const { I18nProvider } = await import('@/lib/i18n');
+pinEnglishLocale();
 const { useSessionUIStore } = await import('@/sync/session-ui-store');
 const { VSCodeLayout } = await import('./VSCodeLayout');
 const { shortcutRegistry } = await import('@/lib/shortcuts');

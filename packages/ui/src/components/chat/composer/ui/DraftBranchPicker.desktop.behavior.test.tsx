@@ -2,6 +2,7 @@ import React, { act } from 'react';
 import { describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import type { DraftBranchPickerProps } from './DraftBranchPicker';
 
 /**
@@ -59,6 +60,7 @@ const withPicker = async (overrides: Overrides, run: (picker: Picker) => Promise
     const { createRoot } = await import('react-dom/client');
     const { DraftBranchPicker } = await import('./DraftBranchPicker');
     const { I18nProvider } = await import('@/lib/i18n');
+    pinEnglishLocale();
     const composer = document.createElement('div');
     composer.tabIndex = 0;
     document.body.append(composer);

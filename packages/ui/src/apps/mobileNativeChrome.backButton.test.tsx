@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import type { AppRouteState } from '@/lib/router';
 import type { Session } from '@/lib/opencode/model';
 
@@ -66,6 +67,7 @@ dom.HTMLElement.prototype.scrollIntoView = () => {};
 const { closeTopmostBackLayer, registerBackLayer } = await import('@/lib/mobileBackLayers');
 const { updateBrowserURL } = await import('@/lib/router');
 const { I18nProvider } = await import('@/lib/i18n');
+pinEnglishLocale();
 const { openSession } = await import('@/lib/router/openSessionFromRoute');
 const { useProjectsStore } = await import('@/stores/useProjectsStore');
 const { useRouter } = await import('@/hooks/useRouter');

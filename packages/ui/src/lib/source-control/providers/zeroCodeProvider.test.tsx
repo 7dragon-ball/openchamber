@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import React, { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
@@ -159,6 +160,7 @@ describe('a source-control provider no UI code names', () => {
   const render = async (node: React.ReactNode) => {
     const { createRoot } = await import('react-dom/client');
     const { I18nProvider } = await import('@/lib/i18n');
+    pinEnglishLocale();
     const mounted = createRoot(container);
     root = mounted;
     await act(async () => { mounted.render(<I18nProvider>{node}</I18nProvider>); });

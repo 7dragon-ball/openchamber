@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import { describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 
 /**
  * Import the renderer after installing DOM globals captured by React and Base UI.
@@ -50,6 +51,7 @@ const openDesktopDropdown = async (run: (input: HTMLInputElement, selected: { va
   const { createRoot } = await import('react-dom/client');
   const { NewWorktreeBranchPicker } = await import('./NewWorktreeBranchPicker');
   const { I18nProvider } = await import('@/lib/i18n');
+  pinEnglishLocale();
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);

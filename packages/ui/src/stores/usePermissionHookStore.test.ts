@@ -32,7 +32,7 @@ describe('whether OpenCode applies the permission modes', () => {
   });
 
   test('the locked shield names what the user can do in each case', () => {
-    expect(routingI18n.en[permissionModesLockLabelKey('pluginMissing')]).toBe('Permissions: ask every time. Safety net and Accept everything need the OpenChamber plugin: Settings → General → OpenCode Server.');
+    expect(routingI18n.en[permissionModesLockLabelKey('pluginMissing')]).toBe('Permissions: ask every time. Safety net and Accept everything need the {brand} plugin: Settings → General → OpenCode Server.');
     expect(routingI18n.en[permissionModesLockLabelKey('remoteOpenCode')]).toBe('Permissions: ask every time. Safety net and Accept everything need OpenCode on this computer.');
   });
 });

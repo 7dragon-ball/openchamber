@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
 import type { DirectoryListResult } from '@/lib/api/types';
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import type { SpaceEntry } from '@/lib/spaces/spaces-api';
 
 const PROJECT = '/repo';
@@ -33,6 +34,7 @@ test('a draft waiting for a new space lists nothing of this computer\'s while th
 
   const { createRoot } = await import('react-dom/client');
   const { I18nProvider } = await import('@/lib/i18n');
+  pinEnglishLocale();
   const { RuntimeAPIContext } = await import('@/contexts/runtimeAPIContext');
   const { createWebAPIs } = await import('../../../../web/src/api/index');
   const { useSessionUIStore } = await import('@/sync/session-ui-store');

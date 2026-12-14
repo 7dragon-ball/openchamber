@@ -2,6 +2,7 @@ import React, { act } from 'react';
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
 import type { KeySourceChoice, SpaceModelProviderOption } from './spaceModelKeys';
 
 const browser = new Window({ url: 'http://localhost/' });
@@ -14,6 +15,7 @@ Object.assign(globalThis, {
 // React DOM reads the DOM when imported, so it goes in first.
 const { createRoot } = await import('react-dom/client');
 const { I18nProvider } = await import('@/lib/i18n');
+pinEnglishLocale();
 const { useEnterprisePolicyStore } = await import('@/stores/useEnterprisePolicyStore');
 const { ModelKeySource } = await import('./ModelKeySource');
 
