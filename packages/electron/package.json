@@ -210,7 +210,7 @@
       "synopsis": "Desktop runtime for Maduoduo",
       "icon": "resources/icons/app-icon.png",
       "executableName": "openchamber",
-      "artifactName": "${productName}-${version}-linux-${arch}.${ext}",
+      "artifactName": "${productName}-${version}-${env.MADUODUO_BUILD_FLAVOR}-linux-${arch}.${ext}",
       "desktop": {
         "entry": {
           "Name": "Maduoduo",
