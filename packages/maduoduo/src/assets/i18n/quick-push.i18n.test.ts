@@ -15,7 +15,7 @@ describe('quick push translations', () => {
       expect(Object.keys(dictionary).sort()).toEqual([...englishKeys].sort());
       for (const [key, text] of Object.entries(dictionary)) {
         expect(`${locale} ${key}: ${text.trim()}`).not.toBe(`${locale} ${key}:`);
-        expect(`${locale} ${key}: ${/[\u4e00-\u9fff]/.test(text)}`).toBe(`${locale} ${key}: true`);
+        expect(`${locale} ${key}: ${/[\u4e00-\u9fff]/.test(text) || text.trim() === '{brand}'}`).toBe(`${locale} ${key}: true`);
       }
     }
   });

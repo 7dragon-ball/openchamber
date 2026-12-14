@@ -712,8 +712,7 @@ jobs:
           | Windows, x64 | [.exe](${BASE}-win-x64.exe) |
           | Windows, ARM | [.exe](${BASE}-win-arm64.exe) |
           | Linux, x64 | [.AppImage](${BASE}-linux-x86_64.AppImage), [.deb](${BASE}-linux-amd64.deb), [.rpm](${BASE}-linux-x86_64.rpm) |
-          | Linux, ARM | [.AppImage](${BASE}-linux-arm64.AppImage), [.deb](${BASE}-linux-arm64.deb), [.rpm](${BASE}-linux-aarch64.rpm) |
-          | Android | [.apk](${BASE}-${BUILD_NUMBER}-android.apk) |"
+          | Linux, ARM | [.AppImage](${BASE}-linux-arm64.AppImage), [.deb](${BASE}-linux-arm64.deb), [.rpm](${BASE}-linux-aarch64.rpm) |"
           # The notes name the published commit, which tells the next night
           # whether main moved, so they are written last, once every file is up.
           if ! gh release view canary >/dev/null 2>&1; then

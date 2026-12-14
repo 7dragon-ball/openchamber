@@ -38,10 +38,11 @@ import { fileURLToPath } from 'node:url';
 if (!process.versions.bun) await import('../../packages/web/scripts/register-server-sources.mjs');
 const { compareVersions } = await import('../../packages/web/server/lib/version-order.js');
 import { NIGHTS_KEPT } from '../changelog/canary-notes.mjs';
+import { readAppIdentity } from '../../packages/electron/scripts/artifact-name.mjs';
 
 const BUCKET = 'openchamber-releases';
 const MANIFEST_PATTERN = /^latest.*\.yml$/;
-const RELEASE_FILE_PATTERN = /^OpenChamber-(\d+\.\d+\.\d+(?:-canary\.\d+\.\d+)?)-/;
+const RELEASE_FILE_PATTERN = new RegExp(`^${readAppIdentity().productName}-(\\d+\\.\\d+\\.\\d+(?:-canary\\.\\d+\\.\\d+)?)-`);
 
 const CHANNELS = {
   stable: {
@@ -57,7 +58,7 @@ const CHANNELS = {
     prefix: 'desktop/canary/',
     version: /^\d+\.\d+\.\d+-canary\.\d+\.\d+$/,
     // Replaced every night under the same name.
-    fixedNames: ['OpenChamber-canary-android.apk', 'canary-notes.json'],
+    fixedNames: ['canary-notes.json'],
     // The website reaches Canary through the API, which reads files.json.
     buildsKept: 1,
     blockmapBuildsKept: NIGHTS_KEPT,

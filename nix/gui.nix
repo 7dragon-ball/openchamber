@@ -232,6 +232,8 @@ stdenv.mkDerivation {
     cp -a "${self}/packages/electron/resources/icons/icon.png" \
       "${self}/packages/electron/resources/icons/app-icon.png" \
       "${self}/packages/electron/resources/icons/tray" "$resources/icons/"
+    # The desktop app reads the same brand profile the electron-builder config ships.
+    cp -a "${self}/brand/default.json" "$resources/brand.json"
     mkdir -p "$out/bin"
     platformFlags=()
     ${lib.optionalString stdenv.hostPlatform.isLinux ''
