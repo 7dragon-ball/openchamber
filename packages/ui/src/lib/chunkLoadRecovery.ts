@@ -101,7 +101,7 @@ export function importAtStartup<T>(load: () => Promise<T>): Promise<T> {
 
 export function startApp(start: () => Promise<void>): void {
   start().catch((error) => {
-    console.error('[startup] OpenChamber did not load:', error);
+    console.error('[startup] Maduoduo did not load:', error);
   });
 }
 

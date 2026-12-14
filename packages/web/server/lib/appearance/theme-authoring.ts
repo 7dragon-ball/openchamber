@@ -20,7 +20,7 @@ export const materializeThemeAuthoringSkill = async ({ fsPromises, path, instanc
   const current = await fsPromises.readFile(target, 'utf8').catch(() => null);
   if (current !== skill) await fsPromises.writeFile(target, skill, 'utf8');
   return {
-    description: 'Make an OpenChamber theme',
+    description: 'Make a Maduoduo theme',
     template: `Read ${target} and follow it to make this theme:\n\n$ARGUMENTS`,
   };
 };

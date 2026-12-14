@@ -9,7 +9,7 @@ import { useI18n } from '@/lib/i18n';
 import { isContextWindow } from '@/lib/contextWindow/role';
 import { isMiniChatWindow } from '@/lib/miniChatWindow';
 
-const APP_TITLE = 'OpenChamber';
+const APP_TITLE = 'Maduoduo';
 
 const formatProjectLabel = (label: string): string => label.trim();
 

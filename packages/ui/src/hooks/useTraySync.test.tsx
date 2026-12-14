@@ -504,10 +504,10 @@ describe('tray approvals carry whether a permission can be remembered', () => {
     try {
       await act(async () => root.render(<Harness />));
       await flush();
-      expect(snapshots.at(-1)?.instanceName).toBe('Local OpenChamber');
+      expect(snapshots.at(-1)?.instanceName).toBe('Local Maduoduo');
       useI18nStore.setState({ dictionary: germanDictionary });
       await flush();
-      expect(snapshots.at(-1)?.instanceName).toBe('Lokales OpenChamber');
+      expect(snapshots.at(-1)?.instanceName).toBe('Lokales Maduoduo');
     } finally {
       useI18nStore.setState({ dictionary: original });
     }

@@ -2,7 +2,7 @@
 export const desktopServerSettingsI18n = {
   en: {
     "settings.layout.general.server.title": "Server",
-    "settings.layout.general.server.info": "Runs agents, terminals and scheduled tasks. OpenChamber's windows connect to it.",
+    "settings.layout.general.server.info": "Runs agents, terminals and scheduled tasks. Maduoduo's windows connect to it.",
     "settings.desktopServer.status.running": "Running since {time}",
     "settings.desktopServer.status.restarting": "Restarting",
     "settings.desktopServer.status.notResponding": "Not responding",
@@ -13,7 +13,7 @@ export const desktopServerSettingsI18n = {
   },
   ar: {
     "settings.layout.general.server.title": "الخادم",
-    "settings.layout.general.server.info": "يشغّل الوكلاء والطرفيات والمهام المجدولة. تتصل نوافذ OpenChamber به.",
+    "settings.layout.general.server.info": "يشغّل الوكلاء والطرفيات والمهام المجدولة. تتصل نوافذ Maduoduo به.",
     "settings.desktopServer.status.running": "يعمل منذ {time}",
     "settings.desktopServer.status.restarting": "جارٍ إعادة التشغيل",
     "settings.desktopServer.status.notResponding": "لا يستجيب",
@@ -24,7 +24,7 @@ export const desktopServerSettingsI18n = {
   },
   de: {
     "settings.layout.general.server.title": "Server",
-    "settings.layout.general.server.info": "Führt Agenten, Terminals und geplante Aufgaben aus. Die Fenster von OpenChamber verbinden sich mit ihm.",
+    "settings.layout.general.server.info": "Führt Agenten, Terminals und geplante Aufgaben aus. Die Fenster von Maduoduo verbinden sich mit ihm.",
     "settings.desktopServer.status.running": "Läuft seit {time}",
     "settings.desktopServer.status.restarting": "Wird neu gestartet",
     "settings.desktopServer.status.notResponding": "Reagiert nicht",
@@ -35,7 +35,7 @@ export const desktopServerSettingsI18n = {
   },
   es: {
     "settings.layout.general.server.title": "Servidor",
-    "settings.layout.general.server.info": "Ejecuta agentes, terminales y tareas programadas. Las ventanas de OpenChamber se conectan a él.",
+    "settings.layout.general.server.info": "Ejecuta agentes, terminales y tareas programadas. Las ventanas de Maduoduo se conectan a él.",
     "settings.desktopServer.status.running": "En ejecución desde {time}",
     "settings.desktopServer.status.restarting": "Reiniciando",
     "settings.desktopServer.status.notResponding": "No responde",
@@ -46,7 +46,7 @@ export const desktopServerSettingsI18n = {
   },
   fr: {
     "settings.layout.general.server.title": "Serveur",
-    "settings.layout.general.server.info": "Exécute les agents, les terminaux et les tâches planifiées. Les fenêtres d'OpenChamber s'y connectent.",
+    "settings.layout.general.server.info": "Exécute les agents, les terminaux et les tâches planifiées. Les fenêtres d'Maduoduo s'y connectent.",
     "settings.desktopServer.status.running": "En marche depuis {time}",
     "settings.desktopServer.status.restarting": "Redémarrage",
     "settings.desktopServer.status.notResponding": "Ne répond pas",
@@ -57,7 +57,7 @@ export const desktopServerSettingsI18n = {
   },
   he: {
     "settings.layout.general.server.title": "שרת",
-    "settings.layout.general.server.info": "מריץ סוכנים, מסופים ומשימות מתוזמנות. חלונות OpenChamber מתחברים אליו.",
+    "settings.layout.general.server.info": "מריץ סוכנים, מסופים ומשימות מתוזמנות. חלונות Maduoduo מתחברים אליו.",
     "settings.desktopServer.status.running": "פועל מאז {time}",
     "settings.desktopServer.status.restarting": "מופעל מחדש",
     "settings.desktopServer.status.notResponding": "לא מגיב",
@@ -68,7 +68,7 @@ export const desktopServerSettingsI18n = {
   },
   ja: {
     "settings.layout.general.server.title": "サーバー",
-    "settings.layout.general.server.info": "エージェント、ターミナル、スケジュールされたタスクを実行します。OpenChamber のウィンドウはこれに接続します。",
+    "settings.layout.general.server.info": "エージェント、ターミナル、スケジュールされたタスクを実行します。Maduoduo のウィンドウはこれに接続します。",
     "settings.desktopServer.status.running": "{time} から実行中",
     "settings.desktopServer.status.restarting": "再起動中",
     "settings.desktopServer.status.notResponding": "応答なし",
@@ -79,7 +79,7 @@ export const desktopServerSettingsI18n = {
   },
   ko: {
     "settings.layout.general.server.title": "서버",
-    "settings.layout.general.server.info": "에이전트, 터미널, 예약된 작업을 실행합니다. OpenChamber 창은 여기에 연결됩니다.",
+    "settings.layout.general.server.info": "에이전트, 터미널, 예약된 작업을 실행합니다. Maduoduo 창은 여기에 연결됩니다.",
     "settings.desktopServer.status.running": "{time}부터 실행 중",
     "settings.desktopServer.status.restarting": "다시 시작하는 중",
     "settings.desktopServer.status.notResponding": "응답 없음",
@@ -90,7 +90,7 @@ export const desktopServerSettingsI18n = {
   },
   nl: {
     "settings.layout.general.server.title": "Server",
-    "settings.layout.general.server.info": "Voert agents, terminals en geplande taken uit. De vensters van OpenChamber maken er verbinding mee.",
+    "settings.layout.general.server.info": "Voert agents, terminals en geplande taken uit. De vensters van Maduoduo maken er verbinding mee.",
     "settings.desktopServer.status.running": "Actief sinds {time}",
     "settings.desktopServer.status.restarting": "Opnieuw starten",
     "settings.desktopServer.status.notResponding": "Reageert niet",
@@ -101,7 +101,7 @@ export const desktopServerSettingsI18n = {
   },
   pl: {
     "settings.layout.general.server.title": "Serwer",
-    "settings.layout.general.server.info": "Uruchamia agentów, terminale i zaplanowane zadania. Okna OpenChamber łączą się z nim.",
+    "settings.layout.general.server.info": "Uruchamia agentów, terminale i zaplanowane zadania. Okna Maduoduo łączą się z nim.",
     "settings.desktopServer.status.running": "Działa od {time}",
     "settings.desktopServer.status.restarting": "Ponowne uruchamianie",
     "settings.desktopServer.status.notResponding": "Nie odpowiada",
@@ -112,7 +112,7 @@ export const desktopServerSettingsI18n = {
   },
   "pt-BR": {
     "settings.layout.general.server.title": "Servidor",
-    "settings.layout.general.server.info": "Executa agentes, terminais e tarefas agendadas. As janelas do OpenChamber se conectam a ele.",
+    "settings.layout.general.server.info": "Executa agentes, terminais e tarefas agendadas. As janelas do Maduoduo se conectam a ele.",
     "settings.desktopServer.status.running": "Em execução desde {time}",
     "settings.desktopServer.status.restarting": "Reiniciando",
     "settings.desktopServer.status.notResponding": "Não está respondendo",
@@ -123,7 +123,7 @@ export const desktopServerSettingsI18n = {
   },
   tr: {
     "settings.layout.general.server.title": "Sunucu",
-    "settings.layout.general.server.info": "Ajanları, terminalleri ve zamanlanmış görevleri çalıştırır. OpenChamber pencereleri ona bağlanır.",
+    "settings.layout.general.server.info": "Ajanları, terminalleri ve zamanlanmış görevleri çalıştırır. Maduoduo pencereleri ona bağlanır.",
     "settings.desktopServer.status.running": "{time} saatinden beri çalışıyor",
     "settings.desktopServer.status.restarting": "Yeniden başlatılıyor",
     "settings.desktopServer.status.notResponding": "Yanıt vermiyor",
@@ -134,7 +134,7 @@ export const desktopServerSettingsI18n = {
   },
   uk: {
     "settings.layout.general.server.title": "Сервер",
-    "settings.layout.general.server.info": "Запускає агентів, термінали й заплановані задачі. Вікна OpenChamber підключаються до нього.",
+    "settings.layout.general.server.info": "Запускає агентів, термінали й заплановані задачі. Вікна Maduoduo підключаються до нього.",
     "settings.desktopServer.status.running": "Працює з {time}",
     "settings.desktopServer.status.restarting": "Перезапуск",
     "settings.desktopServer.status.notResponding": "Не відповідає",
@@ -145,7 +145,7 @@ export const desktopServerSettingsI18n = {
   },
   "zh-CN": {
     "settings.layout.general.server.title": "服务器",
-    "settings.layout.general.server.info": "运行代理、终端和计划任务。OpenChamber 的窗口会连接到它。",
+    "settings.layout.general.server.info": "运行代理、终端和计划任务。Maduoduo 的窗口会连接到它。",
     "settings.desktopServer.status.running": "自 {time} 起运行",
     "settings.desktopServer.status.restarting": "正在重启",
     "settings.desktopServer.status.notResponding": "无响应",
@@ -156,7 +156,7 @@ export const desktopServerSettingsI18n = {
   },
   "zh-TW": {
     "settings.layout.general.server.title": "伺服器",
-    "settings.layout.general.server.info": "執行代理程式、終端機與排程工作。OpenChamber 的視窗會連線到它。",
+    "settings.layout.general.server.info": "執行代理程式、終端機與排程工作。Maduoduo 的視窗會連線到它。",
     "settings.desktopServer.status.running": "自 {time} 起執行中",
     "settings.desktopServer.status.restarting": "正在重新啟動",
     "settings.desktopServer.status.notResponding": "沒有回應",
@@ -167,7 +167,7 @@ export const desktopServerSettingsI18n = {
   },
   it: {
     'settings.layout.general.server.title': "Server",
-    'settings.layout.general.server.info': "Esegue agenti, terminali e attività pianificate. Le finestre di OpenChamber si connettono a esso.",
+    'settings.layout.general.server.info': "Esegue agenti, terminali e attività pianificate. Le finestre di Maduoduo si connettono a esso.",
     'settings.desktopServer.status.running': "In esecuzione dal {time}",
     'settings.desktopServer.status.restarting': "Riavvio in corso",
     'settings.desktopServer.status.notResponding': "Non risponde",
@@ -178,7 +178,7 @@ export const desktopServerSettingsI18n = {
   },
   gl: {
     "settings.layout.general.server.title": "Servidor",
-    "settings.layout.general.server.info": "Executa axentes, terminais e tarefas programadas. As ventás de OpenChamber conéctanse a el.",
+    "settings.layout.general.server.info": "Executa axentes, terminais e tarefas programadas. As ventás de Maduoduo conéctanse a el.",
     "settings.desktopServer.status.running": "En execución dende {time}",
     "settings.desktopServer.status.restarting": "Reiniciando",
     "settings.desktopServer.status.notResponding": "Non responde",

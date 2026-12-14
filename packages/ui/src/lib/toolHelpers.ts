@@ -20,19 +20,19 @@ export interface ToolMetadata {
 }
 
 const OPENCHAMBER_TOOL_NAMES: [string, string][] = [
-  ['openchamber', 'OpenChamber'],
-  ['openchamber_schedule', 'OpenChamber Schedule'],
-  ['openchamber_web', 'OpenChamber Web'],
-  ['openchamber_memory', 'OpenChamber Memory'],
-  ['openchamber_knowledge', 'OpenChamber Knowledge'],
-  ['openchamber_notify', 'OpenChamber Notify'],
-  ['openchamber_usage', 'OpenChamber Usage'],
-  ['openchamber_render', 'OpenChamber Render'],
-  ['openchamber_image', 'OpenChamber Image'],
-  ['openchamber_secret', 'OpenChamber Secret'],
-  ['openchamber_workflow', 'OpenChamber Workflow'],
-  ['openchamber_terminal', 'OpenChamber Terminal'],
-  ['openchamber_actions', 'OpenChamber Project Actions'],
+  ['openchamber', 'Maduoduo'],
+  ['openchamber_schedule', 'Maduoduo Schedule'],
+  ['openchamber_web', 'Maduoduo Web'],
+  ['openchamber_memory', 'Maduoduo Memory'],
+  ['openchamber_knowledge', 'Maduoduo Knowledge'],
+  ['openchamber_notify', 'Maduoduo Notify'],
+  ['openchamber_usage', 'Maduoduo Usage'],
+  ['openchamber_render', 'Maduoduo Render'],
+  ['openchamber_image', 'Maduoduo Image'],
+  ['openchamber_secret', 'Maduoduo Secret'],
+  ['openchamber_workflow', 'Maduoduo Workflow'],
+  ['openchamber_terminal', 'Maduoduo Terminal'],
+  ['openchamber_actions', 'Maduoduo Project Actions'],
 ];
 
 const TOOL_METADATA: Record<string, ToolMetadata> = {

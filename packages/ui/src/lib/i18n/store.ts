@@ -23,7 +23,9 @@ const dictionaries = new Map<Locale, I18nDictionary>([
   [PRODUCT_DEFAULT_LOCALE, zhCNDict],
 ]);
 
-const initialLocale = detectInitialLocale();
+// 浏览器入口导入时已有 window，按已存选择/产品默认中文初始化；无 window 的运行环境（测试、SSR）
+// 保持上游的英文兜底，避免被产品默认语言影响。
+const initialLocale = typeof window === 'undefined' ? DEFAULT_LOCALE : detectInitialLocale();
 
 type DictionaryImporter = (locale: Locale) => Promise<I18nDictionary>;
 
