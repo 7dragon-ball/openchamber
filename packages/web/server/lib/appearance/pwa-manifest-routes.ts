@@ -2,6 +2,7 @@ import type { Application, Request, Response } from '../shared/http-contracts.js
 import type { JsonObject, JsonValue } from '../shared/json-values.js';
 import type { ProjectDirectoryRequest, ProjectDirectoryResolution } from '../projects/project-directory-runtime.js';
 import { isString } from '../shared/object-guards.js';
+import { serverBrandName } from '../maduoduo/brand.js';
 
 export interface PwaSettings {
   pwaAppName?: JsonValue;
@@ -46,7 +47,6 @@ const hasSessionData = (value: JsonValue | undefined): value is { data?: JsonVal
 const isFiniteNumber = (value: JsonValue | undefined): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-const DEFAULT_PWA_APP_NAME = 'OpenChamber';
 const mapPwaOrientationToManifest = (value: string) => {
   if (value === 'portrait') {
     return 'portrait-primary';
@@ -253,8 +253,8 @@ export const registerPwaManifestRoute = (app: Application, dependencies: PwaMani
     }
 
     const appName = hasQueryOverride
-      ? (queryOverrideName || DEFAULT_PWA_APP_NAME)
-      : (storedName || DEFAULT_PWA_APP_NAME);
+      ? (queryOverrideName || serverBrandName())
+      : (storedName || serverBrandName());
     const manifestOrientation = mapPwaOrientationToManifest(
       hasOrientationOverride ? queryOverrideOrientation : storedOrientation
     );
