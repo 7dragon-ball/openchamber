@@ -87,6 +87,8 @@ const setStyleHeight = (carrier: HTMLElement, height: number | null): void => {
     carrier.style.height = height === null ? '' : `${height}px`;
 };
 
+const shellHeightCeiling = (rawEstimate: number): number => Math.max(rawEstimate * 6, MIN_SHELL_CEILING);
+
 export class TranscriptList {
     private readonly options: TranscriptListOptions;
     private slots: Slot[] = [];
@@ -523,7 +525,7 @@ export class TranscriptList {
         if (!slot.built || this.holds.has(slot.key)) return;
         if (slot.carrier.contains(document.activeElement)) return;
         const measured = slot.carrier.offsetHeight;
-        const ceiling = Math.max(slot.estimate * 6, MIN_SHELL_CEILING);
+        const ceiling = shellHeightCeiling(slot.rawEstimate);
         const height = measured > 0 && measured <= ceiling ? measured : slot.estimate;
         slot.built = false;
         this.window.forget(slot);
@@ -675,7 +677,7 @@ export class TranscriptList {
             const before = slot.height;
             slot.height = height;
             const width = Math.round(entry.borderBoxSize?.[0]?.inlineSize ?? 0);
-            const ceiling = Math.max(slot.rawEstimate * 6, MIN_SHELL_CEILING);
+            const ceiling = shellHeightCeiling(slot.rawEstimate);
             if (slot.built && height > 0 && height <= ceiling) {
                 if (width >= MIN_REMEMBERED_WIDTH) rememberRowHeight(this.options.memoryScope, slot.key, width, slot.rawEstimate, height);
             }
