@@ -10,6 +10,8 @@ import { onEachFrame } from '@/lib/timing/onEachFrame';
 import { placeChildren } from './placeChildren';
 
 const DEFAULT_ROW_ESTIMATE_PX = 320;
+const MIN_REMEMBERED_WIDTH = 40;
+const MIN_SHELL_CEILING = 2000;
 const BUILD_VIEWPORTS = 3;
 const KEEP_VIEWPORTS = 6;
 const WINDOW_SLACK_VIEWPORTS = 0.25;
@@ -114,6 +116,7 @@ export class TranscriptList {
     private disposed = false;
     private lastScrollAt = 0;
     private deferredShift = 0;
+    private lastGoodWidth = 0;
     private readerMovesUp = false;
     private cancelRest: (() => void) | null = null;
     private knownListWidth = 0;
@@ -486,13 +489,17 @@ export class TranscriptList {
 
     private listWidth(): number {
         if (this.knownListWidth <= 0) this.knownListWidth = Math.round(this.options.list.clientWidth);
+        if (this.knownListWidth >= MIN_REMEMBERED_WIDTH) this.lastGoodWidth = this.knownListWidth;
+        else if (this.lastGoodWidth >= MIN_REMEMBERED_WIDTH) return this.lastGoodWidth;
         return this.knownListWidth;
     }
 
     private refreshShellHeight(slot: Slot): void {
         const metrics = this.metrics();
         slot.rawEstimate = estimateTimelineRowSize(slot.row, metrics) ?? DEFAULT_ROW_ESTIMATE_PX;
-        slot.estimate = readRememberedRowHeight(this.options.memoryScope, slot.key, this.listWidth(), slot.rawEstimate) ?? slot.rawEstimate;
+        const listWidth = this.listWidth();
+        const remembered = listWidth >= MIN_REMEMBERED_WIDTH ? readRememberedRowHeight(this.options.memoryScope, slot.key, listWidth, slot.rawEstimate) : null;
+        slot.estimate = remembered ?? slot.rawEstimate;
         if (!slot.built) this.setShellHeight(slot, slot.estimate);
     }
 
@@ -515,12 +522,14 @@ export class TranscriptList {
     private releaseSlot(slot: Slot): void {
         if (!slot.built || this.holds.has(slot.key)) return;
         if (slot.carrier.contains(document.activeElement)) return;
-        const height = slot.carrier.offsetHeight;
+        const measured = slot.carrier.offsetHeight;
+        const ceiling = Math.max(slot.estimate * 6, MIN_SHELL_CEILING);
+        const height = measured > 0 && measured <= ceiling ? measured : slot.estimate;
         slot.built = false;
         this.window.forget(slot);
         slot.carrier.removeAttribute('data-row-built');
         this.unobserve(slot);
-        this.setShellHeight(slot, height > 0 ? height : slot.estimate);
+        this.setShellHeight(slot, height);
         this.options.renderer.release(slot);
     }
 
@@ -666,8 +675,9 @@ export class TranscriptList {
             const before = slot.height;
             slot.height = height;
             const width = Math.round(entry.borderBoxSize?.[0]?.inlineSize ?? 0);
-            if (slot.built && height > 0) {
-                if (width > 0) rememberRowHeight(this.options.memoryScope, slot.key, width, slot.rawEstimate, height);
+            const ceiling = Math.max(slot.rawEstimate * 6, MIN_SHELL_CEILING);
+            if (slot.built && height > 0 && height <= ceiling) {
+                if (width >= MIN_REMEMBERED_WIDTH) rememberRowHeight(this.options.memoryScope, slot.key, width, slot.rawEstimate, height);
             }
             if (Math.abs(height - Math.max(0, before)) >= 0.5) changed = true;
             if (!slot.built) this.unobserve(slot);
@@ -705,8 +715,27 @@ export class TranscriptList {
                 }
             }
         }
-        if (totalChanged) this.keepAnchor();
-        if (totalChanged || metricsChanged || windowChanged) this.requestWindow();
+        if (totalChanged) {
+            if (this.atEnd) {
+                const end = scroller.scrollHeight - scroller.clientHeight;
+                if (end > scroller.scrollTop) {
+                    scroller.scrollTop = end;
+                    this.ownScrollTop = end;
+                    this.lastScrollTop = end;
+                }
+            } else {
+                this.keepAnchor();
+            }
+        }
+        if (totalChanged || metricsChanged || windowChanged) {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                this.cancelWindowFrame?.();
+                this.cancelWindowFrame = null;
+                this.updateWindow();
+            } else {
+                this.requestWindow();
+            }
+        }
         if (metricsChanged) this.options.onMetricsChange(this.readMetrics());
         if (totalChanged || metricsChanged) {
             const total = scroller.scrollHeight;
