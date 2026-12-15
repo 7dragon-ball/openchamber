@@ -28,11 +28,14 @@ afterEach(() => {
 });
 
 describe('brand identity instructions', () => {
-  test('skips external OpenCode targets', () => {
+  test('skips external OpenCode targets but not pinned managed ports', () => {
     expect(shouldSyncBrandIdentity({})).toBe(true);
     expect(shouldSyncBrandIdentity({ OPENCODE_HOST: 'http://localhost:4096' })).toBe(false);
-    expect(shouldSyncBrandIdentity({ OPENCODE_PORT: '4096' })).toBe(false);
+    expect(shouldSyncBrandIdentity({ OPENCODE_PORT: '4096' })).toBe(true);
+    expect(shouldSyncBrandIdentity({ OPENCHAMBER_OPENCODE_PORT: '4096' })).toBe(true);
+    expect(shouldSyncBrandIdentity({ OPENCHAMBER_INTERNAL_PORT: '4096' })).toBe(true);
     expect(shouldSyncBrandIdentity({ OPENCODE_SKIP_START: 'true' })).toBe(false);
+    expect(shouldSyncBrandIdentity({ OPENCHAMBER_SKIP_OPENCODE_START: 'true' })).toBe(false);
   });
 
   test('creates a new config and Chinese identity using the default brand', () => {

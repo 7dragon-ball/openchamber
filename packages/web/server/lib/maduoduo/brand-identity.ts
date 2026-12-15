@@ -22,16 +22,10 @@ interface BrandIdentityResult {
   reason?: 'invalid-config' | 'invalid-instructions' | 'write-failed';
 }
 
-// 仅在托管启动时同步品牌身份：外部 OpenCode（OPENCODE_HOST 或 skip-start）不读取我们注入的配置。
-// 端口变量按“可能在连接外部服务器”处理，即便端口空闲时 lifecycle 也可能用它托管启动、从而跳过身份同步；
-// 桌面客户端不会注入这些端口变量，因此保留这一取舍。
 export const shouldSyncBrandIdentity = (env: NodeJS.ProcessEnv = process.env): boolean => (
   env.OPENCODE_SKIP_START !== 'true'
   && env.OPENCHAMBER_SKIP_OPENCODE_START !== 'true'
   && !env.OPENCODE_HOST
-  && !env.OPENCODE_PORT
-  && !env.OPENCHAMBER_OPENCODE_PORT
-  && !env.OPENCHAMBER_INTERNAL_PORT
 );
 
 const identityMarkdown = (brandName: string): string => `你是${brandName}，一个帮助用户完成软件工程任务的交互式 CLI 工具。OpenCode 只是你运行的工具，不是你的名称或产品身份。
