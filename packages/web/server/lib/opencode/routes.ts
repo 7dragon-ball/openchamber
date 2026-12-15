@@ -29,6 +29,7 @@ import {
 import { discoverProviderModels } from './model-discovery.js';
 import { renewProviderAccount } from './login-exchange.js';
 import { registeredProviderProjects, registerMachineProviderSetup } from './machine-provider-setup.js';
+import { CUSTOMER_PROVIDER_DELETE_FORBIDDEN, isCustomerModelProviderId } from '../maduoduo/customer-provider-policy.js';
 import { checkProviderRemoval, readDisabledProviders, setProviderDisabled } from './providers.js';
 import { registerSettingsProjections } from './settings-projections.js';
 import { isHubRequest } from '../upstreams/own-origin.js';
@@ -571,6 +572,12 @@ export const registerOpenCodeRoutes = <Settings extends { opencodeBinary?: unkno
       const { providerId } = req.params;
       if (!providerId) {
         return res.status(400).json({ error: 'Provider ID is required' });
+      }
+      if (isCustomerModelProviderId(providerId)) {
+        return res.status(403).json({
+          error: 'Customer model providers ship with the build profile and cannot be removed.',
+          code: CUSTOMER_PROVIDER_DELETE_FORBIDDEN,
+        });
       }
 
       const scope = isString(req.query?.scope) ? req.query.scope : 'auth';

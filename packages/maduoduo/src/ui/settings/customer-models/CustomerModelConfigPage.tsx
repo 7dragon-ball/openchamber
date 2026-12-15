@@ -9,9 +9,8 @@ import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui';
 import { useSettingsDirectory } from '@/hooks/useSettingsDirectory';
 import { CUSTOM_PROVIDER_PROTOCOLS } from '@/components/sections/providers/custom-provider-form';
-import { removeProviderCredentials, storeCustomProviderKey } from '@/components/sections/providers/provider-key-writes';
+import { storeCustomProviderKey } from '@/components/sections/providers/provider-key-writes';
 import { useI18n } from '@/lib/i18n';
-import { loadIntegrationCatalog, peekIntegrationCatalog } from '@/lib/opencode/integration-catalog';
 import { updateDesktopSettings } from '@/lib/persistence';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { reloadOpenCodeConfiguration } from '@/stores/useAgentsStore';
@@ -279,48 +278,6 @@ export const CustomerModelConfigPage: React.FC = () => {
       toast.success(t('settings.customerModels.defaultSet'));
     } catch (error) {
       toast.error(t('settings.customerModels.defaultFailed'), {
-        description: error instanceof Error ? error.message : String(error),
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const remove = async () => {
-    const providerID = draft.providerID;
-    if (!providerID) return;
-    const defaultModelBeforeDelete = useConfigStore.getState().settingsDefaultModel;
-    setSaving(true);
-    try {
-      const response = await runtimeFetch(`/api/provider/${encodeURIComponent(providerID)}/auth?scope=all${settingsDirectory ? `&directory=${encodeURIComponent(settingsDirectory)}` : ''}`, {
-        method: 'DELETE',
-        headers: { Accept: 'application/json' },
-      });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(payload?.error || t('settings.customerModels.deleteFailed'));
-      const catalog = peekIntegrationCatalog(settingsDirectory)
-        ?? await loadIntegrationCatalog(settingsDirectory).catch(() => null);
-      if (catalog) {
-        await removeProviderCredentials(settingsDirectory, catalog.integrations, providerID).catch(() => undefined);
-      }
-      await reloadOpenCodeConfiguration({ scopes: ['providers'] });
-      await loadProviders({ directory: settingsDirectory, source: 'customerModelConfig:delete', fresh: true });
-      if (defaultModelBeforeDelete?.startsWith(`${providerID}/`)) {
-        const state = useConfigStore.getState();
-        const remainingProvider = state.providers
-          .filter((provider) => isCustomerModelProvider(provider.id))
-          .find((provider) => provider.models.length > 0);
-        const replacement = remainingProvider?.models[0]
-          ? `${remainingProvider.id}/${remainingProvider.models[0].id}`
-          : '';
-        await updateDesktopSettings({ defaultModel: replacement, defaultVariant: '' });
-        setSettingsDefaultModel(replacement || undefined);
-        setSettingsDefaultVariant(undefined);
-      }
-      toast.success(t('settings.customerModels.deleted'));
-      setEditorOpen(false);
-    } catch (error) {
-      toast.error(t('settings.customerModels.deleteFailed'), {
         description: error instanceof Error ? error.message : String(error),
       });
     } finally {
@@ -626,14 +583,7 @@ export const CustomerModelConfigPage: React.FC = () => {
               </div>
 
               <DialogFooter className="items-center border-t border-[var(--interactive-border)] px-5 py-4 sm:justify-between">
-                <div className="flex items-center gap-1.5">
-                  {isEditing ? (
-                    <Button size="sm" variant="destructive" disabled={saving || testing} onClick={() => void remove()}>
-                      <Icon name="delete-bin" className="size-4" />
-                      {t('settings.customerModels.deleteModel')}
-                    </Button>
-                  ) : null}
-                </div>
+                <div className="flex items-center gap-1.5" />
                 <div className="flex items-center gap-2">
                   {isEditing && draft.providerID ? (
                     <Button
