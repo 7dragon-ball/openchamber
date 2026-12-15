@@ -28,9 +28,13 @@ afterEach(() => {
 });
 
 describe('brand identity instructions', () => {
-  test('skips external OpenCode targets but not pinned managed ports', () => {
+  test('skips only a valid external target but not pinned managed ports or an invalid host', () => {
     expect(shouldSyncBrandIdentity({})).toBe(true);
     expect(shouldSyncBrandIdentity({ OPENCODE_HOST: 'http://localhost:4096' })).toBe(false);
+    expect(shouldSyncBrandIdentity({ OPENCODE_HOST: '   ' })).toBe(true);
+    expect(shouldSyncBrandIdentity({ OPENCODE_HOST: 'not-a-url' })).toBe(true);
+    expect(shouldSyncBrandIdentity({ OPENCODE_HOST: 'http://localhost' })).toBe(true);
+    expect(shouldSyncBrandIdentity({ OPENCODE_HOST: 'http://localhost:4096/api' })).toBe(true);
     expect(shouldSyncBrandIdentity({ OPENCODE_PORT: '4096' })).toBe(true);
     expect(shouldSyncBrandIdentity({ OPENCHAMBER_OPENCODE_PORT: '4096' })).toBe(true);
     expect(shouldSyncBrandIdentity({ OPENCHAMBER_INTERNAL_PORT: '4096' })).toBe(true);

@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { writeFileAtomic } from '../opencode/atomic-write.js';
 import { readConfigFile, writeConfig } from '../opencode/config-files.js';
+import { resolveOpenCodeEnvConfig } from '../opencode/env-config.js';
 import { isString } from '../shared/object-guards.js';
 import { serverBrandName } from './brand.js';
 
@@ -25,7 +26,7 @@ interface BrandIdentityResult {
 export const shouldSyncBrandIdentity = (env: NodeJS.ProcessEnv = process.env): boolean => (
   env.OPENCODE_SKIP_START !== 'true'
   && env.OPENCHAMBER_SKIP_OPENCODE_START !== 'true'
-  && !env.OPENCODE_HOST
+  && !resolveOpenCodeEnvConfig({ env, logger: null }).configuredOpenCodeHost
 );
 
 const identityMarkdown = (brandName: string): string => `你是${brandName}，一个帮助用户完成软件工程任务的交互式 CLI 工具。OpenCode 只是你运行的工具，不是你的名称或产品身份。
