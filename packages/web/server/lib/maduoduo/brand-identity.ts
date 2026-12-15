@@ -1,12 +1,14 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { writeFileAtomic } from '../opencode/atomic-write.js';
-import { CONFIG_FILE, readConfigFile, writeConfig } from '../opencode/config-files.js';
+import { readConfigFile, writeConfig } from '../opencode/config-files.js';
 import { isString } from '../shared/object-guards.js';
 import { serverBrandName } from './brand.js';
 
 interface BrandIdentityOptions {
+  env?: NodeJS.ProcessEnv | undefined;
   configPath?: string | undefined;
   brandName?: string | undefined;
   logger?: Pick<Console, 'log' | 'warn'> | undefined;
@@ -35,12 +37,24 @@ const identityMarkdown = (brandName: string): string => `你是${brandName}，�
 如被问及底层模型，可如实说明当前模型名称。
 `;
 
+const resolveDefaultConfigPath = (env: NodeJS.ProcessEnv): string => {
+  const configDir = env.OPENCODE_CONFIG_DIR?.trim()
+    ? path.resolve(env.OPENCODE_CONFIG_DIR.trim())
+    : path.join(env.XDG_CONFIG_HOME?.trim() || path.join(os.homedir(), '.config'), 'opencode');
+  const jsonPath = path.join(configDir, 'opencode.json');
+  const jsoncPath = path.join(configDir, 'opencode.jsonc');
+  if (fs.existsSync(jsonPath)) return jsonPath;
+  if (fs.existsSync(jsoncPath)) return jsoncPath;
+  return jsonPath;
+};
+
 export const syncBrandIdentityInstructions = ({
-  configPath = CONFIG_FILE,
-  brandName = serverBrandName('zh-CN'),
+  env = process.env,
+  configPath,
+  brandName = serverBrandName('zh-CN', env),
   logger = console,
 }: BrandIdentityOptions = {}): BrandIdentityResult => {
-  const resolvedConfigPath = path.resolve(configPath);
+  const resolvedConfigPath = configPath ? path.resolve(configPath) : resolveDefaultConfigPath(env);
   const identityPath = path.join(path.dirname(resolvedConfigPath), 'maduoduo-identity.md');
   const result: BrandIdentityResult = { synced: false, configChanged: false, identityChanged: false, identityPath };
 

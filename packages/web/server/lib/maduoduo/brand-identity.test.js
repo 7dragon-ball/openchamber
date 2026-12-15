@@ -68,6 +68,44 @@ describe('brand identity instructions', () => {
     }
   });
 
+  test('writes into an existing opencode.jsonc without creating opencode.json', () => {
+    const root = makeRoot();
+    const configPath = path.join(root, 'opencode.jsonc');
+    const identityPath = path.join(root, 'maduoduo-identity.md');
+    fs.writeFileSync(configPath, `{
+  // Keep this comment and the existing provider.
+  "providers": { "custom": { "name": "custom" } },
+  "instructions": ["/tmp/user.md"]
+}\n`, 'utf8');
+
+    const result = syncBrandIdentityInstructions({ env: { OPENCODE_CONFIG_DIR: root }, logger: quietLogger });
+
+    expect(result).toMatchObject({ synced: true, configChanged: true, identityChanged: true, identityPath });
+    expect(fs.existsSync(path.join(root, 'opencode.json'))).toBe(false);
+    const written = fs.readFileSync(configPath, 'utf8');
+    expect(written).toContain('Keep this comment and the existing provider.');
+    expect(written).toContain('/tmp/user.md');
+    expect(written).toContain(identityPath);
+    expect(written).toContain('"custom": { "name": "custom" }');
+  });
+
+  test('uses the injected env for gate evaluation, brand and config path', () => {
+    const root = makeRoot();
+    const configPath = path.join(root, 'opencode.json');
+    const identityPath = path.join(root, 'maduoduo-identity.md');
+    const env = {
+      OPENCODE_CONFIG_DIR: root,
+      MADUODUO_BRAND_PROFILE: JSON.stringify({ productName: 'Custom', displayNames: { 'zh-CN': '小瑞' } }),
+    };
+
+    expect(shouldSyncBrandIdentity(env)).toBe(true);
+    const result = syncBrandIdentityInstructions({ env, logger: quietLogger });
+
+    expect(result).toMatchObject({ synced: true, configChanged: true, identityChanged: true, identityPath });
+    expect(readJson(configPath).instructions).toEqual([identityPath]);
+    expect(fs.readFileSync(identityPath, 'utf8')).toContain('你是小瑞');
+  });
+
   test('preserves providers, user instructions and unknown fields across repeats and brand changes', () => {
     const { configPath, identityPath } = makeConfig({
       model: 'custom/model',

@@ -34,7 +34,7 @@ const readServerBrandProfile = (env: NodeJS.ProcessEnv = process.env): ServerBra
   return { productName: parsed.data.productName, displayNames: parsed.data.displayNames };
 };
 
-export const serverBrandName = (locale = 'en'): string => {
-  const profile = readServerBrandProfile();
+export const serverBrandName = (locale = 'en', env: NodeJS.ProcessEnv = process.env): string => {
+  const profile = readServerBrandProfile(env);
   return profile.displayNames[locale] || profile.productName;
 };

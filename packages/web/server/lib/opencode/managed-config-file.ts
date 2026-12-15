@@ -230,7 +230,7 @@ export const createManagedConfigRuntime = ({
   };
 
   const buildManagedChildEnv = async () => {
-    if (shouldSyncBrandIdentity(env)) syncBrandIdentityInstructions();
+    if (shouldSyncBrandIdentity(env)) syncBrandIdentityInstructions({ env });
     managedDir = instanceDir;
     cancelPluginReload();
     const childEnv = agentToolRuntime ? agentToolRuntime.createChildEnv() : {};
