@@ -371,7 +371,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
             data-chat-column={pinned ? 'pinned' : 'main'}
             data-chat-session-id={pinned ? currentSessionId ?? undefined : undefined}
             data-chat-working={pinned && sessionIsWorking ? 'true' : undefined}
-            className="flex h-full min-h-0"
+            className="flex h-full min-h-0 flex-col"
             style={chatTypographyStyle}
         >
             <ChatColumnProviders
