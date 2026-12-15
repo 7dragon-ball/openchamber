@@ -14,6 +14,7 @@ import type { OpenCodePluginDelivery } from '../guests/opencode-plugin.js';
 import type { Application } from '../shared/http-contracts.js';
 import type { createAgentToolRuntime } from '../agent-tool/runtime.js';
 import type { LimitFailoverConfigurationInput } from '../limit-failover/policy.js';
+import { shouldSyncBrandIdentity, syncBrandIdentityInstructions } from '../maduoduo/brand-identity.js';
 
 export interface ManagedConfigSettings extends LimitFailoverConfigurationInput {
   agentControlToolEnabled?: unknown;
@@ -229,6 +230,7 @@ export const createManagedConfigRuntime = ({
   };
 
   const buildManagedChildEnv = async () => {
+    if (shouldSyncBrandIdentity(env)) syncBrandIdentityInstructions();
     managedDir = instanceDir;
     cancelPluginReload();
     const childEnv = agentToolRuntime ? agentToolRuntime.createChildEnv() : {};
