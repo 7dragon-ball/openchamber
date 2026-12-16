@@ -12,9 +12,15 @@ const winDistDir = resolveDir(process.env.MADUODUO_DIST_DIR_WIN, distDir);
 const macDistDir = resolveDir(process.env.MADUODUO_DIST_DIR_MAC, distDir);
 const feedRootDir = resolveDir(process.env.MADUODUO_FEED_DIR, path.join(distDir, 'update-feed'));
 
-const DEFAULT_UPDATE_FEED_BASE = 'https://tgdataxai-pkg.oss-cn-beijing.aliyuncs.com/maduoduo/desktop/stable';
-const feedBase = (process.env.MADUODUO_UPDATE_FEED_BASE || DEFAULT_UPDATE_FEED_BASE).replace(/\/+$/, '');
-const bucketPrefix = (process.env.MADUODUO_OSS_PREFIX || 'oss://tgdataxai-pkg/maduoduo/desktop/stable').replace(/\/+$/, '');
+const requiredEnv = (name) => {
+  const value = (process.env[name] || '').trim();
+  if (!value) {
+    throw new Error(`${name} is required; the release OSS endpoints are injected by the build environment and never hard-coded (see the internal environment doc)`);
+  }
+  return value;
+};
+const feedBase = requiredEnv('MADUODUO_UPDATE_FEED_BASE').replace(/\/+$/, '');
+const bucketPrefix = requiredEnv('MADUODUO_OSS_PREFIX').replace(/\/+$/, '');
 
 const KNOWN_FLAVORS = ['internal', 'customer', 'channel'];
 const flavorFromName = (name) => KNOWN_FLAVORS.find((flavor) => name.includes(`-${flavor}-`)) || null;

@@ -1,13 +1,4 @@
-import { DEFAULT_MADUODUO_BUILD_PROFILE_ID, isMaduoduoBuildProfileId } from './maduoduo-build-profile.mjs';
-
-export const MADUODUO_UPDATER_FEED_BASE = 'https://tgdataxai-pkg.oss-cn-beijing.aliyuncs.com/maduoduo/desktop/stable/';
-
-export const maduoduoUpdaterFeed = (flavor) => {
-  if (!isMaduoduoBuildProfileId(flavor)) {
-    throw new Error(`Unknown updater feed flavor "${String(flavor)}" (expected internal/customer/channel)`);
-  }
-  return { provider: 'generic', url: `${MADUODUO_UPDATER_FEED_BASE}${flavor}/` };
-};
+import { isMaduoduoBuildProfileId } from './maduoduo-build-profile.mjs';
 
 export const isUpdateChannel = (value) => value === 'stable' || value === 'canary';
 
@@ -44,18 +35,43 @@ export const parseLoopbackUpdaterUrl = (value) => {
   }
 };
 
+const assertHttpsFeedBase = (feedBase) => {
+  let url;
+  try {
+    url = new URL(feedBase);
+  } catch {
+    throw new Error(`Invalid updater feed base "${feedBase}"; refusing to guess the feed`);
+  }
+  if (url.protocol !== 'https:'
+    || url.username
+    || url.password
+    || url.search
+    || url.hash) {
+    throw new Error(`Invalid updater feed base "${feedBase}"; refusing to guess the feed`);
+  }
+  return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}/`;
+};
+
+export const maduoduoUpdaterFeed = (flavor, feedBase) => {
+  if (!isMaduoduoBuildProfileId(flavor)) {
+    throw new Error(`Unknown updater feed flavor "${String(flavor)}" (expected internal/customer/channel)`);
+  }
+  return { provider: 'generic', url: `${assertHttpsFeedBase(feedBase)}${flavor}/` };
+};
+
 export const resolveUpdaterFeed = ({
   environment = process.env,
   testBuild = false,
-  flavor = DEFAULT_MADUODUO_BUILD_PROFILE_ID,
+  profile,
 } = {}) => {
-  const productionFeed = maduoduoUpdaterFeed(flavor);
-  if (environment.OPENCHAMBER_E2E !== '1'
-    || testBuild !== true) {
-    return productionFeed;
+  if (environment.OPENCHAMBER_E2E === '1' && testBuild === true) {
+    const url = parseLoopbackUpdaterUrl(environment.OPENCHAMBER_UPDATER_E2E_URL);
+    if (url) return { provider: 'generic', url };
   }
-
-  const url = parseLoopbackUpdaterUrl(environment.OPENCHAMBER_UPDATER_E2E_URL);
-  if (!url) return productionFeed;
-  return { provider: 'generic', url };
+  const id = profile?.id;
+  const feedBase = String(profile?.updateFeedBase ?? '').trim();
+  if (!isMaduoduoBuildProfileId(id) || !feedBase) {
+    throw new Error('The packaged profile carries no usable update feed base; refusing to guess the feed');
+  }
+  return maduoduoUpdaterFeed(id, feedBase);
 };

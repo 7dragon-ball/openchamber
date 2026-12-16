@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  MADUODUO_UPDATER_FEED_BASE,
   isCanaryVersion,
   isUpdateChannel,
   maduoduoUpdaterFeed,
@@ -16,50 +15,91 @@ const overrideEnvironment = {
   OPENCHAMBER_UPDATER_E2E_URL: 'http://127.0.0.1:49152/updates/',
 };
 
-test('the feed base is the fixed release OSS location', () => {
-  assert.equal(MADUODUO_UPDATER_FEED_BASE, 'https://tgdataxai-pkg.oss-cn-beijing.aliyuncs.com/maduoduo/desktop/stable/');
-});
+const FEED_BASE = 'https://updates.example.com/maduoduo/desktop/stable/';
+const profileFor = (flavor) => ({ id: flavor, updateFeedBase: FEED_BASE });
 
-test('every build flavor reads only its own feed directory', () => {
+test('the client feed is built from the packaged profile, never a hard-coded base', () => {
   for (const flavor of ['internal', 'customer', 'channel']) {
-    assert.deepEqual(maduoduoUpdaterFeed(flavor), {
+    assert.deepEqual(maduoduoUpdaterFeed(flavor, FEED_BASE), {
       provider: 'generic',
-      url: `${MADUODUO_UPDATER_FEED_BASE}${flavor}/`,
+      url: `${FEED_BASE}${flavor}/`,
     });
-    assert.deepEqual(resolveUpdaterFeed({ flavor }), maduoduoUpdaterFeed(flavor));
+    assert.deepEqual(resolveUpdaterFeed({ profile: profileFor(flavor) }), maduoduoUpdaterFeed(flavor, FEED_BASE));
   }
 });
 
-test('an unknown flavor never silently reads another feed directory', () => {
+test('the feed base is normalized to one trailing slash', () => {
+  assert.deepEqual(
+    maduoduoUpdaterFeed('customer', 'https://updates.example.com/maduoduo/desktop/stable'),
+    maduoduoUpdaterFeed('customer', 'https://updates.example.com/maduoduo/desktop/stable///'),
+  );
+});
+
+test('unknown flavors and unusable feed bases refuse to guess', () => {
   for (const flavor of ['beta', 'stable', 'canary', '', null, undefined, 1]) {
-    assert.throws(() => maduoduoUpdaterFeed(flavor), /flavor/i);
+    assert.throws(() => maduoduoUpdaterFeed(flavor, FEED_BASE), /flavor/i);
+  }
+  for (const feedBase of [
+    'http://updates.example.com/feed',
+    'https://user:secret@updates.example.com/feed',
+    'https://updates.example.com/feed?token=secret',
+    'https://updates.example.com/feed#fragment',
+    'not-a-url',
+    '',
+    null,
+    undefined,
+  ]) {
+    assert.throws(() => maduoduoUpdaterFeed('customer', feedBase), /feed base/i);
   }
 });
 
-test('the feed defaults to the internal flavor', () => {
-  assert.deepEqual(resolveUpdaterFeed(), maduoduoUpdaterFeed('internal'));
+test('a profile without a usable feed base refuses to guess', () => {
+  for (const profile of [
+    undefined,
+    {},
+    { id: 'customer' },
+    { id: 'beta', updateFeedBase: FEED_BASE },
+    { id: 'customer', updateFeedBase: 'not-a-url' },
+  ]) {
+    assert.throws(() => resolveUpdaterFeed({ profile }), /refusing to guess|feed base/i);
+  }
 });
 
-test('the resolved channel pick never changes the feed target', () => {
-  for (const channel of ['stable', 'canary']) {
-    assert.deepEqual(resolveUpdaterFeed({ flavor: 'channel', channel }), maduoduoUpdaterFeed('channel'));
-  }
+test('the loopback E2E feed wins over the production profile', () => {
+  assert.deepEqual(resolveUpdaterFeed({ environment: overrideEnvironment, testBuild: true, profile: profileFor('customer') }), {
+    provider: 'generic',
+    url: 'http://127.0.0.1:49152/updates/',
+  });
+  assert.deepEqual(resolveUpdaterFeed({ environment: overrideEnvironment, testBuild: true, profile: { id: 'customer' } }), {
+    provider: 'generic',
+    url: 'http://127.0.0.1:49152/updates/',
+  });
 });
 
 test('requires the complete E2E environment and embedded build-marker conjunction', () => {
-  const expected = maduoduoUpdaterFeed('customer');
   const cases = [
-    { flavor: 'customer' },
-    { environment: overrideEnvironment, flavor: 'customer' },
-    { environment: { OPENCHAMBER_E2E: '1' }, testBuild: true, flavor: 'customer' },
+    { profile: profileFor('customer') },
+    { environment: overrideEnvironment, profile: profileFor('customer') },
+    { environment: { OPENCHAMBER_E2E: '1' }, testBuild: true, profile: profileFor('customer') },
     {
       environment: { OPENCHAMBER_UPDATER_E2E_URL: overrideEnvironment.OPENCHAMBER_UPDATER_E2E_URL },
       testBuild: true,
-      flavor: 'customer',
+      profile: profileFor('customer'),
     },
-    { environment: overrideEnvironment, testBuild: false, flavor: 'customer' },
+    { environment: overrideEnvironment, testBuild: false, profile: profileFor('customer') },
   ];
-  for (const input of cases) assert.deepEqual(resolveUpdaterFeed(input), expected);
+  for (const input of cases) assert.deepEqual(resolveUpdaterFeed(input), maduoduoUpdaterFeed('customer', FEED_BASE));
+});
+
+test('invalid E2E URLs fall back to the packaged profile feed', () => {
+  const expected = maduoduoUpdaterFeed('channel', FEED_BASE);
+  for (const url of ['https://example.com/feed', 'http://localhost/feed', '']) {
+    assert.deepEqual(resolveUpdaterFeed({
+      environment: { ...overrideEnvironment, OPENCHAMBER_UPDATER_E2E_URL: url },
+      testBuild: true,
+      profile: profileFor('channel'),
+    }), expected);
+  }
 });
 
 test('accepts only credential-free loopback HTTP(S) URLs', () => {
@@ -79,28 +119,6 @@ test('accepts only credential-free loopback HTTP(S) URLs', () => {
     'http://127.0.0.1/feed#fragment',
     'not-a-url',
   ]) assert.equal(parseLoopbackUpdaterUrl(value), null, value);
-});
-
-test('uses a generic E2E feed only when every test-only gate is valid', () => {
-  assert.deepEqual(resolveUpdaterFeed({
-    environment: overrideEnvironment,
-    testBuild: true,
-    flavor: 'customer',
-  }), {
-    provider: 'generic',
-    url: 'http://127.0.0.1:49152/updates/',
-  });
-});
-
-test('invalid E2E URLs fall back to the flavor feed even with both test gates', () => {
-  const expected = maduoduoUpdaterFeed('channel');
-  for (const url of ['https://example.com/feed', 'http://localhost/feed', '']) {
-    assert.deepEqual(resolveUpdaterFeed({
-      environment: { ...overrideEnvironment, OPENCHAMBER_UPDATER_E2E_URL: url },
-      testBuild: true,
-      flavor: 'channel',
-    }), expected);
-  }
 });
 
 test('the Canary channel reads the canary pre-release; on a release build every other stored value is Stable', () => {

@@ -59,12 +59,9 @@ DIST_DIR="$ELECTRON_DIR/dist"
 MAC_DIST="$DIST_DIR"
 WIN_DIST="$DIST_DIR"
 
-# ── OSS 约定 ────────────────────────────────────────────────────────────────
-OSS_BUCKET="oss://tgdataxai-pkg"
-OSS_FIXED_DIR_BASE="$OSS_BUCKET/maduoduo/download"      # 固定下载：再拼 /<flavor>
-OSS_DESKTOP_DIR="$OSS_BUCKET/maduoduo/desktop/stable"   # feed：再拼 /<flavor>
-OSS_ARCHIVE_ROOT="$OSS_BUCKET/maduoduo"                 # 版本归档：再拼 /<version>
-OSS_PUBLIC_BASE="https://tgdataxai-pkg.oss-cn-beijing.aliyuncs.com/maduoduo"
+# ── OSS 约定（地址一律环境注入，见内部环境文档；仓库不硬编码）──────────────
+OSS_BUCKET="${MADUODUO_OSS_BUCKET:-}"            # 如 oss://<bucket>/maduoduo
+OSS_PUBLIC_BASE="${MADUODUO_OSS_PUBLIC_BASE:-}"  # 公网下载基址，如 https://<bucket>.oss-<region>.aliyuncs.com/maduoduo
 CACHE_NO_CACHE="no-cache,no-store,must-revalidate"
 CACHE_IMMUTABLE="public,max-age=31536000,immutable"
 CACHE_NO_STORE="no-store"
@@ -295,13 +292,20 @@ preflight() {
     [[ -f "$V1_PACKAGE" ]] || warn "internal 档未找到 1.0 技能包（$V1_PACKAGE），将降级为内置技能集"
   fi
 
-  # 发布：ossutil 与配置
+  # 发布：ossutil 与配置（OSS 地址一律环境注入）
   if $DO_PUBLISH || $DO_PUBLISH_FEED || $DO_PUBLISH_ARCHIVE; then
     command -v ossutil >/dev/null 2>&1 || FLAGS+=("缺少 ossutil（发布到 OSS 需要）")
     if [[ ! -f "$HOME/.ossutilconfig" ]]; then
       FLAGS+=("缺少 ossutil 配置：$HOME/.ossutilconfig（需含 OSS 访问凭证）")
     fi
+    [[ -n "$OSS_BUCKET" ]] || FLAGS+=("缺少 MADUODUO_OSS_BUCKET（如 oss://<bucket>/maduoduo；地址见内部环境文档，仓库不硬编码）")
+    [[ -n "$OSS_PUBLIC_BASE" ]] || FLAGS+=("缺少 MADUODUO_OSS_PUBLIC_BASE（公网下载基址；地址见内部环境文档）")
     command -v curl >/dev/null 2>&1 || FLAGS+=("缺少 curl（发布后回读固定链接需要）")
+  fi
+
+  # 客户端更新 feed 基址：构建期注入包内 build-profile.json
+  if $BUILD_MAC && ! $SKIP_BUILD; then
+    [[ -n "${MADUODUO_UPDATE_FEED_BASE:-}" ]] || FLAGS+=("缺少 MADUODUO_UPDATE_FEED_BASE（客户端更新 feed 基址，打包期注入；地址见内部环境文档）")
   fi
 
   if [[ ${#FLAGS[@]} -gt 0 ]]; then
@@ -317,6 +321,10 @@ preflight() {
     customer|channel|internal) ;;
     *) die "不支持的 profile：$FLAVOR（仅支持 customer / channel / internal）" ;;
   esac
+
+  OSS_FIXED_DIR_BASE="$OSS_BUCKET/download"       # 固定下载：再拼 /<flavor>
+  OSS_DESKTOP_DIR="$OSS_BUCKET/desktop/stable"    # feed：再拼 /<flavor>
+  OSS_ARCHIVE_ROOT="$OSS_BUCKET"                  # 版本归档：再拼 /<version>
 
   PRODUCT="$(read_brand_product_name)"
   [[ -n "$PRODUCT" ]] || PRODUCT="Maduoduo"
@@ -495,6 +503,8 @@ publish_feed() {
     "MADUODUO_DIST_DIR_WIN=$dist_win" \
     "MADUODUO_FEED_DIR=$feed_stage" \
     "MADUODUO_BUILD_CONFIG=$BUILD_PROFILE" \
+    "MADUODUO_OSS_PREFIX=$OSS_DESKTOP_DIR" \
+    "MADUODUO_UPDATE_FEED_BASE=${MADUODUO_UPDATE_FEED_BASE:-}" \
     -- node scripts/prepare-update-feed.mjs
 
   # 上传前先校验本地生成的元数据：版本号必须匹配 --version，且必须带 releaseNotes。

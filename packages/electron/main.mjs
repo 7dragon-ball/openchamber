@@ -131,7 +131,7 @@ import { menuAccelerator, normalizeMenuShortcuts } from './menu-shortcuts.mjs';
 import { contextMenuItems, createCopyLinkMenuHook } from './context-menu-clipboard.mjs';
 import { cancelInterruptedDownloads } from './download-interrupt.mjs';
 import { createCopyMenuAction } from './menu-copy-action.mjs';
-import { DEFAULT_MADUODUO_BUILD_PROFILE_ID, readMaduoduoPackagedProfileId } from './maduoduo-build-profile.mjs';
+import { DEFAULT_MADUODUO_BUILD_PROFILE_ID, readMaduoduoPackagedProfile } from './maduoduo-build-profile.mjs';
 import {
   isCanaryVersion,
   isUpdateChannel,
@@ -3040,21 +3040,21 @@ const maybeDownloadUpdateInBackground = () => {
   });
 };
 
-let updaterFlavorCache = null;
-let updaterFlavorError = null;
-const resolveUpdaterFlavor = () => {
-  if (updaterFlavorError) throw updaterFlavorError;
-  if (updaterFlavorCache === null) {
+let updaterProfileCache = null;
+let updaterProfileError = null;
+const resolveUpdaterProfile = () => {
+  if (updaterProfileError) throw updaterProfileError;
+  if (updaterProfileCache === null) {
     try {
-      updaterFlavorCache = app.isPackaged
-        ? readMaduoduoPackagedProfileId({ webDistDir: resolveWebDistDir() })
-        : DEFAULT_MADUODUO_BUILD_PROFILE_ID;
+      updaterProfileCache = app.isPackaged
+        ? readMaduoduoPackagedProfile({ webDistDir: resolveWebDistDir() })
+        : { id: DEFAULT_MADUODUO_BUILD_PROFILE_ID, updateFeedBase: '' };
     } catch (error) {
-      updaterFlavorError = new Error(`Unable to determine the update feed: ${error.message}`, { cause: error });
-      throw updaterFlavorError;
+      updaterProfileError = new Error(`Unable to determine the update feed: ${error.message}`, { cause: error });
+      throw updaterProfileError;
     }
   }
-  return updaterFlavorCache;
+  return updaterProfileCache;
 };
 
 const applyUpdaterChannel = (channel) => {
@@ -3066,12 +3066,12 @@ const applyUpdaterChannel = (channel) => {
   autoUpdater.allowDowngrade = channel === 'stable' && isCanaryVersion(APP_VERSION);
   state.updaterChannel = channel;
   try {
-    const flavor = resolveUpdaterFlavor();
-    const feed = resolveUpdaterFeed({ testBuild: UPDATER_E2E_BUILD, flavor });
+    const profile = resolveUpdaterProfile();
+    const feed = resolveUpdaterFeed({ testBuild: UPDATER_E2E_BUILD, profile });
     autoUpdater.setFeedURL(feed);
     log.info('[electron] updater feed configured', {
       channel,
-      flavor,
+      flavor: profile.id,
       provider: feed.provider,
       target: feed.url,
       manifest: 'latest',

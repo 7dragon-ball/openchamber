@@ -5,7 +5,7 @@ import {
   DEFAULT_MADUODUO_BUILD_PROFILE_ID,
   isMaduoduoBuildProfileId,
   readMaduoduoBuildProfileId,
-  readMaduoduoPackagedProfileId,
+  readMaduoduoPackagedProfile,
   resolveMaduoduoBuildProfileId,
 } from './maduoduo-build-profile.mjs';
 
@@ -70,20 +70,20 @@ test('missing or malformed bundled profile falls back to internal', () => {
 });
 
 test('the packaged update feed reads only the bundled profile, never the environment', () => {
-  assert.equal(readMaduoduoPackagedProfileId({
+  assert.deepEqual(readMaduoduoPackagedProfile({
     webDistDir: '/resources/web-dist',
-    readFile: () => JSON.stringify({ id: 'customer' }),
-  }), 'customer');
-  assert.equal(readMaduoduoPackagedProfileId({
+    readFile: () => JSON.stringify({ id: 'customer', updateFeedBase: 'https://updates.example.com/maduoduo/desktop/stable/' }),
+  }), { id: 'customer', updateFeedBase: 'https://updates.example.com/maduoduo/desktop/stable/' });
+  assert.deepEqual(readMaduoduoPackagedProfile({
     webDistDir: '/resources/web-dist',
     readFile: () => JSON.stringify({ id: 'customer' }),
     env: { MADUODUO_BUILD_PROFILE: 'channel' },
-  }), 'customer');
+  }), { id: 'customer', updateFeedBase: '' });
 });
 
 test('missing, malformed, or mislabeled packaged profiles fail closed', () => {
   for (const readFile of [() => { throw new Error('ENOENT'); }, () => '{not json', () => JSON.stringify({ id: 'beta' })]) {
-    assert.throws(() => readMaduoduoPackagedProfileId({
+    assert.throws(() => readMaduoduoPackagedProfile({
       webDistDir: '/resources/web-dist',
       readFile,
     }), /refusing to guess the update feed/);

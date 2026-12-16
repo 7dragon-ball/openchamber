@@ -30,7 +30,7 @@ export const readMaduoduoBuildProfileId = ({
   }
 };
 
-export const readMaduoduoPackagedProfileId = ({ webDistDir, readFile = fs.readFileSync }) => {
+export const readMaduoduoPackagedProfile = ({ webDistDir, readFile = fs.readFileSync }) => {
   const profilePath = path.join(webDistDir, 'build-profile.json');
   let profile;
   try {
@@ -42,5 +42,5 @@ export const readMaduoduoPackagedProfileId = ({ webDistDir, readFile = fs.readFi
   if (!isMaduoduoBuildProfileId(id)) {
     throw new Error(`Invalid build profile id "${id}" in ${profilePath}; refusing to guess the update feed`);
   }
-  return id;
+  return { id, updateFeedBase: String(profile?.updateFeedBase ?? '').trim() };
 };

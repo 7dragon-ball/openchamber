@@ -32,7 +32,7 @@ const winManifest = (version, flavor) => [
   '',
 ].join('\n');
 
-const runStage = ({ mac, win, notes } = {}) => {
+const runStage = ({ mac, win, notes, env: extraEnv } = {}) => {
   const root = mkdtempSync(path.join(tmpdir(), 'prepare-update-feed-'));
   const distMac = path.join(root, 'dist-mac');
   const distWin = path.join(root, 'dist-win');
@@ -46,6 +46,9 @@ const runStage = ({ mac, win, notes } = {}) => {
     MADUODUO_DIST_DIR_MAC: distMac,
     MADUODUO_DIST_DIR_WIN: distWin,
     MADUODUO_FEED_DIR: feedDir,
+    MADUODUO_UPDATE_FEED_BASE: 'https://updates.example.com/maduoduo/desktop/stable',
+    MADUODUO_OSS_PREFIX: 'oss://bucket.example/maduoduo/desktop/stable',
+    ...extraEnv,
   };
   if (notes !== undefined) env.MADUODUO_RELEASE_NOTES = notes;
   let status = 0;
@@ -58,6 +61,19 @@ const runStage = ({ mac, win, notes } = {}) => {
   }
   return { root, feedDir, status, stderr };
 };
+
+test('missing injected OSS endpoints refuse to stage', () => {
+  const run = runStage({
+    mac: macManifest('2.0.0', 'customer'),
+    env: { MADUODUO_OSS_PREFIX: '', MADUODUO_UPDATE_FEED_BASE: '' },
+  });
+  try {
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /MADUODUO_OSS_PREFIX|MADUODUO_UPDATE_FEED_BASE/);
+  } finally {
+    rmSync(run.root, { recursive: true, force: true });
+  }
+});
 
 test('release notes containing $1 stay literal in the staged feed yaml', () => {
   const run = runStage({
