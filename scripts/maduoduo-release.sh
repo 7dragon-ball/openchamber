@@ -308,6 +308,14 @@ preflight() {
     [[ -n "${MADUODUO_UPDATE_FEED_BASE:-}" ]] || FLAGS+=("缺少 MADUODUO_UPDATE_FEED_BASE（客户端更新 feed 基址，打包期注入；地址见内部环境文档）")
   fi
 
+  # 注入客户端的 feed 基址必须与实际上传/回读的 OSS 公网基址同源
+  if [[ -n "${MADUODUO_UPDATE_FEED_BASE:-}" && -n "$MADUODUO_OSS_PUBLIC_BASE" ]]; then
+    expected_feed_base="${MADUODUO_OSS_PUBLIC_BASE%/}/desktop/stable"
+    if [[ "${MADUODUO_UPDATE_FEED_BASE%/}" != "$expected_feed_base" && "${MADUODUO_ALLOW_FEED_BASE_MISMATCH:-}" != "1" ]]; then
+      FLAGS+=("MADUODUO_UPDATE_FEED_BASE（${MADUODUO_UPDATE_FEED_BASE}）与 OSS 公网基址（$MADUODUO_OSS_PUBLIC_BASE）不同源：期望 $expected_feed_base；确认要用不同源时设 MADUODUO_ALLOW_FEED_BASE_MISMATCH=1")
+    fi
+  fi
+
   if [[ ${#FLAGS[@]} -gt 0 ]]; then
     err "前置条件不满足，已中止（未做任何构建/上传）："
     local line

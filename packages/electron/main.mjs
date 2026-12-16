@@ -3058,28 +3058,23 @@ const resolveUpdaterProfile = () => {
 };
 
 const applyUpdaterChannel = (channel) => {
-  if (state.updaterChannel === channel) return;
+  const profile = resolveUpdaterProfile();
+  const feed = resolveUpdaterFeed({ testBuild: UPDATER_E2E_BUILD, profile });
   if (state.updaterChannel !== null && state.updaterChannel !== channel) {
     state.pendingUpdate = null;
     void idleUpdateController.noteRelease(null);
   }
   autoUpdater.allowDowngrade = channel === 'stable' && isCanaryVersion(APP_VERSION);
+  autoUpdater.setFeedURL(feed);
   state.updaterChannel = channel;
-  try {
-    const profile = resolveUpdaterProfile();
-    const feed = resolveUpdaterFeed({ testBuild: UPDATER_E2E_BUILD, profile });
-    autoUpdater.setFeedURL(feed);
-    log.info('[electron] updater feed configured', {
-      channel,
-      flavor: profile.id,
-      provider: feed.provider,
-      target: feed.url,
-      manifest: 'latest',
-      allowDowngrade: autoUpdater.allowDowngrade,
-    });
-  } catch (error) {
-    log.warn('[electron] updater feed unavailable; update checks will fail until the packaged profile is readable', error instanceof Error ? error.message : String(error));
-  }
+  log.info('[electron] updater feed configured', {
+    channel,
+    flavor: profile.id,
+    provider: feed.provider,
+    target: feed.url,
+    manifest: 'latest',
+    allowDowngrade: autoUpdater.allowDowngrade,
+  });
 };
 
 const setupAutoUpdater = () => {
@@ -3091,7 +3086,11 @@ const setupAutoUpdater = () => {
   autoUpdater.fullChangelog = true;
   autoUpdater.disableWebInstaller = false;
   autoUpdater.logger = log;
-  applyUpdaterChannel(readUpdateChannel());
+  try {
+    applyUpdaterChannel(readUpdateChannel());
+  } catch (error) {
+    log.warn('[electron] updater feed unavailable at startup; update checks will fail with this reason', error instanceof Error ? error.message : String(error));
+  }
 
   autoUpdater.on('download-progress', (progress) => {
     const total = Number(progress.total || 0);
@@ -4365,7 +4364,6 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       }
       const channel = readUpdateChannel();
       applyUpdaterChannel(channel);
-      if (updaterProfileError) throw updaterProfileError;
       const currentVersion = APP_VERSION;
       const check = checkForDesktopUpdate({
         autoUpdater,
