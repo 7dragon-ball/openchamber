@@ -4,7 +4,6 @@ import {
   CUSTOMER_PROVIDER_NOT_ALLOWED,
   isCustomerProviderAllowed,
   isCustomerModelProviderId,
-  isProtectedCustomerProviderId,
   resolveMaduoduoBuildProfile,
 } from './customer-provider-policy.js';
 
@@ -49,14 +48,6 @@ describe('customer provider policy', () => {
     expect(isCustomerModelProviderId('maduoduo-custom-x')).toBe(true);
     expect(isCustomerModelProviderId('maduoduo-custom')).toBe(false);
     expect(isCustomerModelProviderId('deepseek')).toBe(false);
-  });
-
-  test('protects only the dedicated tokenhub channel provider', () => {
-    expect(isProtectedCustomerProviderId('maduoduo-custom-tokenhub-deepseek-v4-1-flash-2610-ze88gj5f')).toBe(true);
-    expect(isProtectedCustomerProviderId('maduoduo-custom-tokenhub')).toBe(false);
-    expect(isProtectedCustomerProviderId('maduoduo-custom-custom-a')).toBe(false);
-    expect(isProtectedCustomerProviderId('maduoduo-custom-bailian-a')).toBe(false);
-    expect(isProtectedCustomerProviderId('MaDuoDuo')).toBe(false);
   });
 
   test('resolves build profile from env values', () => {

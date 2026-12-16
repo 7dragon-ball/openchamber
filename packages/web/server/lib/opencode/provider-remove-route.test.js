@@ -78,19 +78,6 @@ describe('DELETE /api/provider/:providerId/auth?scope=all', () => {
     expect(readJson(path.join(configDir, 'opencode.json')).providers).toEqual({ keep: entry });
   });
 
-  it('refuses to remove customer model providers', async () => {
-    const customerProviderId = 'maduoduo-custom-tokenhub-x';
-    writeJson(path.join(configDir, 'opencode.json'), { providers: { [customerProviderId]: entry, keep: entry } });
-
-    const response = await request(createApp())
-      .delete(`/api/provider/${encodeURIComponent(customerProviderId)}/auth?scope=all&directory=${encodeURIComponent(projectDir)}`)
-      .expect(403);
-
-    expect(response.body.code).toBe('CUSTOMER_PROVIDER_DELETE_FORBIDDEN');
-    expect(getProviderSources(customerProviderId, projectDir).sources.user.exists).toBe(true);
-    expect(readJson(path.join(configDir, 'opencode.json')).providers).toEqual({ [customerProviderId]: entry, keep: entry });
-  });
-
   it('refuses cleanup when any layer defining the provider cannot be written', async () => {
     const files = [path.join(configDir, 'opencode.json'), path.join(configDir, 'opencode.jsonc'), path.join(projectDir, 'opencode.json')];
     for (const file of files) writeJson(file, { providers: { oops: entry } });
