@@ -181,7 +181,7 @@ test('drops the downloaded payload when a newer version appears', async () => {
   assert.equal(result.pendingUpdate.downloaded, undefined);
 });
 
-test('a missing manifest on the mirror is a failed check, so GitHub is asked', async () => {
+test('a missing manifest on the feed is a failed check', async () => {
   await assert.rejects(checkForDesktopUpdate({
     autoUpdater: { checkForUpdates: async () => { throw new Error('HttpError: 404 Not Found'); } },
     currentVersion: '2.7.0',

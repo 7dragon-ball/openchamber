@@ -39,6 +39,15 @@ const runStage = ({ mac, win, notes, env: extraEnv } = {}) => {
   const feedDir = path.join(root, 'feed');
   mkdirSync(distMac, { recursive: true });
   mkdirSync(distWin, { recursive: true });
+  const touchArtifacts = (dir, manifest) => {
+    if (!manifest) return;
+    for (const match of manifest.matchAll(/- url: (\S+)/g)) {
+      writeFileSync(path.join(dir, match[1]), 'artifact');
+      writeFileSync(path.join(dir, `${match[1]}.blockmap`), '{}');
+    }
+  };
+  touchArtifacts(distMac, mac);
+  touchArtifacts(distWin, win);
   if (mac) writeFileSync(path.join(distMac, 'latest-mac.yml'), mac);
   if (win) writeFileSync(path.join(distWin, 'latest.yml'), win);
   const env = {

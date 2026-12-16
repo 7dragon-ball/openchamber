@@ -120,7 +120,6 @@ export const startBackgroundDesktopUpdateDownload = ({
   const targetVersion = state.pendingUpdate.version;
   log.info(`[electron] starting background update download version=${targetVersion}`);
   return downloadPendingDesktopUpdate({ autoUpdater, state }).catch((error) => {
-    if (state.updaterSource === 'mirror') state.updaterMirrorFailedAt = Date.now();
     log.warn('[electron] background update download failed', error instanceof Error ? error.message : String(error));
   });
 };
@@ -192,7 +191,6 @@ export const downloadDesktopUpdateWithProgress = async ({
     emitToAllWindows('openchamber:update-progress', mapUpdaterProgressEvent({ event: 'Finished', data: {} }));
     return null;
   } catch (error) {
-    if (state.updaterSource === 'mirror') state.updaterMirrorFailedAt = Date.now();
     throw error;
   } finally {
     setTaskbarProgress(-1);

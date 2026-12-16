@@ -80,6 +80,9 @@ const buildFeedYml = (raw, keepExtensions) => {
   const { header, entries, footer } = splitLatestYml(raw);
   const kept = entries.filter((block) => keepExtensions.includes(entryExtension(block)));
   if (kept.length === 0) return null;
+  if (kept.length > 1) {
+    throw new Error(`Multiple update artifacts in one platform manifest (${kept.map(entryUrl).join(', ')}); refusing to guess the update target. Build a single architecture per feed.`);
+  }
 
   const releaseDateLine = /^\s*releaseDate:.*$/m.exec(footer)?.[0]?.trim();
   const lines = [header, 'files:', ...kept.map((block) => block.replace(/^\n+/, ''))];
@@ -254,7 +257,9 @@ console.log('');
 console.log('# 1) 先上传安装包与 blockmap（版本化，永不覆盖）');
 for (const { dir, file } of artifactUploads) {
   const src = path.join(dir, file);
-  if (!(await fs.stat(src).catch(() => null))) continue;
+  if (!(await fs.stat(src).catch(() => null))) {
+    throw new Error(`Staged artifact is missing: ${src}`);
+  }
   printUpload(src, file);
 }
 console.log('');

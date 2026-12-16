@@ -121,7 +121,7 @@ test('accepts only credential-free loopback HTTP(S) URLs', () => {
   ]) assert.equal(parseLoopbackUpdaterUrl(value), null, value);
 });
 
-test('the Canary channel reads the canary pre-release; on a release build every other stored value is Stable', () => {
+test('the stored channel pick normalizes to Canary only for canary-versioned builds; everything else is Stable', () => {
   assert.equal(normalizeUpdateChannel('canary', '2.6.1'), 'canary');
   for (const value of ['stable', undefined, null, 'beta', 'Canary', 1]) assert.equal(normalizeUpdateChannel(value, '2.6.1'), 'stable');
   assert.deepEqual(['stable', 'canary', 'beta', undefined].map(isUpdateChannel), [true, true, false, false]);

@@ -4,7 +4,7 @@
 #
 # 在一台 macOS 机器上完成：
 #   1. 构建 mac 安装包（dmg + zip，本机原生签名）
-#   2. 构建 Windows 安装包（本机跨平台，不签名）
+#   2. 校验/发布 Windows 安装包（Windows 包须在 Windows 环境或 CI 构建，本脚本不交叉构建）
 #   3. 校验产物（文件存在、版本号一致、签名身份、hdiutil、包内档位真值）
 #   4. 可选：上传阿里云 OSS（固定下载 / 更新 feed / 版本归档）
 #   5. 回读线上链接确认（固定下载 200、feed 版本与说明、归档大小一致）
@@ -62,6 +62,7 @@ WIN_DIST="$DIST_DIR"
 # ── OSS 约定（地址一律环境注入，见内部环境文档；仓库不硬编码）──────────────
 OSS_BUCKET="${MADUODUO_OSS_BUCKET:-}"            # 如 oss://<bucket>/maduoduo
 OSS_PUBLIC_BASE="${MADUODUO_OSS_PUBLIC_BASE:-}"  # 公网下载基址，如 https://<bucket>.oss-<region>.aliyuncs.com/maduoduo
+OSS_REGION="${MADUODUO_OSS_REGION:-cn-beijing}"
 CACHE_NO_CACHE="no-cache,no-store,must-revalidate"
 CACHE_IMMUTABLE="public,max-age=31536000,immutable"
 CACHE_NO_STORE="no-store"
@@ -113,7 +114,7 @@ step()  { $QUIET || { echo ""; echo -e "${C_BLUE}── $* ──${C_NC}"; }; }
 die()   { err "$*"; exit 1; }
 
 usage() {
-  sed -n '3,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '3,50p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit 0
 }
 
@@ -249,7 +250,7 @@ preflight() {
   # rebuild:native 非 win32 宿主直接跳过），本机构建出的 win 包内嵌 darwin
   # 产物，Windows 端 server 无法启动。必须在 Windows 环境或 CI 构建。
   if $BUILD_WIN && ! $SKIP_BUILD; then
-    die "Windows 包不支持本机交叉构建：请在 Windows 环境或 CI 运行 bun run --cwd packages/electron package 构建，把安装包与 blockmap 放入 $DIST_DIR 后用 --skip-build --platform win 走校验与发布（默认 --platform mac 只构建 mac）"
+    die "Windows 包不支持本机交叉构建（ripgrep/通知器/server 原生依赖按宿主平台 staging）：请在 Windows 环境或 CI 以 MADUODUO_BUILD_CONFIG 与 MADUODUO_UPDATE_FEED_BASE 运行 bun run --cwd packages/electron package，再把 dist 整目录（安装包、blockmap、win-unpacked）复制到 $DIST_DIR，用 --skip-build --platform win 走校验与发布（默认 --platform mac 只构建 mac）"
   fi
 
   command -v bun  >/dev/null 2>&1 || FLAGS+=("缺少 bun（构建工具链）")
@@ -294,6 +295,10 @@ preflight() {
     fi
     [[ -n "$OSS_BUCKET" ]] || FLAGS+=("缺少 MADUODUO_OSS_BUCKET（如 oss://<bucket>/maduoduo；地址见内部环境文档，仓库不硬编码）")
     [[ -n "$OSS_PUBLIC_BASE" ]] || FLAGS+=("缺少 MADUODUO_OSS_PUBLIC_BASE（公网下载基址；地址见内部环境文档）")
+    if $DO_PUBLISH_FEED; then
+      [[ -n "${MADUODUO_UPDATE_FEED_BASE:-}" ]] || FLAGS+=("缺少 MADUODUO_UPDATE_FEED_BASE（feed staging 必填；地址见内部环境文档）")
+      [[ -n "${MADUODUO_OSS_PREFIX:-}" ]] || FLAGS+=("缺少 MADUODUO_OSS_PREFIX（feed staging 必填；地址见内部环境文档）")
+    fi
     command -v curl >/dev/null 2>&1 || FLAGS+=("缺少 curl（发布后回读固定链接需要）")
   fi
 
@@ -466,7 +471,7 @@ print_hashes() {
 upload_oss() {
   local src="$1" dest="$2" cache="$3"
   $DRY_RUN || require_file "$src" "待上传文件"
-  run "$REPO_ROOT" -- ossutil cp -f --region cn-beijing --cache-control "$cache" "$src" "$dest"
+  run "$REPO_ROOT" -- ossutil cp -f --region "$OSS_REGION" --cache-control "$cache" "$src" "$dest"
 }
 
 publish() {
@@ -476,13 +481,13 @@ publish() {
 
   if $BUILD_MAC; then
     # 固定别名：链接不变、内容更新 → 必须 no-cache
-    run "$REPO_ROOT" -- ossutil cp -f --region cn-beijing --cache-control "$CACHE_NO_CACHE" \
+    run "$REPO_ROOT" -- ossutil cp -f --region "$OSS_REGION" --cache-control "$CACHE_NO_CACHE" \
       --content-type application/x-apple-diskimage --content-disposition attachment \
       "$MAC_DMG" "$fixed_dir/Maduoduo-mac-arm64.dmg"
   fi
 
   if $BUILD_WIN; then
-    run "$REPO_ROOT" -- ossutil cp -f --region cn-beijing --cache-control "$CACHE_NO_CACHE" \
+    run "$REPO_ROOT" -- ossutil cp -f --region "$OSS_REGION" --cache-control "$CACHE_NO_CACHE" \
       --content-type application/x-msdownload --content-disposition attachment \
       "$WIN_EXE" "$fixed_dir/Maduoduo-win-x64.exe"
   fi
