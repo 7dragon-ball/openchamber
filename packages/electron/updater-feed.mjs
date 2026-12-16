@@ -1,31 +1,13 @@
-import fs from 'node:fs';
+import { DEFAULT_MADUODUO_BUILD_PROFILE_ID, isMaduoduoBuildProfileId } from './maduoduo-build-profile.mjs';
 
-export const PRODUCTION_UPDATER_FEED = Object.freeze({
-  provider: 'github',
-  owner: 'openchamber',
-  repo: 'openchamber',
-});
+export const MADUODUO_UPDATER_FEED_BASE = 'https://tgdataxai-pkg.oss-cn-beijing.aliyuncs.com/maduoduo/desktop/stable/';
 
-export const CANARY_UPDATER_FEED = Object.freeze({
-  provider: 'generic',
-  url: 'https://github.com/openchamber/openchamber/releases/download/canary/',
-});
-
-export const STABLE_MIRROR_UPDATER_FEED = Object.freeze({
-  provider: 'generic',
-  url: 'https://downloads.openchamber.dev/desktop/stable/',
-});
-
-export const CANARY_MIRROR_UPDATER_FEED = Object.freeze({
-  provider: 'generic',
-  url: 'https://downloads.openchamber.dev/desktop/canary/',
-});
-
-export const MIRROR_FAILURE_BACKOFF_MS = 60 * 60 * 1000;
-
-export const pickUpdaterSource = ({ mirrorFailedAt = null, now = Date.now() } = {}) => (
-  mirrorFailedAt === null || now - mirrorFailedAt >= MIRROR_FAILURE_BACKOFF_MS ? 'mirror' : 'github'
-);
+export const maduoduoUpdaterFeed = (flavor) => {
+  if (!isMaduoduoBuildProfileId(flavor)) {
+    throw new Error(`Unknown updater feed flavor "${String(flavor)}" (expected internal/customer/channel)`);
+  }
+  return { provider: 'generic', url: `${MADUODUO_UPDATER_FEED_BASE}${flavor}/` };
+};
 
 export const isUpdateChannel = (value) => value === 'stable' || value === 'canary';
 
@@ -65,12 +47,9 @@ export const parseLoopbackUpdaterUrl = (value) => {
 export const resolveUpdaterFeed = ({
   environment = process.env,
   testBuild = false,
-  channel = 'stable',
-  source = 'github',
+  flavor = DEFAULT_MADUODUO_BUILD_PROFILE_ID,
 } = {}) => {
-  const productionFeed = channel === 'canary'
-    ? (source === 'mirror' ? CANARY_MIRROR_UPDATER_FEED : CANARY_UPDATER_FEED)
-    : (source === 'mirror' ? STABLE_MIRROR_UPDATER_FEED : PRODUCTION_UPDATER_FEED);
+  const productionFeed = maduoduoUpdaterFeed(flavor);
   if (environment.OPENCHAMBER_E2E !== '1'
     || testBuild !== true) {
     return productionFeed;
