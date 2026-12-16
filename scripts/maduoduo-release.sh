@@ -371,6 +371,15 @@ verify_flavor_truth() { # <packaged-build-profile-json>
   packaged_flavor="$(node -e "process.stdout.write(String(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).id||''))" "$file")"
   [[ "$packaged_flavor" == "$FLAVOR" ]] \
     || die "包内档位（$packaged_flavor）与本次发布档位（$FLAVOR）不一致：$file"
+  local packaged_feed_base
+  packaged_feed_base="$(node -e "process.stdout.write(String(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).updateFeedBase||'').trim().replace(/\\/+$/, ''))" "$file")"
+  [[ "$packaged_feed_base" == https://* ]] \
+    || die "包内 updateFeedBase 缺失或非 https（构建时未注入 MADUODUO_UPDATE_FEED_BASE？）：$file"
+  if [[ -n "${MADUODUO_UPDATE_FEED_BASE:-}" ]]; then
+    local injected="${MADUODUO_UPDATE_FEED_BASE%/}"
+    [[ "$packaged_feed_base" == "$injected" ]] \
+      || die "包内 updateFeedBase（$packaged_feed_base）与本次发布注入的基址（$injected）不一致：$file"
+  fi
 }
 
 verify_mac() {

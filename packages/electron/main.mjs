@@ -4365,7 +4365,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       }
       const channel = readUpdateChannel();
       applyUpdaterChannel(channel);
-      if (updaterFlavorError) throw updaterFlavorError;
+      if (updaterProfileError) throw updaterProfileError;
       const currentVersion = APP_VERSION;
       const check = checkForDesktopUpdate({
         autoUpdater,
