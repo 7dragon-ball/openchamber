@@ -28,7 +28,9 @@
 #
 # 选项：
 #   -v, --version <x.y.z>    发布版本号（必填，须与 packages/electron/package.json 一致）
-#   -p, --platform <s>       mac | win | all（默认 all）
+#   -p, --platform <s>       mac | win | all（构建只支持 mac；win/all 仅用于
+#                            --skip-build 校验与发布——Windows 包须在 Windows
+#                            环境或 CI 构建后放入 packages/electron/dist）
 #       --flavor <f>         customer | channel | internal（默认 customer，等价于 MADUODUO_BUILD_CONFIG）
 #       --publish            上传 OSS，覆盖固定下载链接（download/<flavor>/）
 #       --publish-feed       生成并上传更新 feed（desktop/stable/<flavor>/）
@@ -245,6 +247,14 @@ preflight() {
   [[ "$(uname -s)" == "Darwin" ]] || die "本脚本只能在 macOS 上运行（dmg 打包与签名依赖 macOS 工具链）"
   [[ "$(uname -m)" == "arm64" ]] || die "本脚本只支持 Apple Silicon（产物路径固定为 mac-arm64），当前架构：$(uname -m)"
 
+  # Windows 包不能在 macOS 上交叉构建：ripgrep / 通知器 / server 原生依赖
+  # 都按宿主平台 staging（prepare-ripgrep、build-notifier 读 process.platform，
+  # rebuild:native 非 win32 宿主直接跳过），本机构建出的 win 包内嵌 darwin
+  # 产物，Windows 端 server 无法启动。必须在 Windows 环境或 CI 构建。
+  if $BUILD_WIN && ! $SKIP_BUILD; then
+    die "Windows 包不支持本机交叉构建：请在 Windows 环境或 CI 运行 bun run --cwd packages/electron package 构建，把安装包与 blockmap 放入 $DIST_DIR 后用 --skip-build --platform win 走校验与发布"
+  fi
+
   command -v bun  >/dev/null 2>&1 || FLAGS+=("缺少 bun（构建工具链）")
   command -v node >/dev/null 2>&1 || FLAGS+=("缺少 node（构建脚本运行时）")
 
@@ -337,16 +347,7 @@ build_mac() {
 }
 
 build_win() {
-  step "构建 Windows 安装包（本机跨平台，不签名）"
-  run "$REPO_ROOT/packages/electron" \
-    "MADUODUO_BUILD_CONFIG=$BUILD_PROFILE" \
-    "MADUODUO_LICENSOR_CLIENT_DIR=$LICENSOR_DIR" \
-    "MADUODUO_V1_PACKAGE=$V1_PACKAGE" \
-    "OPENCHAMBER_OPENCODE_CLI_PLATFORM=win32" \
-    "OPENCHAMBER_TARGET_ARCH=x64" \
-    "CSC_LINK=" "CSC_KEY_PASSWORD=" "CSC_NAME=" "CSC_KEYCHAIN=" \
-    -- bun run package -- --win --x64 --publish=never
-  ok "Windows 构建完成"
+  die "Windows 包不支持本机交叉构建（见前置校验说明）"
 }
 
 # ── 3. 校验 ─────────────────────────────────────────────────────────────────
@@ -482,10 +483,16 @@ publish_feed() {
     rm -rf "$feed_stage"
   fi
 
-  # 从构建产物生成无版本号的 feed 布局（electron-updater 消费 latest*.yml）
+  local dist_mac="$MAC_DIST" dist_win="$WIN_DIST"
+  if ! $BUILD_MAC; then dist_mac="$feed_stage/empty-mac"; fi
+  if ! $BUILD_WIN; then dist_win="$feed_stage/empty-win"; fi
+
+  # 从构建产物生成无版本号的 feed 布局（electron-updater 消费 latest*.yml）。
+  # 单平台发布时把另一平台的 dist 指向空目录，隔离历史构建遗留的旧 manifest
+  # （否则旧版本号与旧 releaseNotes 会污染本次 feed）。
   run "$ELECTRON_DIR" \
-    "MADUODUO_DIST_DIR_MAC=$MAC_DIST" \
-    "MADUODUO_DIST_DIR_WIN=$WIN_DIST" \
+    "MADUODUO_DIST_DIR_MAC=$dist_mac" \
+    "MADUODUO_DIST_DIR_WIN=$dist_win" \
     "MADUODUO_FEED_DIR=$feed_stage" \
     "MADUODUO_BUILD_CONFIG=$BUILD_PROFILE" \
     -- node scripts/prepare-update-feed.mjs
@@ -650,7 +657,6 @@ preflight
 
 if ! $SKIP_BUILD; then
   $BUILD_MAC && build_mac
-  $BUILD_WIN && build_win
 else
   info "跳过构建（--skip-build），直接使用 $DIST_DIR 现有产物"
 fi

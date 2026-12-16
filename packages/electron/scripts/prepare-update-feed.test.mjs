@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const scriptPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'prepare-update-feed.mjs');
+
+const macManifest = (version, flavor) => [
+  `version: ${version}`,
+  'files:',
+  `  - url: Maduoduo-${version}-${flavor}-mac-arm64.zip`,
+  '    sha512: AAAA',
+  `  - url: Maduoduo-${version}-${flavor}-mac-arm64.dmg`,
+  '    sha512: BBBB',
+  `path: Maduoduo-${version}-${flavor}-mac-arm64.zip`,
+  'sha512: AAAA',
+  'releaseDate: 2026-12-16T00:00:00.000Z',
+  '',
+].join('\n');
+
+const winManifest = (version, flavor) => [
+  `version: ${version}`,
+  'files:',
+  `  - url: Maduoduo-${version}-${flavor}-win-x64.exe`,
+  '    sha512: CCCC',
+  `path: Maduoduo-${version}-${flavor}-win-x64.exe`,
+  'sha512: CCCC',
+  'releaseDate: 2026-12-16T00:00:00.000Z',
+  '',
+].join('\n');
+
+const runStage = ({ mac, win, notes } = {}) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'prepare-update-feed-'));
+  const distMac = path.join(root, 'dist-mac');
+  const distWin = path.join(root, 'dist-win');
+  const feedDir = path.join(root, 'feed');
+  mkdirSync(distMac, { recursive: true });
+  mkdirSync(distWin, { recursive: true });
+  if (mac) writeFileSync(path.join(distMac, 'latest-mac.yml'), mac);
+  if (win) writeFileSync(path.join(distWin, 'latest.yml'), win);
+  const env = {
+    ...process.env,
+    MADUODUO_DIST_DIR_MAC: distMac,
+    MADUODUO_DIST_DIR_WIN: distWin,
+    MADUODUO_FEED_DIR: feedDir,
+  };
+  if (notes !== undefined) env.MADUODUO_RELEASE_NOTES = notes;
+  let status = 0;
+  let stderr = '';
+  try {
+    execFileSync(process.execPath, [scriptPath], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (error) {
+    status = error.status ?? 1;
+    stderr = String(error.stderr ?? '');
+  }
+  return { root, feedDir, status, stderr };
+};
+
+test('release notes containing $1 stay literal in the staged feed yaml', () => {
+  const run = runStage({
+    mac: macManifest('2.0.0', 'customer'),
+    notes: '说明里带 sed 示例 s/foo/$1/ 与 $2 占位',
+  });
+  try {
+    assert.equal(run.status, 0);
+    const yml = readFileSync(path.join(run.feedDir, 'customer', 'latest-mac.yml'), 'utf8');
+    assert.match(yml, /^version: 2\.0\.0\nreleaseNotes: \|/m);
+    assert.ok(yml.includes('s/foo/$1/'), 'literal $1 must survive the yaml injection');
+    assert.ok(yml.includes('$2'), 'literal $2 must survive the yaml injection');
+    assert.ok(!existsSync(path.join(run.feedDir, 'customer', 'latest.yml')), 'no win manifest staged for a mac-only dist');
+  } finally {
+    rmSync(run.root, { recursive: true, force: true });
+  }
+});
+
+test('mixed versions across platform manifests fail closed', () => {
+  const run = runStage({
+    mac: macManifest('2.0.0', 'customer'),
+    win: winManifest('1.9.9', 'customer'),
+  });
+  try {
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /Mixed versions/);
+    assert.equal(existsSync(path.join(run.feedDir, 'customer', 'latest.yml')), false);
+  } finally {
+    rmSync(run.root, { recursive: true, force: true });
+  }
+});
+
+test('a win-only dist stages only the win manifest for its own version', () => {
+  const run = runStage({ win: winManifest('2.0.0', 'channel') });
+  try {
+    assert.equal(run.status, 0);
+    const yml = readFileSync(path.join(run.feedDir, 'channel', 'latest.yml'), 'utf8');
+    assert.match(yml, /^version: 2\.0\.0$/m);
+    assert.ok(!existsSync(path.join(run.feedDir, 'channel', 'latest-mac.yml')), 'no mac manifest staged for a win-only dist');
+    assert.ok(yml.includes('-channel-'), 'flavor inferred from artifact names');
+  } finally {
+    rmSync(run.root, { recursive: true, force: true });
+  }
+});

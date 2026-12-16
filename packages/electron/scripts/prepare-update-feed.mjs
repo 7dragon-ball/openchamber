@@ -157,7 +157,7 @@ const readReleaseNotes = async (version) => {
 const withReleaseNotes = (content, notes) => {
   if (!notes) return content;
   const block = notes.split('\n').map((line) => (line ? `  ${line}` : '')).join('\n');
-  return content.replace(/^(version:.*\n)/, `$1releaseNotes: |\n${block}\n`);
+  return content.replace(/^(version:.*\n)/, (match) => `${match}releaseNotes: |\n${block}\n`);
 };
 
 const winRaw = await readIfExists(path.join(winDistDir, 'latest.yml'));
@@ -201,7 +201,14 @@ const feedDir = path.join(feedRootDir, flavor);
 await fs.mkdir(feedDir, { recursive: true });
 
 const versionOf = (raw) => /(^|\n)version:\s*(\S+)/.exec(raw || '')?.[2] || '';
-const version = versionOf(macRaw) || versionOf(winRaw);
+const manifestVersions = [versionOf(winRaw), versionOf(macRaw)].filter(Boolean);
+if (new Set(manifestVersions).size > 1) {
+  throw new Error(
+    `Mixed versions across platform manifests (${winDistDir} / ${macDistDir}): ${manifestVersions.join(', ')}. `
+    + 'Rebuild both platforms for the same release, or point MADUODUO_DIST_DIR_WIN / MADUODUO_DIST_DIR_MAC at the matching build outputs.',
+  );
+}
+const version = manifestVersions[0] || '';
 const releaseNotes = await readReleaseNotes(version);
 
 const artifactUploads = [];
