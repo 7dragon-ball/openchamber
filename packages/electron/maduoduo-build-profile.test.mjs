@@ -5,7 +5,7 @@ import {
   DEFAULT_MADUODUO_BUILD_PROFILE_ID,
   isMaduoduoBuildProfileId,
   readMaduoduoBuildProfileId,
-  readMaduoduoBuildProfileIdStrict,
+  readMaduoduoPackagedProfileId,
   resolveMaduoduoBuildProfileId,
 } from './maduoduo-build-profile.mjs';
 
@@ -69,36 +69,23 @@ test('missing or malformed bundled profile falls back to internal', () => {
   }), 'internal');
 });
 
-test('the strict packaged read never guesses the update feed from broken data', () => {
-  assert.equal(readMaduoduoBuildProfileIdStrict({
+test('the packaged update feed reads only the bundled profile, never the environment', () => {
+  assert.equal(readMaduoduoPackagedProfileId({
     webDistDir: '/resources/web-dist',
-    env: {},
     readFile: () => JSON.stringify({ id: 'customer' }),
   }), 'customer');
-  assert.equal(readMaduoduoBuildProfileIdStrict({
+  assert.equal(readMaduoduoPackagedProfileId({
     webDistDir: '/resources/web-dist',
+    readFile: () => JSON.stringify({ id: 'customer' }),
     env: { MADUODUO_BUILD_PROFILE: 'channel' },
-    readFile: () => { throw new Error('ENOENT'); },
-  }), 'channel');
-  assert.equal(readMaduoduoBuildProfileIdStrict({
-    webDistDir: '/resources/web-dist',
-    isPackaged: false,
-    env: {},
-    readFile: () => { throw new Error('ENOENT'); },
-  }), 'internal');
-  assert.throws(() => readMaduoduoBuildProfileIdStrict({
-    webDistDir: '/resources/web-dist',
-    env: {},
-    readFile: () => { throw new Error('ENOENT'); },
-  }), /refusing to guess the update feed/);
-  assert.throws(() => readMaduoduoBuildProfileIdStrict({
-    webDistDir: '/resources/web-dist',
-    env: {},
-    readFile: () => '{not json',
-  }), /refusing to guess the update feed/);
-  assert.throws(() => readMaduoduoBuildProfileIdStrict({
-    webDistDir: '/resources/web-dist',
-    env: {},
-    readFile: () => JSON.stringify({ id: 'beta' }),
-  }), /refusing to guess the update feed/);
+  }), 'customer');
+});
+
+test('missing, malformed, or mislabeled packaged profiles fail closed', () => {
+  for (const readFile of [() => { throw new Error('ENOENT'); }, () => '{not json', () => JSON.stringify({ id: 'beta' })]) {
+    assert.throws(() => readMaduoduoPackagedProfileId({
+      webDistDir: '/resources/web-dist',
+      readFile,
+    }), /refusing to guess the update feed/);
+  }
 });

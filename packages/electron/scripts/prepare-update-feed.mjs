@@ -177,7 +177,12 @@ const artifactFlavors = [...new Set(artifactNames.map(flavorFromName).filter(Boo
 if (artifactFlavors.length > 1) {
   throw new Error(`Mixed flavors in build artifacts (${winDistDir} / ${macDistDir}): ${artifactFlavors.join(', ')}. Clean dist and rebuild a single flavor.`);
 }
-const artifactFlavor = artifactFlavors[0] || null;
+if (artifactFlavors.length === 0) {
+  throw new Error(
+    `Could not infer the build flavor from artifact names (${winDistDir} / ${macDistDir}): ${artifactNames.join(', ') || 'none'}. `
+    + 'Refusing to stage the feed; rebuild with a packaging flow that bakes the flavor into artifact names.',
+  );
+}
 
 const profilePath = process.env.MADUODUO_BUILD_CONFIG;
 const envFlavor = process.env.MADUODUO_BUILD_FLAVOR
@@ -185,17 +190,14 @@ const envFlavor = process.env.MADUODUO_BUILD_FLAVOR
     ? JSON.parse(await fs.readFile(path.resolve(repoRoot, profilePath), 'utf8')).id
     : null);
 
-if (envFlavor && artifactFlavor && envFlavor !== artifactFlavor) {
+if (envFlavor && envFlavor !== artifactFlavors[0]) {
   throw new Error(
-    `Flavor mismatch: requested "${envFlavor}" but dist artifacts are "${artifactFlavor}". `
+    `Flavor mismatch: requested "${envFlavor}" but dist artifacts are "${artifactFlavors[0]}". `
     + 'Rebuild with the matching profile, or drop the flavor override.',
   );
 }
 
-const flavor = envFlavor || artifactFlavor;
-if (!KNOWN_FLAVORS.includes(flavor)) {
-  throw new Error(`Could not determine build flavor (got "${flavor}"). Set MADUODUO_BUILD_FLAVOR or build with a known profile.`);
-}
+const flavor = artifactFlavors[0];
 
 const feedDir = path.join(feedRootDir, flavor);
 await fs.mkdir(feedDir, { recursive: true });

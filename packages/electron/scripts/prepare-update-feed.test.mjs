@@ -76,6 +76,25 @@ test('release notes containing $1 stay literal in the staged feed yaml', () => {
   }
 });
 
+test('artifact names without a flavor token refuse to stage', () => {
+  const run = runStage({ mac: [
+    'version: 2.0.0',
+    'files:',
+    '  - url: Maduoduo-2.0.0-mac-arm64.zip',
+    '    sha512: AAAA',
+    'path: Maduoduo-2.0.0-mac-arm64.zip',
+    'sha512: AAAA',
+    '',
+  ].join('\n'), notes: 'x' });
+  try {
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /Could not infer the build flavor/);
+    assert.equal(existsSync(path.join(run.feedDir, 'customer', 'latest-mac.yml')), false);
+  } finally {
+    rmSync(run.root, { recursive: true, force: true });
+  }
+});
+
 test('mixed versions across platform manifests fail closed', () => {
   const run = runStage({
     mac: macManifest('2.0.0', 'customer'),

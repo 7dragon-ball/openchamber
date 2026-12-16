@@ -131,7 +131,7 @@ import { menuAccelerator, normalizeMenuShortcuts } from './menu-shortcuts.mjs';
 import { contextMenuItems, createCopyLinkMenuHook } from './context-menu-clipboard.mjs';
 import { cancelInterruptedDownloads } from './download-interrupt.mjs';
 import { createCopyMenuAction } from './menu-copy-action.mjs';
-import { readMaduoduoBuildProfileIdStrict } from './maduoduo-build-profile.mjs';
+import { DEFAULT_MADUODUO_BUILD_PROFILE_ID, readMaduoduoPackagedProfileId } from './maduoduo-build-profile.mjs';
 import {
   isCanaryVersion,
   isUpdateChannel,
@@ -3040,7 +3040,22 @@ const maybeDownloadUpdateInBackground = () => {
   });
 };
 
-const updaterFlavor = readMaduoduoBuildProfileIdStrict({ webDistDir: resolveWebDistDir(), isPackaged: app.isPackaged });
+let updaterFlavorCache = null;
+let updaterFlavorError = null;
+const resolveUpdaterFlavor = () => {
+  if (updaterFlavorError) throw updaterFlavorError;
+  if (updaterFlavorCache === null) {
+    try {
+      updaterFlavorCache = app.isPackaged
+        ? readMaduoduoPackagedProfileId({ webDistDir: resolveWebDistDir() })
+        : DEFAULT_MADUODUO_BUILD_PROFILE_ID;
+    } catch (error) {
+      updaterFlavorError = new Error(`Unable to determine the update feed: ${error.message}`, { cause: error });
+      throw updaterFlavorError;
+    }
+  }
+  return updaterFlavorCache;
+};
 
 const applyUpdaterChannel = (channel) => {
   if (state.updaterChannel === channel) return;
@@ -3048,18 +3063,23 @@ const applyUpdaterChannel = (channel) => {
     state.pendingUpdate = null;
     void idleUpdateController.noteRelease(null);
   }
-  const feed = resolveUpdaterFeed({ testBuild: UPDATER_E2E_BUILD, flavor: updaterFlavor });
-  autoUpdater.setFeedURL(feed);
   autoUpdater.allowDowngrade = channel === 'stable' && isCanaryVersion(APP_VERSION);
   state.updaterChannel = channel;
-  log.info('[electron] updater feed configured', {
-    channel,
-    flavor: updaterFlavor,
-    provider: feed.provider,
-    target: feed.url,
-    manifest: 'latest',
-    allowDowngrade: autoUpdater.allowDowngrade,
-  });
+  try {
+    const flavor = resolveUpdaterFlavor();
+    const feed = resolveUpdaterFeed({ testBuild: UPDATER_E2E_BUILD, flavor });
+    autoUpdater.setFeedURL(feed);
+    log.info('[electron] updater feed configured', {
+      channel,
+      flavor,
+      provider: feed.provider,
+      target: feed.url,
+      manifest: 'latest',
+      allowDowngrade: autoUpdater.allowDowngrade,
+    });
+  } catch (error) {
+    log.warn('[electron] updater feed unavailable; update checks will fail until the packaged profile is readable', error instanceof Error ? error.message : String(error));
+  }
 };
 
 const setupAutoUpdater = () => {
@@ -4345,6 +4365,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       }
       const channel = readUpdateChannel();
       applyUpdaterChannel(channel);
+      if (updaterFlavorError) throw updaterFlavorError;
       const currentVersion = APP_VERSION;
       const check = checkForDesktopUpdate({
         autoUpdater,

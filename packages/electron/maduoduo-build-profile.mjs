@@ -30,15 +30,7 @@ export const readMaduoduoBuildProfileId = ({
   }
 };
 
-export const readMaduoduoBuildProfileIdStrict = ({
-  webDistDir,
-  isPackaged = true,
-  env = process.env,
-  readFile = fs.readFileSync,
-} = {}) => {
-  const envProfile = String(env.MADUODUO_BUILD_PROFILE || '').trim();
-  if (isMaduoduoBuildProfileId(envProfile)) return envProfile;
-  if (!isPackaged || !webDistDir) return DEFAULT_MADUODUO_BUILD_PROFILE_ID;
+export const readMaduoduoPackagedProfileId = ({ webDistDir, readFile = fs.readFileSync }) => {
   const profilePath = path.join(webDistDir, 'build-profile.json');
   let profile;
   try {
