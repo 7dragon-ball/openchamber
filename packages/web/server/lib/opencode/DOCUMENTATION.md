@@ -309,6 +309,10 @@ running session waits for the next start. The repair cannot tell who stored a
 session there, so one the OpenCode CLI created in the network path moves too:
 it then shows up in OpenChamber, and the CLI sees it under the drive letter.
 
+### Why brand identity instructions are not mirrored into the VS Code extension
+
+The Chinese brand identity is a Maduoduo surface for the web and desktop clients; VS Code is not part of that offering. Its managed OpenCode path (`packages/vscode`) does not call `../maduoduo/brand-identity.ts`, so a VS Code-hosted OpenCode only sees the instruction file when the shared global config already contains it. Adding that mirror is a product decision, not a missing parity fix.
+
 ## Entrypoints and structure
 - `packages/web/server/lib/opencode/index.js`: public entrypoint (currently baseline placeholder).
 - `packages/web/server/lib/opencode/auth.js`: provider authentication file operations, including `getStoredCredential` and `renewStoredCredential` for per-account OAuth renewal (preserving label and active state, creating the replacement row before removing the old one, and dropping exchanged tokens when OpenCode already refreshed the row meanwhile).

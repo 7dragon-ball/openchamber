@@ -1,0 +1,8 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs><linearGradient id="get-ai-token-gradient" x1="5" y1="4" x2="19" y2="20" gradientUnits="userSpaceOnUse"><stop stop-color="#26E77A"/><stop offset="1" stop-color="#00BE5A"/></linearGradient></defs>
+  <circle cx="12" cy="12" r="2" fill="url(#get-ai-token-gradient)"/>
+  <rect x="5.2" y="3.5" width="3" height="7.6" rx="1.5" transform="rotate(-43 5.2 3.5)" fill="url(#get-ai-token-gradient)"/>
+  <rect x="16.6" y="3.5" width="3" height="7.6" rx="1.5" transform="rotate(43 16.6 3.5)" fill="url(#get-ai-token-gradient)"/>
+  <rect x="3.6" y="16.4" width="3" height="7.6" rx="1.5" transform="rotate(-137 3.6 16.4)" fill="url(#get-ai-token-gradient)"/>
+  <rect x="20.4" y="16.4" width="3" height="7.6" rx="1.5" transform="rotate(137 20.4 16.4)" fill="url(#get-ai-token-gradient)"/>
+</svg>

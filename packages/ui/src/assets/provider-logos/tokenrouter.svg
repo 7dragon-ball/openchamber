@@ -1,0 +1,5 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs><linearGradient id="tokenrouter-gradient" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse"><stop stop-color="#61F4D3"/><stop offset=".52" stop-color="#14C7EA"/><stop offset="1" stop-color="#2868F0"/></linearGradient></defs>
+  <circle cx="12" cy="12" r="10.5" fill="url(#tokenrouter-gradient)"/>
+  <circle cx="12" cy="12" r="10.5" stroke="#D8FCF6"/>
+</svg>

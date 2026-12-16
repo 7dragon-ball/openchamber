@@ -3,6 +3,16 @@ import kimiLogo from '@/assets/provider-logos/kimi-for-coding.svg';
 import minimaxLogo from '@/assets/provider-logos/minimax-cn-coding-plan.svg';
 import openrouterLogo from '@/assets/provider-logos/openrouter.svg';
 import zhipuLogo from '@/assets/provider-logos/zhipuai-coding-plan.svg';
+import deepseekLogo from '@/assets/provider-logos/deepseek.svg';
+import getAiTokenLogo from '@/assets/provider-logos/get-ai-token.svg';
+import maduoduoLogo from '@/assets/provider-logos/maduoduo.svg';
+import modelscopeLogo from '@/assets/provider-logos/modelscope.svg';
+import qianfanLogo from '@/assets/provider-logos/qianfan.svg';
+import siliconflowLogo from '@/assets/provider-logos/siliconflow.svg';
+import tokenhubLogo from '@/assets/provider-logos/tokenhub.png';
+import tokenrouterLogo from '@/assets/provider-logos/tokenrouter.svg';
+import volcengineLogo from '@/assets/provider-logos/volcengine.svg';
+import xiaomiMimoLogo from '@/assets/provider-logos/xiaomi-mimo.svg';
 import { MADUODUO_CUSTOMER_MODEL_PROVIDER_PREFIX } from '@maduoduo/shared/build-profile';
 import type { I18nKey } from '@/lib/i18n';
 import type { ProviderModel, ProviderWithModelList } from '@/stores/config/types';
@@ -40,8 +50,11 @@ export interface CustomerModelGroup {
 }
 
 export const SERVICE_PROVIDERS: ServiceProvider[] = [
-  { id: 'tokenhub', label: '天枢AI-TokenHub', mark: 'T', baseURL: 'https://ai-tokenhub.com/api/v1', markClassName: 'bg-[var(--surface-muted)] text-foreground' },
-  { id: 'modelscope', label: '魔搭ModelScope社区', mark: 'MS', baseURL: 'https://api-inference.modelscope.cn/v1', markClassName: 'bg-[#f5f3ff] text-[#624aff]' },
+  { id: 'tokenhub', label: '天枢AI-TokenHub', logoSrc: tokenhubLogo, mark: 'T', baseURL: 'https://ai-tokenhub.com/api/v1', markClassName: 'bg-[var(--surface-muted)] text-foreground',
+    endpoints: [
+      { url: 'https://ai-tokenhub.com/api/v1', labelKey: 'settings.customerModels.selectEndpoint' },
+    ] },
+  { id: 'modelscope', label: '魔搭ModelScope社区', logoSrc: modelscopeLogo, mark: 'MS', baseURL: 'https://api-inference.modelscope.cn/v1', markClassName: 'bg-[#f5f3ff] text-[#624aff]' },
   { id: 'bailian', label: '阿里云百炼', logoSrc: bailianLogo, mark: 'Q', baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1', markClassName: 'bg-[#f5efff] text-[#7347ff]',
     endpoints: [
       { url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', labelKey: 'settings.customerModels.billing.payAsYouGo', descriptionKey: 'settings.customerModels.billing.payAsYouGoDescription' },
@@ -49,16 +62,16 @@ export const SERVICE_PROVIDERS: ServiceProvider[] = [
       { url: 'https://coding.dashscope.aliyuncs.com/v1', labelKey: 'settings.customerModels.billing.codingPlan', descriptionKey: 'settings.customerModels.billing.codingPlanDescription' },
     ] },
   { id: 'openrouter', label: 'OpenRouter', logoSrc: openrouterLogo, mark: 'OR', baseURL: 'https://openrouter.ai/api/v1', markClassName: 'bg-[#f2f3f5] text-[#171f32]' },
-  { id: 'tokenrouter', label: 'TokenRouter', mark: 'TR', baseURL: 'https://open.palebluedot.ai/v1', markClassName: 'bg-[#eaf9f2] text-[#087a55]' },
-  { id: 'deepseek', label: '深度求索', mark: 'DS', baseURL: 'https://api.deepseek.com/v1', markClassName: 'bg-[#eef4ff] text-[#2463eb]' },
-  { id: 'siliconflow', label: '硅基流动', mark: 'SF', baseURL: 'https://api.siliconflow.cn/v1', markClassName: 'bg-[#f5f0ff] text-[#6e29f6]' },
-  { id: 'qianfan', label: '百度智能云-千帆', mark: '千', baseURL: 'https://qianfan.baidubce.com/v1', markClassName: 'bg-[#edf5ff] text-[#175cd3]' },
-  { id: 'volcengine', label: '火山引擎', mark: 'V', baseURL: 'https://ark.cn-beijing.volces.com/api/v3', markClassName: 'bg-[#edf5ff] text-[#1677ff]',
+  { id: 'tokenrouter', label: 'TokenRouter', logoSrc: tokenrouterLogo, mark: 'TR', baseURL: 'https://open.palebluedot.ai/v1', markClassName: 'bg-[#eaf9f2] text-[#087a55]' },
+  { id: 'deepseek', label: '深度求索', logoSrc: deepseekLogo, mark: 'DS', baseURL: 'https://api.deepseek.com/v1', markClassName: 'bg-[#eef4ff] text-[#2463eb]' },
+  { id: 'siliconflow', label: '硅基流动', logoSrc: siliconflowLogo, mark: 'SF', baseURL: 'https://api.siliconflow.cn/v1', markClassName: 'bg-[#f5f0ff] text-[#6e29f6]' },
+  { id: 'qianfan', label: '百度智能云-千帆', logoSrc: qianfanLogo, mark: '千', baseURL: 'https://qianfan.baidubce.com/v1', markClassName: 'bg-[#edf5ff] text-[#175cd3]' },
+  { id: 'volcengine', label: '火山引擎', logoSrc: volcengineLogo, mark: 'V', baseURL: 'https://ark.cn-beijing.volces.com/api/v3', markClassName: 'bg-[#edf5ff] text-[#1677ff]',
     endpoints: [
       { url: 'https://ark.cn-beijing.volces.com/api/v3', labelKey: 'settings.customerModels.billing.payAsYouGo', descriptionKey: 'settings.customerModels.billing.payAsYouGoDescription' },
       { url: 'https://ark.cn-beijing.volces.com/api/coding/v3', labelKey: 'settings.customerModels.billing.codingPlan', descriptionKey: 'settings.customerModels.billing.codingPlanDescription' },
     ] },
-  { id: 'get-ai-token', label: 'get-ai-token', mark: 'AI', baseURL: 'https://api.getaitoken.com/v1', markClassName: 'bg-[#edfff3] text-[#00be5a]' },
+  { id: 'get-ai-token', label: 'get-ai-token', logoSrc: getAiTokenLogo, mark: 'AI', baseURL: 'https://api.getaitoken.com/v1', markClassName: 'bg-[#edfff3] text-[#00be5a]' },
   { id: 'kimi', label: '月之暗面-Kimi', logoSrc: kimiLogo, mark: 'K', baseURL: 'https://api.moonshot.cn/v1', markClassName: 'bg-[#eef4ff] text-[#1783ff] dark:bg-[#dce8f8] dark:text-[#1783ff]',
     endpoints: [
       { url: 'https://api.moonshot.cn/v1', labelKey: 'settings.customerModels.billing.cn', descriptionKey: 'settings.customerModels.billing.payAsYouGoDescription' },
@@ -76,12 +89,12 @@ export const SERVICE_PROVIDERS: ServiceProvider[] = [
       { url: 'https://api.minimaxi.com/v1', labelKey: 'settings.customerModels.billing.cn', descriptionKey: 'settings.customerModels.billing.payAsYouGoDescription' },
       { url: 'https://api.minimax.io/v1', labelKey: 'settings.customerModels.billing.intl', descriptionKey: 'settings.customerModels.billing.payAsYouGoDescription' },
     ] },
-  { id: 'xiaomi-mimo', label: '小米 MiMo', mark: 'Mi', baseURL: 'https://api.xiaomimimo.com/v1', markClassName: 'bg-[var(--surface-muted)] text-foreground',
+  { id: 'xiaomi-mimo', label: '小米 MiMo', logoSrc: xiaomiMimoLogo, mark: 'Mi', baseURL: 'https://api.xiaomimimo.com/v1', markClassName: 'bg-[var(--surface-muted)] text-foreground',
     endpoints: [
       { url: 'https://api.xiaomimimo.com/v1', labelKey: 'settings.customerModels.billing.payAsYouGo', descriptionKey: 'settings.customerModels.billing.payAsYouGoDescription' },
       { url: 'https://token-plan-cn.xiaomimimo.com/v1', labelKey: 'settings.customerModels.billing.tokenPlan', descriptionKey: 'settings.customerModels.billing.tokenPlanDescription' },
     ] },
-  { id: 'custom', label: '自定义服务商', mark: '＋', baseURL: '', markClassName: 'bg-[var(--surface-muted)] text-muted-foreground' },
+  { id: 'custom', label: '自定义服务商', logoSrc: maduoduoLogo, mark: '＋', baseURL: '', markClassName: 'bg-[var(--surface-muted)] text-muted-foreground' },
 ];
 
 const SERVICE_PROVIDER_BY_ID = new Map(SERVICE_PROVIDERS.map((provider) => [provider.id, provider]));
