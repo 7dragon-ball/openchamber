@@ -274,22 +274,16 @@ preflight() {
     fi
   fi
 
-  # 授权客户端（customer/channel 档构建必需）
-  if [[ "$FLAVOR_ARG" != "internal" && "${BUILD_PROFILE}" != *internal.json ]]; then
-    check_file "$LICENSOR_DIR/licensor-client" "授权客户端 (licensor-client)" \
-      "放到 ${LICENSOR_DIR}，或用 MADUODUO_LICENSOR_CLIENT_DIR 指定目录"
-  fi
-  if $BUILD_WIN && [[ "$FLAVOR_ARG" != "internal" && "${BUILD_PROFILE}" != *internal.json ]]; then
-    check_file "$LICENSOR_DIR/licensor-client.exe" "授权客户端 (licensor-client.exe)" \
-      "Windows 包内必须包含 exe 版授权客户端"
-  fi
-
-  # 1.0 技能包（customer/channel 档硬失败，internal 档降级并告警）
-  if [[ "$FLAVOR_ARG" != "internal" && "${BUILD_PROFILE}" != *internal.json ]]; then
-    check_file "$V1_PACKAGE" "Maduoduo 1.0 技能包" \
-      "放到 ${V1_PACKAGE}，或用 MADUODUO_V1_PACKAGE 指定 tgz/zip"
-  else
-    [[ -f "$V1_PACKAGE" ]] || warn "internal 档未找到 1.0 技能包（$V1_PACKAGE），将降级为内置技能集"
+  # 授权客户端与 1.0 技能包（customer/channel 档构建必需；--skip-build 只验包内产物）
+  if $BUILD_MAC; then
+    if [[ "$FLAVOR_ARG" != "internal" && "${BUILD_PROFILE}" != *internal.json ]]; then
+      check_file "$LICENSOR_DIR/licensor-client" "授权客户端 (licensor-client)" \
+        "放到 ${LICENSOR_DIR}，或用 MADUODUO_LICENSOR_CLIENT_DIR 指定目录"
+      check_file "$V1_PACKAGE" "Maduoduo 1.0 技能包" \
+        "放到 ${V1_PACKAGE}，或用 MADUODUO_V1_PACKAGE 指定 tgz/zip"
+    else
+      [[ -f "$V1_PACKAGE" ]] || warn "internal 档未找到 1.0 技能包（$V1_PACKAGE），将降级为内置技能集"
+    fi
   fi
 
   # 发布：ossutil 与配置（OSS 地址一律环境注入）
@@ -309,10 +303,10 @@ preflight() {
   fi
 
   # 注入客户端的 feed 基址必须与实际上传/回读的 OSS 公网基址同源
-  if [[ -n "${MADUODUO_UPDATE_FEED_BASE:-}" && -n "$MADUODUO_OSS_PUBLIC_BASE" ]]; then
+  if [[ -n "${MADUODUO_UPDATE_FEED_BASE:-}" && -n "${MADUODUO_OSS_PUBLIC_BASE:-}" ]]; then
     expected_feed_base="${MADUODUO_OSS_PUBLIC_BASE%/}/desktop/stable"
     if [[ "${MADUODUO_UPDATE_FEED_BASE%/}" != "$expected_feed_base" && "${MADUODUO_ALLOW_FEED_BASE_MISMATCH:-}" != "1" ]]; then
-      FLAGS+=("MADUODUO_UPDATE_FEED_BASE（${MADUODUO_UPDATE_FEED_BASE}）与 OSS 公网基址（$MADUODUO_OSS_PUBLIC_BASE）不同源：期望 $expected_feed_base；确认要用不同源时设 MADUODUO_ALLOW_FEED_BASE_MISMATCH=1")
+      FLAGS+=("MADUODUO_UPDATE_FEED_BASE（${MADUODUO_UPDATE_FEED_BASE}）与 OSS 公网基址（${MADUODUO_OSS_PUBLIC_BASE}）不同源：期望 $expected_feed_base；确认要用不同源时设 MADUODUO_ALLOW_FEED_BASE_MISMATCH=1")
     fi
   fi
 
@@ -327,7 +321,7 @@ preflight() {
   [[ -n "$FLAVOR" ]] || die "无法从 $BUILD_PROFILE 解析出 profile id"
   case "$FLAVOR" in
     customer|channel|internal) ;;
-    *) die "不支持的 profile：$FLAVOR（仅支持 customer / channel / internal）" ;;
+    *) die "不支持的 profile：${FLAVOR}（仅支持 customer / channel / internal）" ;;
   esac
 
   OSS_FIXED_DIR_BASE="$OSS_BUCKET/download"       # 固定下载：再拼 /<flavor>
@@ -378,7 +372,7 @@ verify_flavor_truth() { # <packaged-build-profile-json>
   local packaged_flavor
   packaged_flavor="$(node -e "process.stdout.write(String(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).id||''))" "$file")"
   [[ "$packaged_flavor" == "$FLAVOR" ]] \
-    || die "包内档位（$packaged_flavor）与本次发布档位（$FLAVOR）不一致：$file"
+    || die "包内档位（${packaged_flavor}）与本次发布档位（${FLAVOR}）不一致：$file"
   local packaged_feed_base
   packaged_feed_base="$(node -e "process.stdout.write(String(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).updateFeedBase||'').trim().replace(/\\/+$/, ''))" "$file")"
   [[ "$packaged_feed_base" == https://* ]] \
@@ -386,7 +380,7 @@ verify_flavor_truth() { # <packaged-build-profile-json>
   if [[ -n "${MADUODUO_UPDATE_FEED_BASE:-}" ]]; then
     local injected="${MADUODUO_UPDATE_FEED_BASE%/}"
     [[ "$packaged_feed_base" == "$injected" ]] \
-      || die "包内 updateFeedBase（$packaged_feed_base）与本次发布注入的基址（$injected）不一致：$file"
+      || die "包内 updateFeedBase（${packaged_feed_base}）与本次发布注入的基址（${injected}）不一致：$file"
   fi
 }
 
@@ -421,7 +415,11 @@ verify_mac() {
   ok "dmg 完整性    : 通过"
 
   verify_flavor_truth "$app/Contents/Resources/web-dist/build-profile.json"
-  ok "更新档位      : $FLAVOR（feed 由运行时按档位派生）"
+  ok "更新档位      : ${FLAVOR}（feed 由运行时按档位派生）"
+  if [[ "$FLAVOR" != "internal" ]]; then
+    require_file "$app/Contents/Resources/maduoduo-runtime/licensor-client" "macOS 授权客户端"
+    ok "授权客户端    : 已打包"
+  fi
 }
 
 verify_win() {
@@ -441,6 +439,10 @@ verify_win() {
   require_file "$unpacked/$PRODUCT.exe" "Windows 主程序"
   require_file "$unpacked/resources/opencode-cli/opencode.exe" "Windows OpenCode"
   verify_flavor_truth "$unpacked/resources/web-dist/build-profile.json"
+  if [[ "$FLAVOR" != "internal" ]]; then
+    require_file "$unpacked/resources/maduoduo-runtime/licensor-client.exe" "Windows 授权客户端"
+    ok "授权客户端    : 已打包"
+  fi
   ok "Windows 安装包: $(basename "$WIN_EXE")"
 }
 
@@ -532,7 +534,7 @@ publish_feed() {
       metadata="$feed_stage/$FLAVOR/$name"
       require_file "$metadata" "更新 feed 元数据"
       if ! grep -qxF "version: $VERSION" "$metadata"; then
-        die "$name 的版本号不是 $VERSION（构建产物与 --version 不一致；--skip-build 时请先构建该版本）：$metadata"
+        die "${name} 的版本号不是 ${VERSION}（构建产物与 --version 不一致；--skip-build 时请先构建该版本）：$metadata"
       fi
       if ! grep -qF 'releaseNotes:' "$metadata"; then
         die "$name 缺少 releaseNotes 字段；请在 release-notes/ 或 CHANGELOG.md 中填写更新说明"
@@ -701,4 +703,4 @@ $DO_PUBLISH_FEED    && read_back_feed
 $DO_PUBLISH_ARCHIVE && read_back_archive
 
 step "完成"
-ok "版本 $VERSION（$FLAVOR）处理完成"
+ok "版本 ${VERSION}（${FLAVOR}）处理完成"
