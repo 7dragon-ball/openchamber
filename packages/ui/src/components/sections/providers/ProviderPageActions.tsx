@@ -13,9 +13,7 @@ import { nodeIdOfLocation } from '@/lib/locations/location';
 import { writeMachineProviderIcon } from '@/lib/customProviderIcons';
 import { captureRuntimeInstance } from '@/lib/runtime-switch';
 
-const MANAGED_CUSTOMER_PROVIDER_PREFIX = 'maduoduo-custom-';
-
-const isManagedCustomerProvider = (providerId: string) => providerId.startsWith(MANAGED_CUSTOMER_PROVIDER_PREFIX);
+import { isProtectedCustomerProvider } from '@maduoduo/shared/build-profile';
 
 interface ProviderPageActionsProps {
   providerId: string;
@@ -125,7 +123,7 @@ export const ProviderPageActions: React.FC<ProviderPageActionsProps> = ({
           {t('settings.providers.disabled.disable')}
         </Button>
       ) : null}
-      {removableFrom && !isManagedCustomerProvider(providerId) ? (
+      {removableFrom && !isProtectedCustomerProvider(providerId) ? (
         <Button
           variant="outline"
           size="xs"

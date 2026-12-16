@@ -28,6 +28,14 @@ export const MADUODUO_BUILD_PROFILE_RULES: Record<MaduoduoBuildProfileId, Maduod
 
 export const MADUODUO_CUSTOMER_MODEL_PROVIDER_PREFIX = 'maduoduo-custom-';
 
+export const MADUODUO_DEDICATED_PROVIDER_SERVICE_ID = 'tokenhub';
+
+export const MADUODUO_PROTECTED_CUSTOMER_PROVIDER_PREFIX = `${MADUODUO_CUSTOMER_MODEL_PROVIDER_PREFIX}${MADUODUO_DEDICATED_PROVIDER_SERVICE_ID}-`;
+
+export const isProtectedCustomerProvider = (providerId: string): boolean => (
+  providerId.startsWith(MADUODUO_PROTECTED_CUSTOMER_PROVIDER_PREFIX)
+);
+
 export const isMaduoduoBuildProfileId = (value: unknown): value is MaduoduoBuildProfileId => (
   value === 'internal' || value === 'customer' || value === 'channel'
 );

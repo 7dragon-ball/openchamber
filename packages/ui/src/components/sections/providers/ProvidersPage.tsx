@@ -18,6 +18,7 @@ import { useDeviceInfo } from '@/lib/device';
 import type { ModelMetadata } from '@/types';
 import { useI18n } from '@/lib/i18n';
 import { formatCompactNumber } from '@/lib/numberFormat';
+import { isProtectedCustomerProvider } from '@maduoduo/shared/build-profile';
 import { captureRuntimeInstance, getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { useProviderModelVisibility } from '@/hooks/useProviderModelVisibility';
 import { listCanonicalProviders, listConnectableProviders } from './connectableProviders';
@@ -459,7 +460,7 @@ export const ProvidersPage: React.FC = () => {
                 setLastCustomPersistId(null);
               }}
               onDisconnect={
-                customAuthFailureHint && lastCustomPersistId
+                customAuthFailureHint && lastCustomPersistId && !isProtectedCustomerProvider(lastCustomPersistId)
                   ? () => void handleDisconnectCustomProvider(lastCustomPersistId)
                   : undefined
               }
@@ -630,7 +631,7 @@ export const ProvidersPage: React.FC = () => {
             setCustomAuthFailureHint(null);
             setLastCustomPersistId(null);
           }}
-          onDisconnect={() => void handleDisconnectCustomProvider(selectedProvider.id)}
+          onDisconnect={isProtectedCustomerProvider(selectedProvider.id) ? undefined : () => void handleDisconnectCustomProvider(selectedProvider.id)}
           onSubmit={handleSaveCustomProvider}
         />
       </SettingsPageLayout>

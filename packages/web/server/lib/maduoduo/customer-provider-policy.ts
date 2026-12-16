@@ -5,8 +5,13 @@ export const CUSTOMER_PROVIDER_NOT_ALLOWED = 'CUSTOMER_PROVIDER_NOT_ALLOWED';
 export const CUSTOMER_PROVIDER_DELETE_FORBIDDEN = 'CUSTOMER_PROVIDER_DELETE_FORBIDDEN';
 
 export const MADUODUO_CUSTOMER_MODEL_PROVIDER_PREFIX = 'maduoduo-custom-';
+const PROTECTED_CUSTOMER_PROVIDER_PREFIX = `${MADUODUO_CUSTOMER_MODEL_PROVIDER_PREFIX}tokenhub-`;
 const CHANNEL_EXCLUDED_SERVICE_PREFIX = `${MADUODUO_CUSTOMER_MODEL_PROVIDER_PREFIX}custom-`;
 const LEGACY_CUSTOMER_PROVIDER_IDS = new Set(['MaDuoDuo']);
+
+export const isProtectedCustomerProviderId = (providerID: string): boolean => (
+  providerID.startsWith(PROTECTED_CUSTOMER_PROVIDER_PREFIX)
+);
 
 export const resolveMaduoduoBuildProfile = (value: string | undefined): MaduoduoBuildProfile => (
   value === 'customer' || value === 'channel' ? value : 'internal'
