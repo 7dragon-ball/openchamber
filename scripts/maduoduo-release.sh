@@ -297,7 +297,6 @@ preflight() {
     [[ -n "$OSS_PUBLIC_BASE" ]] || FLAGS+=("缺少 MADUODUO_OSS_PUBLIC_BASE（公网下载基址；地址见内部环境文档）")
     if $DO_PUBLISH_FEED; then
       [[ -n "${MADUODUO_UPDATE_FEED_BASE:-}" ]] || FLAGS+=("缺少 MADUODUO_UPDATE_FEED_BASE（feed staging 必填；地址见内部环境文档）")
-      [[ -n "${MADUODUO_OSS_PREFIX:-}" ]] || FLAGS+=("缺少 MADUODUO_OSS_PREFIX（feed staging 必填；地址见内部环境文档）")
     fi
     command -v curl >/dev/null 2>&1 || FLAGS+=("缺少 curl（发布后回读固定链接需要）")
   fi
@@ -359,10 +358,6 @@ build_mac() {
     "MADUODUO_V1_PACKAGE=$V1_PACKAGE" \
     -- bun run electron:build
   ok "macOS 构建完成"
-}
-
-build_win() {
-  die "Windows 包不支持本机交叉构建（见前置校验说明）"
 }
 
 # ── 3. 校验 ─────────────────────────────────────────────────────────────────
@@ -518,6 +513,10 @@ publish_feed() {
   local dist_mac="$MAC_DIST" dist_win="$WIN_DIST"
   if ! $BUILD_MAC; then dist_mac="$feed_stage/empty-mac"; fi
   if ! $BUILD_WIN; then dist_win="$feed_stage/empty-win"; fi
+
+  if ! $DRY_RUN && [[ -z "${MADUODUO_RELEASE_NOTES_FROM:-}" ]]; then
+    warn "未设置 MADUODUO_RELEASE_NOTES_FROM：release notes 会从全部历史版本累加，更新弹窗随版本增多变长；建议设为上一个发布版本"
+  fi
 
   # 从构建产物生成无版本号的 feed 布局（electron-updater 消费 latest*.yml）。
   # 单平台发布时把另一平台的 dist 指向空目录，隔离历史构建遗留的旧 manifest

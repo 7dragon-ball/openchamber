@@ -32,7 +32,7 @@ const winManifest = (version, flavor) => [
   '',
 ].join('\n');
 
-const runStage = ({ mac, win, notes, env: extraEnv } = {}) => {
+const runStage = ({ mac, win, notes, env: extraEnv, touch = true } = {}) => {
   const root = mkdtempSync(path.join(tmpdir(), 'prepare-update-feed-'));
   const distMac = path.join(root, 'dist-mac');
   const distWin = path.join(root, 'dist-win');
@@ -40,7 +40,7 @@ const runStage = ({ mac, win, notes, env: extraEnv } = {}) => {
   mkdirSync(distMac, { recursive: true });
   mkdirSync(distWin, { recursive: true });
   const touchArtifacts = (dir, manifest) => {
-    if (!manifest) return;
+    if (!manifest || !touch) return;
     for (const match of manifest.matchAll(/- url: (\S+)/g)) {
       writeFileSync(path.join(dir, match[1]), 'artifact');
       writeFileSync(path.join(dir, `${match[1]}.blockmap`), '{}');
@@ -115,6 +115,41 @@ test('artifact names without a flavor token refuse to stage', () => {
     assert.notEqual(run.status, 0);
     assert.match(run.stderr, /Could not infer the build flavor/);
     assert.equal(existsSync(path.join(run.feedDir, 'customer', 'latest-mac.yml')), false);
+  } finally {
+    rmSync(run.root, { recursive: true, force: true });
+  }
+});
+
+test('a platform manifest with multiple update artifacts refuses to guess the target', () => {
+  const run = runStage({ win: [
+    'version: 2.0.0',
+    'files:',
+    '  - url: Maduoduo-2.0.0-customer-win-x64.exe',
+    '    sha512: CCCC',
+    '  - url: Maduoduo-2.0.0-customer-win-arm64.exe',
+    '    sha512: DDDD',
+    'path: Maduoduo-2.0.0-customer-win-x64.exe',
+    'sha512: CCCC',
+    '',
+  ].join('\n') });
+  try {
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /Multiple update artifacts/);
+    assert.equal(existsSync(path.join(run.feedDir, 'customer', 'latest.yml')), false);
+  } finally {
+    rmSync(run.root, { recursive: true, force: true });
+  }
+});
+
+test('a staged artifact missing from disk refuses to stage', () => {
+  const run = runStage({
+    mac: macManifest('2.0.0', 'customer'),
+    notes: 'x',
+    touch: false,
+  });
+  try {
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /Staged artifact is missing/);
   } finally {
     rmSync(run.root, { recursive: true, force: true });
   }
