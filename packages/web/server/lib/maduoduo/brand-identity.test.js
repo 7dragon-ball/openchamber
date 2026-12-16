@@ -168,7 +168,7 @@ describe('brand identity instructions', () => {
     expect(fs.existsSync(identityPath)).toBe(false);
   });
 
-  test('does not throw or alter the config when the identity file is unreadable', () => {
+  test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('does not throw or alter the config when the identity file is unreadable', () => {
     const { configPath, identityPath } = makeConfig({ providers: { custom: { name: 'custom' } } });
     fs.writeFileSync(identityPath, 'unreadable identity\n', 'utf8');
     fs.chmodSync(identityPath, 0);
