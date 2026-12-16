@@ -5,6 +5,7 @@ import {
   DEFAULT_MADUODUO_BUILD_PROFILE_ID,
   isMaduoduoBuildProfileId,
   readMaduoduoBuildProfileId,
+  readMaduoduoBuildProfileIdStrict,
   resolveMaduoduoBuildProfileId,
 } from './maduoduo-build-profile.mjs';
 
@@ -66,4 +67,38 @@ test('missing or malformed bundled profile falls back to internal', () => {
     env: {},
     readFile: () => '{not json',
   }), 'internal');
+});
+
+test('the strict packaged read never guesses the update feed from broken data', () => {
+  assert.equal(readMaduoduoBuildProfileIdStrict({
+    webDistDir: '/resources/web-dist',
+    env: {},
+    readFile: () => JSON.stringify({ id: 'customer' }),
+  }), 'customer');
+  assert.equal(readMaduoduoBuildProfileIdStrict({
+    webDistDir: '/resources/web-dist',
+    env: { MADUODUO_BUILD_PROFILE: 'channel' },
+    readFile: () => { throw new Error('ENOENT'); },
+  }), 'channel');
+  assert.equal(readMaduoduoBuildProfileIdStrict({
+    webDistDir: '/resources/web-dist',
+    isPackaged: false,
+    env: {},
+    readFile: () => { throw new Error('ENOENT'); },
+  }), 'internal');
+  assert.throws(() => readMaduoduoBuildProfileIdStrict({
+    webDistDir: '/resources/web-dist',
+    env: {},
+    readFile: () => { throw new Error('ENOENT'); },
+  }), /refusing to guess the update feed/);
+  assert.throws(() => readMaduoduoBuildProfileIdStrict({
+    webDistDir: '/resources/web-dist',
+    env: {},
+    readFile: () => '{not json',
+  }), /refusing to guess the update feed/);
+  assert.throws(() => readMaduoduoBuildProfileIdStrict({
+    webDistDir: '/resources/web-dist',
+    env: {},
+    readFile: () => JSON.stringify({ id: 'beta' }),
+  }), /refusing to guess the update feed/);
 });

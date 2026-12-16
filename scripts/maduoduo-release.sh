@@ -28,9 +28,9 @@
 #
 # 选项：
 #   -v, --version <x.y.z>    发布版本号（必填，须与 packages/electron/package.json 一致）
-#   -p, --platform <s>       mac | win | all（构建只支持 mac；win/all 仅用于
-#                            --skip-build 校验与发布——Windows 包须在 Windows
-#                            环境或 CI 构建后放入 packages/electron/dist）
+#   -p, --platform <s>       mac | win | all（默认 mac；构建只支持 mac，win/all
+#                            仅配合 --skip-build 校验与发布——Windows 包须在
+#                            Windows 环境或 CI 构建后放入 packages/electron/dist）
 #       --flavor <f>         customer | channel | internal（默认 customer，等价于 MADUODUO_BUILD_CONFIG）
 #       --publish            上传 OSS，覆盖固定下载链接（download/<flavor>/）
 #       --publish-feed       生成并上传更新 feed（desktop/stable/<flavor>/）
@@ -71,7 +71,7 @@ CACHE_NO_STORE="no-store"
 
 # ── 默认值 ──────────────────────────────────────────────────────────────────
 VERSION="${MADUODUO_VERSION:-}"
-PLATFORM="all"
+PLATFORM="mac"
 DO_PUBLISH=false
 DO_PUBLISH_FEED=false
 DO_PUBLISH_ARCHIVE=false
@@ -252,7 +252,7 @@ preflight() {
   # rebuild:native 非 win32 宿主直接跳过），本机构建出的 win 包内嵌 darwin
   # 产物，Windows 端 server 无法启动。必须在 Windows 环境或 CI 构建。
   if $BUILD_WIN && ! $SKIP_BUILD; then
-    die "Windows 包不支持本机交叉构建：请在 Windows 环境或 CI 运行 bun run --cwd packages/electron package 构建，把安装包与 blockmap 放入 $DIST_DIR 后用 --skip-build --platform win 走校验与发布"
+    die "Windows 包不支持本机交叉构建：请在 Windows 环境或 CI 运行 bun run --cwd packages/electron package 构建，把安装包与 blockmap 放入 $DIST_DIR 后用 --skip-build --platform win 走校验与发布（默认 --platform mac 只构建 mac）"
   fi
 
   command -v bun  >/dev/null 2>&1 || FLAGS+=("缺少 bun（构建工具链）")

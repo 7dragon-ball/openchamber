@@ -131,7 +131,7 @@ import { menuAccelerator, normalizeMenuShortcuts } from './menu-shortcuts.mjs';
 import { contextMenuItems, createCopyLinkMenuHook } from './context-menu-clipboard.mjs';
 import { cancelInterruptedDownloads } from './download-interrupt.mjs';
 import { createCopyMenuAction } from './menu-copy-action.mjs';
-import { readMaduoduoBuildProfileId } from './maduoduo-build-profile.mjs';
+import { readMaduoduoBuildProfileIdStrict } from './maduoduo-build-profile.mjs';
 import {
   isCanaryVersion,
   isUpdateChannel,
@@ -3040,7 +3040,7 @@ const maybeDownloadUpdateInBackground = () => {
   });
 };
 
-const updaterFlavor = readMaduoduoBuildProfileId({ webDistDir: resolveWebDistDir(), isPackaged: app.isPackaged });
+const updaterFlavor = readMaduoduoBuildProfileIdStrict({ webDistDir: resolveWebDistDir(), isPackaged: app.isPackaged });
 
 const applyUpdaterChannel = (channel) => {
   if (state.updaterChannel === channel) return;

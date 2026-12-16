@@ -29,3 +29,26 @@ export const readMaduoduoBuildProfileId = ({
     return DEFAULT_MADUODUO_BUILD_PROFILE_ID;
   }
 };
+
+export const readMaduoduoBuildProfileIdStrict = ({
+  webDistDir,
+  isPackaged = true,
+  env = process.env,
+  readFile = fs.readFileSync,
+} = {}) => {
+  const envProfile = String(env.MADUODUO_BUILD_PROFILE || '').trim();
+  if (isMaduoduoBuildProfileId(envProfile)) return envProfile;
+  if (!isPackaged || !webDistDir) return DEFAULT_MADUODUO_BUILD_PROFILE_ID;
+  const profilePath = path.join(webDistDir, 'build-profile.json');
+  let profile;
+  try {
+    profile = JSON.parse(readFile(profilePath, 'utf8'));
+  } catch (error) {
+    throw new Error(`Packaged app cannot read ${profilePath}; refusing to guess the update feed (${error.message})`);
+  }
+  const id = String(profile?.id || '').trim();
+  if (!isMaduoduoBuildProfileId(id)) {
+    throw new Error(`Invalid build profile id "${id}" in ${profilePath}; refusing to guess the update feed`);
+  }
+  return id;
+};
