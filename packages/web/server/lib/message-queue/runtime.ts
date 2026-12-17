@@ -2,7 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { z } from 'zod';
 import { isRecord, isString } from '../shared/object-guards.js';
-import type { GlobalMessageStreamHub, GlobalStreamEvent } from '../event-stream/global-hub.js';
+import { createHubSubscription } from '../event-stream/hub-subscription.js';
+import type { GlobalMessageStreamHub } from '../event-stream/global-hub.js';
 import type { createSessionKnowledgeRuntime } from '../session-knowledge/runtime.js';
 import type { createRoutingRuntime } from '../routing/runtime.js';
 import type { ScheduledTaskProvenance, createExistingSessionTasks } from '../scheduled-tasks/existing-session.js';
@@ -14,7 +15,8 @@ import { unwrapOpenCodeResponse } from '../opencode/response-envelope.js';
 import { attachmentHint } from '../routing/runtime.js';
 import { buildGoalIntroText, createSessionGoal } from '../session-goal/create.js';
 import { parseAttachment, toPublicAttachment, type PublicQueuedAttachment, type QueuedAttachment } from './attachments.js';
-import { awaitCatalog, catalogScope, createQueuedSkills, parseQueuedSkills, parseSkillInstructions, type SkillInstruction } from './skills.js';
+import { createQueuedSkills, parseQueuedSkills, parseSkillInstructions, type SkillInstruction } from './skills.js';
+import { resolveQueuedSlashCommand } from './slash-command.js';
 import { parseSendConfig, switchesQueuedModel, type QueueSendConfig } from './send-config.js';
 import { createEnqueueCancels, isClientKey, parseClientKey } from './enqueue-cancels.js';
 import { createSendFailures, failureMessage } from './send-failures.js';
@@ -42,7 +44,7 @@ export interface QueuedGoal {
 
 export type QueuedContextPart =
   | { kind: 'context'; text: string; metadata: QueueRecord; instructions?: string }
-  | { kind: 'instruction' | 'synthetic'; text: string; metadata?: never };
+  | { kind: 'instruction' | 'synthetic'; text: string; id?: string; metadata?: never };
 
 export interface QueuedItemInput {
   content: string;
@@ -75,7 +77,7 @@ export interface SessionQueue {
 }
 
 export interface MessageQueueOptions {
-  globalEventHub: Pick<GlobalMessageStreamHub, 'subscribeEvent' | 'subscribeStatus'>;
+  globalEventHub: Pick<GlobalMessageStreamHub, 'subscribeEvent' | 'subscribeStatus'> & Partial<Pick<GlobalMessageStreamHub, 'isConnected'>>;
   buildOpenCodeUrl: (route: string, query: string) => string | URL;
   getOpenCodeAuthHeaders: () => Record<string, string>;
   sessionKnowledgeRuntime?: Pick<ReturnType<typeof createSessionKnowledgeRuntime>, 'sync'> | null;
@@ -161,7 +163,7 @@ const contextPartSchema = z.unknown().transform((value): QueuedContextPart | nul
   const raw = asRecord(value);
   if (!raw || !isContextKind(raw.kind)) return null;
   const text = asText(raw.text);
-  if (raw.kind !== 'context') return { kind: raw.kind, text };
+  if (raw.kind !== 'context') return raw.kind === 'synthetic' && MESSAGE_ID_PATTERN.test(asText(raw.id)) ? { kind: raw.kind, text, id: asText(raw.id) } : { kind: raw.kind, text };
   const metadata = asRecord(raw.metadata);
   if (!metadata) return null;
   const part: QueuedContextPart = { kind: 'context', text, metadata };
@@ -204,7 +206,7 @@ const queuedItemInputSchema = z.unknown().transform((value): QueuedItemInput => 
   item.sendConfig = sendConfig ?? {};
   if (goal) item.goal = goal;
   if (provenance) {
-    item.scheduledTask = { projectId, taskId };
+    item.scheduledTask = provenance.scheduled === true ? { projectId, taskId, scheduled: true } : { projectId, taskId };
     const agent = asNonEmptyString(hasReadableFields(raw.sendConfig) ? raw.sendConfig.agent : undefined);
     if (agent) item.sendConfig.agent = agent;
   }
@@ -247,7 +249,7 @@ const toPublicItem = (item: QueuedItem) => {
   }
   publicItem.sendConfig = { ...item.sendConfig };
   if (item.goal) publicItem.goal = { ...item.goal };
-  if (item.scheduledTask) publicItem.scheduledTask = { ...item.scheduledTask };
+  if (item.scheduledTask) publicItem.scheduledTask = { projectId: item.scheduledTask.projectId, taskId: item.scheduledTask.taskId };
   return Object.assign(publicItem, { attachments: publicItem.attachments, sendConfig: publicItem.sendConfig });
 };
 
@@ -326,6 +328,8 @@ export function createMessageQueueRuntime({
   let loadPromise: Promise<void> | null = null;
   let writePromise = Promise.resolve();
   let stopped = false;
+  const hub = createHubSubscription();
+  const isOpenCodeConnected = () => globalEventHub.isConnected?.() ?? true;
 
   const runtimeStartedAt = now();
 
@@ -494,20 +498,8 @@ export function createMessageQueueRuntime({
     return true;
   };
 
-  const resolveSlashCommand = async (text: string, directory: string | undefined) => {
-    if (!text.startsWith('/')) return null;
-    const [head = '', ...tail] = text.split(' ');
-    const name = head.slice(1);
-    if (!name) return null;
-    await awaitCatalog(openCodeFetch, directory);
-    const commands = asList(await openCodeFetch('/api/command', catalogScope(directory))) ?? [];
-    const match = commands.map((command) => asRecord(command)).find((command) => command?.name === name);
-    if (!match) return null;
-    return {
-      name,
-      arguments: tail.join(' '),
-    };
-  };
+  const resolveSlashCommand = (text: string, directory: string | undefined) =>
+    resolveQueuedSlashCommand(text, directory, openCodeFetch);
 
   const queuedSkills = createQueuedSkills({ openCodeFetch, persist, now });
 
@@ -519,7 +511,7 @@ export function createMessageQueueRuntime({
 
   const toContextMessages = (part: QueuedContextPart) => {
     const body = { text: part.text, resume: false };
-    if (part.kind !== 'context') return [body];
+    if (part.kind !== 'context') return [part.id ? { ...body, id: part.id } : body];
     const withMetadata = part.metadata ? { ...body, metadata: part.metadata } : body;
     return part.instructions
       ? [{ text: part.instructions, resume: false }, withMetadata]
@@ -631,7 +623,7 @@ export function createMessageQueueRuntime({
   };
 
   const armDispatch = (sessionId: string, delayMs = dispatchQuietMs) => {
-    if (stopped || !queues.has(sessionId)) return;
+    if (stopped || !queues.has(sessionId) || !isOpenCodeConnected()) return;
     clearTimer(sessionId);
     const timer = setTimeout(() => {
       timers.delete(sessionId);
@@ -660,7 +652,7 @@ export function createMessageQueueRuntime({
   };
 
   async function tick(sessionId: string) {
-    if (stopped) return;
+    if (stopped || !isOpenCodeConnected()) return;
     const queue = queues.get(sessionId);
     if (!queue || queue.items.length === 0 || sending.has(sessionId) || isDeliveryHeld(sessionId)) return;
 
@@ -728,9 +720,11 @@ export function createMessageQueueRuntime({
     }
   }
 
-  const reconcileAll = () => {
+  const reconcileAll = ({ resetBackoff = false } = {}) => {
+    if (stopped || !isOpenCodeConnected()) return;
+    if (resetBackoff) failures.clearAll();
     for (const sessionId of queues.keys()) {
-      if (!timers.has(sessionId)) armDispatch(sessionId, dispatchQuietMs);
+      if (resetBackoff || !timers.has(sessionId)) armDispatch(sessionId, dispatchQuietMs);
     }
   };
 
@@ -913,14 +907,10 @@ export function createMessageQueueRuntime({
     }
   }).parse;
 
-  const processEvent = (event: GlobalStreamEvent | null | undefined) => {
-    for (const payload of event?.translated?.() ?? []) processPayload(payload);
-  };
-
   const start = () => {
-    const unsubscribeEvent = globalEventHub.subscribeEvent(processEvent);
-    const unsubscribeStatus = globalEventHub.subscribeStatus((status) => {
-      if (status?.type === 'connect') reconcileAll();
+    const unsubscribe = hub.attach(globalEventHub, {
+      onPayload: processPayload,
+      onConnect: () => reconcileAll({ resetBackoff: true }),
     });
     void load()
       .then(async () => {
@@ -931,14 +921,12 @@ export function createMessageQueueRuntime({
       .catch((error) => {
         console.warn('[message-queue] failed to load queue file:', error?.message ?? error);
       });
-    return () => {
-      unsubscribeEvent();
-      unsubscribeStatus();
-    };
+    return unsubscribe;
   };
 
   const stop = () => {
     stopped = true;
+    hub.stop();
     for (const timer of timers.values()) clearTimeout(timer);
     timers.clear();
   };

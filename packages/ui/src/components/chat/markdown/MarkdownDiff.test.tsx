@@ -1,3 +1,5 @@
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
+pinEnglishLocale();
 import { afterAll, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';

@@ -108,6 +108,11 @@ reads enforce these invariants without casts or non-null assertions.
   unresolved ones, and sends the prompt with the attachments (including the
   `Skill not found` fallback). Owns `catalogScope`, the `location[directory]`
   query every catalog read uses.
+- `slash-command.ts` — resolves leading `/command` invocations against
+  `/api/command` (exact match wins; a unique case-insensitive match also checks
+  `/api/skill` so an exact-case skill or cross-kind case conflict never runs a
+  different command). The name ends at the first space; a newline or tab after
+  the slash word keeps the text a plain prompt.
 - `runtime.test.js` — delivery, idleness gates, retries, held delivery, persistence,
   concurrency with in-flight sends, slash commands, and project knowledge.
 
@@ -144,7 +149,7 @@ send never re-resolves mutable UI state:
   context: [      // what the composer had attached, in send order
     { kind: 'context', text, metadata, instructions? },  // a draft chip or linked issue/PR; metadata is the UI's structured payload
     { kind: 'instruction', text },                       // derived from the text (skill instruction)
-    { kind: 'synthetic', text },                         // handed to the composer by another surface
+    { kind: 'synthetic', text, id? },                    // handed to the composer by another surface; id: a message id it already went out under
   ],
   sendConfig: { providerID, modelID, agent?, variant?, keepSessionModel?, keepSessionAgent? },  // required
   goal?: { objective?, tokenBudget },  // queued with "run as goal" armed
@@ -195,7 +200,9 @@ context text. This optional field needs no queue-file migration.
 
 Scheduled tasks use the same items with an optional `scheduledTask` field
 containing `projectId` and `taskId`. Reuse does not change the target's goal or
-auto-accept policy.
+auto-accept policy. The queue file also records `scheduled: true` for items
+admitted by a timer. Their send guard refuses a paused task. Run now items and
+older queue entries without that marker retain their previous behavior.
 Only the server can enqueue this provenance. Enqueue deduplicates the project
 and task across all session queues. A scheduled item can omit its model to
 keep the target session selection. Normal composer items still require their
@@ -243,8 +250,10 @@ persisted "sending" flag would strand a message forever.
 
 ## Delivery loop
 
-1. `start()` subscribes to the global upstream hub and loads the file; on
-   load and on every hub `connect` it arms every session that has items.
+1. `start()` subscribes to the global upstream hub and loads the file; when
+   the hub exposes `isConnected()`, ticks wait until OpenCode connects. On
+   each hub `connect`, active backoff timers and transient failure backoff are
+   cleared so queued sessions re-arm immediately.
 2. `session.status` for a queued session: `idle` arms a short quiet timer
    (500 ms, coalescing the burst around a turn boundary), `busy`/`retry`
    clears it. A `message.updated` for a completed assistant reply arms as
@@ -317,6 +326,9 @@ persisted "sending" flag would strand a message forever.
    context and the message leaves each synthetic record in the session once.
    The ids end at the mint time, one millisecond apart, so they sort in
    admission order and ahead of the message, whose id OpenCode assigns.
+   A synthetic part that arrives with its own id goes out under it instead:
+   the composer gives one to hidden context a failed send may already have
+   admitted, and the same id keeps that context in the session once.
 6. The next item goes out after the next busy → idle cycle.
 
 A 2xx HTML app-shell response is a failed dispatch, not acceptance. The queued item stays persisted and uses the existing retry backoff.

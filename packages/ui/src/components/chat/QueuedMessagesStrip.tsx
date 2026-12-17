@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { getQueuedMessagePreview } from '@/lib/messages/queuedMessagePreview';
 import { withAttachmentChips } from './message/parts/attachmentCitationChips';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
+import { countShownAttachments } from '@/sync/attachment-files';
 
 const ROW_ACTION_CLASS = 'shrink-0 text-muted-foreground hover:bg-transparent hover:text-foreground';
 
@@ -59,8 +60,8 @@ interface QueuedMessageRowProps {
     target: MessageQueueTarget;
     composerAgentName: string | null | undefined;
     sendDisabled?: boolean;
-    onEdit: (message: QueuedMessage) => void;
-    onSend: (message: QueuedMessage) => void;
+    onEdit?: (message: QueuedMessage) => void;
+    onSend?: (message: QueuedMessage) => void;
     lead: React.ReactNode;
 }
 
@@ -70,7 +71,7 @@ const QueuedMessageRow: React.FC<QueuedMessageRowProps> = ({ message, target, co
     const removeFromQueue = useMessageQueueStore((state) => state.removeFromQueue);
     const firstLine = getQueuedMessagePreview(message);
     const capturedAgentName = message.sendConfig?.agent;
-    const attachmentCount = message.attachments?.length ?? 0;
+    const attachmentCount = countShownAttachments(message.attachments ?? []);
     const attachmentFilenames = React.useMemo(
         () => (message.attachments ?? []).map((file) => file.filename),
         [message.attachments],
@@ -98,7 +99,7 @@ const QueuedMessageRow: React.FC<QueuedMessageRowProps> = ({ message, target, co
             {capturedAgentName && capturedAgentName !== composerAgentName ? (
                 <QueuedMessageAgentBadge agentName={capturedAgentName} />
             ) : null}
-            {!message.scheduledTask ? (
+            {!message.scheduledTask && onEdit && onSend ? (
                 <>
                     <Tooltip>
                         <TooltipTrigger asChild>
@@ -196,8 +197,8 @@ interface QueuedMessagesStripProps {
     target: MessageQueueTarget | null;
     composerAgentName: string | null | undefined;
     sendDisabled?: boolean;
-    onEditMessage: (messageId: string) => void;
-    onSendMessage: (messageId: string) => void;
+    onEditMessage?: (messageId: string) => void;
+    onSendMessage?: (messageId: string) => void;
 }
 
 const EMPTY_QUEUE: QueuedMessage[] = [];
@@ -248,12 +249,13 @@ export const QueuedMessagesStrip = memo(({ target, composerAgentName, sendDisabl
     }, [target, reorderQueue]);
 
     const handleEdit = React.useCallback((message: QueuedMessage) => {
-        onEditMessage(message.id);
+        onEditMessage?.(message.id);
     }, [onEditMessage]);
 
     const handleSend = React.useCallback((message: QueuedMessage) => {
-        onSendMessage(message.id);
+        onSendMessage?.(message.id);
     }, [onSendMessage]);
+    const writable = Boolean(onEditMessage && onSendMessage);
 
     if (!target || queuedMessages.length === 0) return null;
 
@@ -265,8 +267,8 @@ export const QueuedMessagesStrip = memo(({ target, composerAgentName, sendDisabl
                     target={target}
                     composerAgentName={composerAgentName}
                     sendDisabled={sendDisabled}
-                    onEdit={handleEdit}
-                    onSend={handleSend}
+                    onEdit={writable ? handleEdit : undefined}
+                    onSend={writable ? handleSend : undefined}
                     lead={<Icon name="time" className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
                 />
             </div>
@@ -321,8 +323,8 @@ export const QueuedMessagesStrip = memo(({ target, composerAgentName, sendDisabl
                                     target={target}
                                     composerAgentName={composerAgentName}
                                     sendDisabled={sendDisabled}
-                                    onEdit={handleEdit}
-                                    onSend={handleSend}
+                                    onEdit={writable ? handleEdit : undefined}
+                                    onSend={writable ? handleSend : undefined}
                                 />
                             ))}
                         </ScrollableOverlay>

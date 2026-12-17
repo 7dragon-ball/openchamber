@@ -15,6 +15,7 @@ import { resolveSshAuthSock } from './ssh-auth-sock.js';
 import { configureProjectStartCommandSource } from '../opencode/project-start-command.js';
 
 import {
+  buildGitEnv,
   configureGitEnvironment,
   getCurrentIdentity,
   checkoutBranch,
@@ -174,7 +175,7 @@ const canRunGit = () => {
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) {
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
@@ -388,6 +389,129 @@ describe.runIf(canRunGit())('file actions on a name that reads as a pattern', ()
     expect(staged(repo)).toEqual([PLAIN]);
   });
 
+  it.each([
+    [BRACKET, PLAIN, 'new bracket\n', 'new bracket\n'],
+    ['logo[1].png', 'logo1.png', 'new image', 'data:image/png;base64,bmV3IGltYWdl'],
+  ])('shows %s as a new file beside a committed %s', async (name, plain, content, modified) => {
+    const repo = await repoWith({ [plain]: 'committed plain\n' });
+    write(repo, name, content);
+    expect((await getPathDiff(repo, { path: name })).diff).toContain(`diff --git a/${name} b/${name}\nnew file mode`);
+    expect(await getFileDiff(repo, { path: name })).toMatchObject({ original: '', modified, isBinary: false });
+  });
+
+  it('shows a text edit of the named file beside a binary edit of page1.ts', async () => {
+    const repo = await repoWith({ [BRACKET]: 'committed bracket\n', [PLAIN]: 'binary\0one' });
+    write(repo, BRACKET, 'edited bracket\n');
+    write(repo, PLAIN, 'binary\0two');
+    expect(await getFileDiff(repo, { path: BRACKET })).toMatchObject({ original: 'committed bracket\n', modified: 'edited bracket\n', isBinary: false });
+  });
+
+  it.each([
+    ['logo[1].png', { 'logo1.png': 'plain image' }],
+    ['logo.png', {}],
+    ['logo\uFFFD.png', {}],
+  ])('shows the staged deletion of %s as its committed image only', async (name, others) => {
+    const repo = await repoWith({ [name]: 'committed image', ...others });
+    runGit(repo, ['rm', '--quiet', '--', `:(literal)${name}`]);
+    expect(await getFileDiff(repo, { path: name, staged: true })).toMatchObject({ original: 'data:image/png;base64,Y29tbWl0dGVkIGltYWdl', modified: '', isBinary: false });
+  });
+
+  it('shows the staged deletion of a file whose name a staged folder now holds', async () => {
+    const repo = await repoWith({ 'logo.png': 'committed image' });
+    runGit(repo, ['rm', '--quiet', '--', 'logo.png']);
+    fs.mkdirSync(path.join(repo, 'logo.png'));
+    write(repo, 'logo.png/icon.png', 'icon');
+    runGit(repo, ['add', '--', 'logo.png/icon.png']);
+    expect(await getFileDiff(repo, { path: 'logo.png', staged: true })).toMatchObject({ original: 'data:image/png;base64,Y29tbWl0dGVkIGltYWdl', modified: '' });
+  });
+
+  it('fails a staged read when Git cannot read the index entry', async () => {
+    const repo = await repoWith({});
+    runGit(repo, ['update-index', '--add', '--cacheinfo', `100644,${'1'.repeat(40)},logo.png`]);
+    await expect(getFileDiff(repo, { path: 'logo.png', staged: true })).rejects.toThrow(/bad object/);
+  });
+
+  it('fails the staged deletion of a file whose committed content Git cannot read', async () => {
+    const repo = await repoWith({ 'logo.png': 'committed image' });
+    const blob = runGit(repo, ['rev-parse', 'HEAD:logo.png']).trim();
+    runGit(repo, ['rm', '--quiet', '--', 'logo.png']);
+    fs.rmSync(path.join(repo, '.git', 'objects', blob.slice(0, 2), blob.slice(2)));
+    await expect(getFileDiff(repo, { path: 'logo.png', staged: true })).rejects.toThrow(/bad object HEAD:logo\.png/);
+  });
+
+  it('fails a staged image diff when the committed image exceeds the read limit', async () => {
+    const repo = await repoWith({});
+    const logo = path.join(repo, 'logo.png');
+    write(repo, 'logo.png', 'committed image');
+    fs.truncateSync(logo, 50 * 1024 * 1024 + 1);
+    runGit(repo, ['add', '--', 'logo.png']);
+    runGit(repo, ['commit', '-m', 'Add large image']);
+    write(repo, 'logo.png', 'smaller image');
+    runGit(repo, ['add', '--', 'logo.png']);
+    await expect(getFileDiff(repo, { path: 'logo.png', staged: true })).rejects.toThrow(/maxBuffer/);
+  });
+
+  describe.runIf(path.sep === '/')('a name that is not UTF-8, asked for by its U+FFFD spelling', () => {
+    const latin1 = (name) => Buffer.from(name, 'latin1');
+    it.each([
+      ['alone', [latin1('logo\xff.png')], 'logo\uFFFD.png', /Path not found/],
+      ['beside a UTF-8 name that reads the same', [latin1('logo\xff.png'), Buffer.from('logo\uFFFD.png')], 'logo\uFFFD.png', /could not be read/],
+      ['in a folder beside a UTF-8 folder that reads the same', [latin1('dir\xff/logo.png'), Buffer.from('dir\uFFFD/logo.png')], 'dir\uFFFD/logo.png', /could not be read/],
+    ])('refuses its staged deletion when it is %s', async (_case, names, request, error) => {
+      const repo = await repoWith({});
+      const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: repo, input: 'committed image', encoding: 'utf8' }).trim();
+      const records = (prefix) => Buffer.concat(names.flatMap((name) => [Buffer.from(prefix), name, Buffer.from('\0')]));
+      execFileSync('git', ['update-index', '-z', '--index-info'], { cwd: repo, input: records(`100644 ${blob}\t`) });
+      runGit(repo, ['commit', '--quiet', '-m', 'Add the logos']);
+      execFileSync('git', ['update-index', '-z', '--force-remove', '--stdin'], { cwd: repo, input: records('') });
+      await expect(getFileDiff(repo, { path: request, staged: true })).rejects.toThrow(error);
+    });
+  });
+
+  it.each([
+    ['after the first commit', () => repoWith({})],
+    ['before the first commit', async () => (await createTempRepo()).tmpDir],
+  ])('reads the stale staged row of a new file that was unstaged %s as empty', async (_case, createRepo) => {
+    const repo = await createRepo();
+    write(repo, 'logo.png', 'new image');
+    runGit(repo, ['add', '--', 'logo.png']);
+    expect(await getFileDiff(repo, { path: 'logo.png', staged: true })).toMatchObject({ original: '', modified: 'data:image/png;base64,bmV3IGltYWdl' });
+    runGit(repo, ['update-index', '--force-remove', '--', 'logo.png']);
+    expect(await getFileDiff(repo, { path: 'logo.png', staged: true })).toMatchObject({ original: '', modified: '' });
+  });
+
+  it.each([
+    ['its tree is missing', (repo) => {
+      const tree = runGit(repo, ['rev-parse', 'HEAD^{tree}']).trim();
+      fs.rmSync(path.join(repo, '.git', 'objects', tree.slice(0, 2), tree.slice(2)));
+    }, /not a tree object/],
+    ['its branch ref is broken', (repo) => write(repo, '.git/refs/heads/main', '5c24'), /No such ref/],
+  ])('fails the stale staged row of a new file when HEAD is unreadable because %s', async (_case, breakHead, error) => {
+    const repo = await repoWith({});
+    breakHead(repo);
+    write(repo, 'logo.png', 'new image');
+    await expect(getFileDiff(repo, { path: 'logo.png', staged: true })).rejects.toThrow(error);
+  });
+
+  it.each([[{}], [{ to: 'HEAD' }]])('lists only the commits that changed the named file with options %j', async (options) => {
+    const repo = await repoWith({ [BRACKET]: 'committed bracket\n', [PLAIN]: 'committed plain\n' });
+    write(repo, PLAIN, 'edited plain\n');
+    runGit(repo, ['commit', '-am', 'Edit the plain page']);
+    const history = await getLog(repo, { ...options, file: BRACKET });
+    expect(history.all.map(({ message, filesChanged }) => ({ message, filesChanged }))).toEqual([{ message: 'Initial commit', filesChanged: 1 }]);
+  });
+
+  it.each([[{}], [{ to: 'HEAD' }]])('follows the named file and its changes into the commits before it was renamed with options %j', async (options) => {
+    const repo = await repoWith({ 'page.ts': 'first\nsecond\n' });
+    runGit(repo, ['mv', 'page.ts', BRACKET]);
+    runGit(repo, ['commit', '-m', 'Rename the page']);
+    const history = await getLog(repo, { ...options, file: BRACKET });
+    expect(history.all.map(({ message, filesChanged, insertions }) => ({ message, filesChanged, insertions }))).toEqual([
+      { message: 'Rename the page', filesChanged: 1, insertions: 0 },
+      { message: 'Initial commit', filesChanged: 1, insertions: 2 },
+    ]);
+  });
+
   it('commits only the selected file and keeps the other one staged', async () => {
     const repo = await repoWith({});
     write(repo, BRACKET, 'new bracket\n');
@@ -536,11 +660,12 @@ describe.runIf(canRunGit())('file actions on a name that reads as a pattern', ()
     expect(runGit(repo, ['ls-files', '--', ':(literal):name'])).toBe(':name\n');
   });
 
-  describe('when OpenChamber inherits Git literal pathspec mode', () => {
-    beforeEach(() => vi.stubEnv('GIT_LITERAL_PATHSPECS', '1'));
+  describe('when OpenChamber inherits a Git pathspec mode', () => {
+    const PATHSPEC_MODES = ['GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS'];
     afterEach(() => vi.unstubAllEnvs());
 
-    it('stages a new file and reverts a tracked edit', async () => {
+    it('stages a new file and reverts a tracked edit in literal mode', async () => {
+      vi.stubEnv('GIT_LITERAL_PATHSPECS', '1');
       const repo = await repoWith({ note: 'committed\n' });
       write(repo, BRACKET, 'new bracket\n');
       await stageFiles(repo, [BRACKET]);
@@ -549,6 +674,23 @@ describe.runIf(canRunGit())('file actions on a name that reads as a pattern', ()
       write(repo, 'note', 'edited\n');
       await revertFile(repo, 'note');
       expect(read(repo, 'note')).toBe('committed\n');
+    });
+
+    it.each(['GIT_GLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS'])('still finds the edit of a named file with %s set', async (name) => {
+      const repo = await repoWith({ note: 'committed\n' });
+      write(repo, 'note', 'edited\n');
+      vi.stubEnv(name, '1');
+      expect(await getPathsWithoutChanges(repo, ['note'])).toEqual([]);
+    });
+
+    it('keeps every letter case of these variables out of the Git environment', async () => {
+      const repo = await repoWith({});
+      for (const name of PATHSPEC_MODES) {
+        vi.stubEnv(name, '1');
+        vi.stubEnv(name.toLowerCase(), '1');
+      }
+      const env = await buildGitEnv(repo);
+      expect(Object.keys(env).filter((name) => PATHSPEC_MODES.includes(name.toUpperCase()))).toEqual([]);
     });
   });
 
@@ -559,6 +701,22 @@ describe.runIf(canRunGit())('file actions on a name that reads as a pattern', ()
     write(repo, 'dir\\file.ts', 'backslash\n');
     await stageFiles(repo, ['dir\\file.ts']);
     expect(staged(repo)).toEqual(['dir\\file.ts']);
+  });
+
+  it.runIf(path.sep === '/')('stages and unstages only the named file beside one that lacks its trailing space, and never commits that one', async () => {
+    const repo = await repoWith({});
+    write(repo, 'note', 'plain\n');
+    write(repo, 'note ', 'spaced\n');
+    await stageFiles(repo, ['note ']);
+    expect(staged(repo)).toEqual(['note ']);
+
+    await stageFiles(repo, ['note']);
+    await unstageFiles(repo, ['note ']);
+    expect(staged(repo)).toEqual(['note']);
+
+    await stageFiles(repo, ['note ']);
+    await expect(commit(repo, 'Add the spaced note', { files: ['note '] })).rejects.toThrow('No selected files are available to commit');
+    expect(staged(repo)).toEqual(['note', 'note ']);
   });
 });
 
@@ -1119,6 +1277,20 @@ describe('applyHunk', () => {
     );
   });
 
+  // Git quotes the name of café.ts in the patch header.
+  it('asks to refresh a stale hunk of a file whose name git quotes', async () => {
+    if (!canRunGit()) return;
+    const { tmpDir, git } = await createTempRepo();
+    await writeFile(tmpDir, 'café.ts', ORIGINAL_FILE);
+    await git.add('café.ts');
+    await git.commit('Initial');
+    await writeFile(tmpDir, 'café.ts', makeFile('CHANGED', 'line20'));
+    const [hunk] = splitHunks(await getDiff(tmpDir, { path: 'café.ts' }));
+    await writeFile(tmpDir, 'café.ts', makeFile('CHANGED AGAIN', 'line20'));
+
+    await expect(applyHunk(tmpDir, 'café.ts', { patch: hunk, action: 'stage' })).rejects.toThrow('Hunk no longer applies');
+  });
+
   it.each(['file name.txt', 'зміни.txt'])('accepts hunk patches for %s', async (filePath) => {
     if (!canRunGit()) return;
     const { tmpDir, git } = await createTempRepo();
@@ -1172,6 +1344,36 @@ describe.runIf(canRunGit())('untracked diffs', () => {
     expect(diff).toContain('new file mode 100644');
     expect(diff).not.toContain('@@');
     expect(await getUntrackedDiffs(tmpDir, ['empty.txt'])).toEqual([diff]);
+  });
+
+  it.each(['Binary files.md', 'GIT binary patch.md'])('shows the new text file %s as text', async (name) => {
+    const { tmpDir } = await createTempRepo();
+    fs.writeFileSync(path.join(tmpDir, name), 'notes\n');
+    expect(await getFileDiff(tmpDir, { path: name })).toMatchObject({ original: '', modified: 'notes\n', isBinary: false });
+  });
+
+  it('reads a conflicted file as a unified patch of its working copy against HEAD on both sides', async () => {
+    const { tmpDir } = await createTempRepo();
+    fs.writeFileSync(path.join(tmpDir, 'f.txt'), 'a\nb\nc\n');
+    runGit(tmpDir, ['add', 'f.txt']);
+    runGit(tmpDir, ['commit', '-qm', 'base']);
+    runGit(tmpDir, ['checkout', '-qb', 'other']);
+    fs.writeFileSync(path.join(tmpDir, 'f.txt'), 'a\nB-other\nc\n');
+    runGit(tmpDir, ['commit', '-qam', 'other']);
+    runGit(tmpDir, ['checkout', '-q', '-']);
+    fs.writeFileSync(path.join(tmpDir, 'f.txt'), 'a\nB-main\nc\n');
+    runGit(tmpDir, ['commit', '-qam', 'main']);
+    expect(() => runGit(tmpDir, ['merge', 'other'])).toThrow();
+
+    for (const staged of [false, true]) {
+      const diff = await getDiff(tmpDir, { path: 'f.txt', staged });
+      expect(diff).toMatch(/^diff --git a\/f\.txt b\/f\.txt$/m);
+      expect(diff).toMatch(/^@@ -1,3 \+1,7 @@/m);
+      expect(diff).toContain('\n a\n+<<<<<<< HEAD\n B-main\n+=======\n+B-other\n+>>>>>>> other\n c\n');
+    }
+    await expect(applyHunk(tmpDir, 'f.txt', { patch: splitHunks(await getDiff(tmpDir, { path: 'f.txt' }))[0], action: 'discard' }))
+      .rejects.toThrow('Resolve the merge conflict');
+    expect(fs.readFileSync(path.join(tmpDir, 'f.txt'), 'utf8')).toContain('<<<<<<< HEAD');
   });
 
   it('rejects fatal conversion errors while preserving other batch entries', async () => {
@@ -1292,6 +1494,20 @@ describe.runIf(canRunGit())('diff output with diff.external configured', () => {
         expect(files.map((file) => file.path)).toEqual(expectedPaths);
       }
     }
+  });
+});
+
+describe.runIf(canRunGit())('walkthrough sections of files whose names git quotes', () => {
+  it('names a changed file and a new file with accents by their real names', async () => {
+    const { tmpDir, git } = await createTempRepo();
+    await writeFile(tmpDir, 'café.ts', 'one\n');
+    await git.add('.');
+    await git.commit('Initial');
+    await writeFile(tmpDir, 'café.ts', 'two\n');
+    await writeFile(tmpDir, 'résumé.md', 'new\n');
+
+    const { sections } = await loadSourceSections(tmpDir, { kind: 'working-tree', scope: 'all' });
+    expect(sections.flatMap((section) => parseDiffFiles(section.patch, section.scope).files.map((file) => file.path))).toEqual(['café.ts', 'résumé.md']);
   });
 });
 
@@ -8961,8 +9177,9 @@ describe('carry path validation and stashing', () => {
   });
 
   // Every worktree of a repository shares one stash list, so a stash pushed
-  // elsewhere moves the one the caller listed from stash@{0} to stash@{1}.
-  it('drops and pops the listed stash after another worktree pushed one', async () => {
+  // elsewhere moves the one the caller listed. Apply may restore any entry,
+  // while Drop and Pop by hash stay unavailable until one entry is listed.
+  it('applies a listed stash by hash while several are listed and leaves the list alone', async () => {
     if (!canRunGit()) return;
     const repo = createTempDir();
     runGit(repo, ['init', '-b', 'main']);
@@ -8979,24 +9196,38 @@ describe('carry path validation and stashing', () => {
     };
     const messages = async () => (await listStashes(repo)).map((entry) => entry.message);
 
-    const dropped = await stashFile(repo, 'dropped.txt');
-    await stashFile(other, 'other-one.txt');
-    await stashDrop(repo, { ref: dropped.hash });
-    await expect(messages()).resolves.toEqual(['On other-task: other-one.txt']);
+    const mine = await stashFile(repo, 'mine.txt');
+    await stashFile(other, 'other.txt');
 
-    const popped = await stashFile(repo, 'popped.txt');
-    await stashFile(other, 'other-two.txt');
-    await stashPop(repo, { ref: popped.hash });
-    expect(fs.existsSync(path.join(repo, 'popped.txt'))).toBe(true);
-    expect(fs.existsSync(path.join(repo, 'other-two.txt'))).toBe(false);
-    await expect(messages()).resolves.toEqual(['On other-task: other-two.txt', 'On other-task: other-one.txt']);
+    await stashApply(repo, { ref: mine.hash });
+    expect(fs.readFileSync(path.join(repo, 'mine.txt'), 'utf8')).toBe('mine.txt\n');
+    await expect(messages()).resolves.toEqual(['On other-task: other.txt', 'On main: mine.txt']);
+  });
 
-    // Gone from the list already: nothing is applied and nothing else is dropped.
-    fs.rmSync(path.join(repo, 'popped.txt'));
-    await expect(stashPop(repo, { ref: popped.hash })).rejects.toThrow('no longer in the list');
-    await expect(stashDrop(repo, { ref: popped.hash })).rejects.toThrow('no longer in the list');
-    expect(fs.existsSync(path.join(repo, 'popped.txt'))).toBe(false);
-    await expect(messages()).resolves.toHaveLength(2);
+  it('refuses dropping or popping by hash when several stashes are listed and preserves every stash', async () => {
+    if (!canRunGit()) return;
+    const repo = createTempDir();
+    runGit(repo, ['init', '-b', 'main']);
+    runGit(repo, ['config', 'user.email', 'test@example.com']);
+    runGit(repo, ['config', 'user.name', 'Test User']);
+    runGit(repo, ['commit', '--allow-empty', '-m', 'Initial commit']);
+    const other = createTempDir();
+    fs.rmSync(other, { recursive: true, force: true });
+    runGit(repo, ['worktree', 'add', '-b', 'other-task', other, 'HEAD']);
+    const stashFile = async (directory, name) => {
+      fs.writeFileSync(path.join(directory, name), `${name}\n`);
+      await stashPush(directory, { message: name });
+      return (await listStashes(directory))[0];
+    };
+    const messages = async () => (await listStashes(repo)).map((entry) => entry.message);
+
+    const mine = await stashFile(repo, 'mine.txt');
+    await stashFile(other, 'other.txt');
+
+    await expect(stashDrop(repo, { ref: mine.hash })).rejects.toThrow('needs it to be the only stash listed');
+    await expect(stashPop(repo, { ref: mine.hash })).rejects.toThrow('nothing was applied and the stash is still listed');
+    expect(fs.existsSync(path.join(repo, 'mine.txt'))).toBe(false);
+    await expect(messages()).resolves.toEqual(['On other-task: other.txt', 'On main: mine.txt']);
   });
 
   it('keeps a stash identity intact when its message holds the field separator', async () => {
@@ -9034,9 +9265,12 @@ describe('carry path validation and stashing', () => {
     await expect(listStashes(repo)).resolves.toHaveLength(1);
     expect(fs.existsSync(path.join(repo, 'kept.txt'))).toBe(false);
 
-    // Only an omitted target means the newest stash.
-    await stashDrop(repo, {});
-    await expect(listStashes(repo)).resolves.toEqual([]);
+    for (const options of [{}, { ref: 'stash@{0}' }]) {
+      await expect(stashDrop(repo, options)).rejects.toThrow('Invalid stash reference');
+      await expect(stashPop(repo, options)).rejects.toThrow('Invalid stash reference');
+    }
+    await expect(listStashes(repo)).resolves.toHaveLength(1);
+    expect(fs.existsSync(path.join(repo, 'kept.txt'))).toBe(false);
   });
 
   it('refuses a stash commit listed twice instead of guessing the row', async () => {
@@ -9558,6 +9792,50 @@ describe('worktree task titles', () => {
     expect(entry?.pinnedAt).toBe(1234);
     expect(entry?.pinList).toBeUndefined();
     await expect(setWorktreePinned(linked, true, 'bad list')).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('keeps a worktree\'s pin and title while a rebase or bisect has detached it, and unpins it there', async () => {
+    const { repo, linked } = createLinkedWorktree();
+    const entryOf = async () => (await getWorktrees(repo)).find((worktree) => fs.realpathSync(worktree.path) === fs.realpathSync(linked));
+    for (const name of ['one', 'two', 'three']) runGit(linked, ['commit', '--allow-empty', '-m', name]);
+    runGit(repo, ['config', 'branch.feature/task.description', 'Login timeout fix']);
+    await setWorktreePinned(linked, true, 'release', 1234);
+
+    // An exec step that fails stops the rebase with HEAD detached, as a conflict does.
+    expect(() => runGit(linked, ['rebase', '--exec', 'false', 'HEAD~1'])).toThrow();
+    expect(await entryOf()).toMatchObject({ branch: '', pinnedAt: 1234, pinList: 'release', title: 'Login timeout fix' });
+    await setWorktreePinned(linked, false);
+    expect((await entryOf())?.pinnedAt).toBeUndefined();
+    await setWorktreePinned(linked, true, 'release', 1234);
+    runGit(linked, ['rebase', '--abort']);
+
+    runGit(linked, ['bisect', 'start', 'HEAD', 'HEAD~3']);
+    expect(await entryOf()).toMatchObject({ branch: '', pinnedAt: 1234, pinList: 'release', title: 'Login timeout fix' });
+    runGit(linked, ['bisect', 'reset']);
+  });
+
+  it('fails the listing when the pins cannot be read, instead of listing every worktree unpinned', async () => {
+    if (process.platform === 'win32') return;
+    const { repo, linked } = createLinkedWorktree();
+    await setWorktreePinned(linked, true, 'release', 1234);
+    const previousGitBinary = process.env.OPENCHAMBER_GIT_BINARY;
+    const wrapper = path.join(createTempDir(), 'git-config-fails');
+    fs.writeFileSync(wrapper, [
+      '#!/bin/sh',
+      'case "$*" in *openchamberpinned*) echo "fatal: unable to read config" >&2; exit 128;; esac',
+      'exec git "$@"',
+      '',
+    ].join('\n'), { mode: 0o755 });
+    try {
+      process.env.OPENCHAMBER_GIT_BINARY = wrapper;
+      await expect(getWorktrees(repo)).rejects.toThrow('unable to read config');
+    } finally {
+      if (previousGitBinary === undefined) delete process.env.OPENCHAMBER_GIT_BINARY;
+      else process.env.OPENCHAMBER_GIT_BINARY = previousGitBinary;
+    }
+    // No pin set at all is an empty answer, not a failure.
+    runGit(repo, ['config', '--unset', 'branch.feature/task.openchamberPinned']);
+    expect((await getWorktrees(repo)).every((worktree) => worktree.pinnedAt === undefined)).toBe(true);
   });
 });
 

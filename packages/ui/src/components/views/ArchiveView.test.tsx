@@ -1,9 +1,10 @@
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
+pinEnglishLocale();
 import { afterAll, afterEach, beforeEach, expect, jest, spyOn, test } from 'bun:test';
 import React, { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import type { Session } from '@/lib/opencode/model';
-import type { DesktopSettings } from '@/lib/settings/registry';
 import type { SpaceArchive } from '@/lib/spaces/spaces-api';
 import { createProjectIdFromPath } from '@/lib/projectId';
 const browser = new Window({ url: 'http://localhost' });
@@ -18,9 +19,6 @@ for (const [key, value] of Object.entries({ window: browser, document: browser.d
 }
 const PROJECT = { id: createProjectIdFromPath('/workspace'), path: '/workspace' };
 let spaceArchives: SpaceArchive[] = [];
-// A settings save made while the stores load lands on a real timer, possibly mid-test. Its reply must
-// carry the projects the test registered, as a real server's would, or it replaces them with the fixture's.
-let registeredSettings = (): DesktopSettings => ({ projects: [PROJECT], messageSearchEnabled: true });
 let messageSearchRequests: URL[] = [];
 let messageSearchResponse: ((url: URL) => object) | null = null;
 let expandedRequests: URL[] = [];
@@ -40,7 +38,8 @@ const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (input) => 
     expandedRequests.push(url);
     if (expandedResponse) return expandedResponse(url);
   }
-  if (path === '/api/config/settings') return Response.json(registeredSettings());
+  // A settings save's answer can land mid-test, and the client applies it to the stores; a 204 applies nothing.
+  if (path === '/api/config/settings') return new Response(null, { status: 204 });
   if (path.endsWith('/fs/home')) return Response.json({ home: '/home/test' });
   if (path.endsWith('/fs/directory-stats')) return Response.json({ results: [{ path: '/gone/worktree', reason: 'not-found' }, { path: '/untrusted/clone', isDirectory: true }] });
   if (path === '/api/openchamber/spaces/archives') return Response.json({ archives: spaceArchives });
@@ -56,7 +55,6 @@ const { I18nProvider } = await import('@/lib/i18n');
 const { useUIStore } = await import('@/stores/useUIStore');
 const { useGlobalSessionsStore } = await import('@/stores/useGlobalSessionsStore');
 const { useProjectsStore } = await import('@/stores/useProjectsStore');
-registeredSettings = () => ({ projects: useProjectsStore.getState().projects, messageSearchEnabled: true });
 const { useGlobalSyncStore } = await import('@/sync/global-sync-store');
 const { ArchiveSessionsView, ArchiveView } = await import('./ArchiveView');
 const { refreshSpaceArchives, useSpaceArchivesStore } = await import('@/lib/spaces/space-archives');
@@ -285,6 +283,27 @@ test('a session of a worktree that is gone is listed, one in an existing folder 
   expect(document.body.textContent).not.toContain('Untrusted clone');
 });
 
+test('an archived linked child in a gone folder is listed under its active parent', async () => {
+  const syncProjects = useGlobalSyncStore.getState().projects;
+  jest.useFakeTimers();
+  testRestorers.push(() => {
+    jest.useRealTimers();
+    useGlobalSyncStore.setState({ projects: syncProjects });
+  });
+  useGlobalSyncStore.setState({ projects: [{ id: 'project', worktree: '/workspace', time: { created: 1, updated: 1 }, sandboxes: [] }] });
+  const parent = session('ses_parent', 'Parent session', 0);
+  const child = { ...session('ses_child', 'Archived linked child', 5), parentID: 'ses_parent', directory: '/gone/worktree' };
+  useGlobalSessionsStore.getState().applySnapshot([parent], [child], 'ready');
+  await act(async () => root.render(<I18nProvider><ArchiveView /></I18nProvider>));
+  await act(async () => { jest.advanceTimersByTime(15); });
+  expect(document.body.textContent).toContain('Archived linked child');
+  // Grouped under its active parent's title, with its own restore action: the
+  // child is restorable on its own while the parent stays active.
+  const caption = [...document.querySelectorAll('p')].find((element) => element.textContent === 'Parent session');
+  expect(caption).toBeDefined();
+  expect(document.querySelector('[aria-label="Restore Archived linked child"]')).not.toBeNull();
+});
+
 test('the chats of a deleted space are grouped under its name and cannot be restored', async () => {
   spaceArchives = [{ spaceId: 'a1b2c3d4e5f6', name: 'Fix login', directory: '/data/spaces/archive/a1b2c3d4e5f6' }];
   useGlobalSessionsStore.setState({
@@ -306,7 +325,7 @@ test('the chats of a deleted space are grouped under its name and cannot be rest
   expect(document.querySelector('[aria-label="Delete Agent chat"]')).not.toBeNull();
 });
 
-test('right-clicking an archived row offers to copy its session ID', async () => {
+test('right-clicking an archived row offers to copy its session ID or link', async () => {
   useGlobalSessionsStore.setState({
     archivedSessions: [session('ses_copy1', 'Copy me')],
     activeSessions: [],
@@ -318,9 +337,16 @@ test('right-clicking an archived row offers to copy its session ID', async () =>
     row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
   });
   const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-  expect(items.map((item) => item.textContent)).toEqual(['Copy session ID', 'Restore', 'Delete']);
+  expect(items.map((item) => item.textContent)).toEqual(['Copy session ID', 'Copy session link', 'Restore', 'Delete']);
   await act(async () => { items[0]?.click(); });
   expect(await browser.navigator.clipboard.readText()).toBe('ses_copy1');
+  await act(async () => {
+    row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+  });
+  await act(async () => { [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')][1]?.click(); });
+  const copied = new URL(await browser.navigator.clipboard.readText());
+  expect(copied.origin + copied.pathname).toBe(window.location.origin + window.location.pathname);
+  expect(copied.searchParams.get('session')).toBe('ses_copy1');
   // Copying keeps the archive open; only a plain click opens the session.
   expect(useUIStore.getState().isArchivePageOpen).toBe(true);
 });

@@ -110,15 +110,16 @@ const copyDir = async (src, dst) => {
 };
 
 const bunExe = resolveBun();
+if (process.env.OPENCHAMBER_REUSE_WEB_ASSETS !== '1') {
+  console.log('[electron] building @openchamber/sdk dist...');
+  run(bunExe, ['run', 'build'], sdkDir);
 
-console.log('[electron] building @openchamber/sdk dist...');
-run(bunExe, ['run', 'build'], sdkDir);
+  console.log('[electron] building web UI dist...');
+  run(bunExe, ['run', 'build'], webDir);
+}
 
 console.log('[electron] building @maduoduo/chamber server dist...');
 run(bunExe, ['run', 'build'], maduoduoDir);
-
-console.log('[electron] building web UI dist...');
-run(bunExe, ['run', 'build'], webDir);
 
 console.log('[electron] compacting emitted web server source...');
 await compactWebServer(path.join(webDir, 'build', 'server'));

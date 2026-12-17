@@ -1,3 +1,5 @@
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
+pinEnglishLocale();
 import React, { act } from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
@@ -99,6 +101,9 @@ let hub: IslandHub;
 let saved: Map<string, PropertyDescriptor | undefined>;
 let previousSettings: ReturnType<typeof useUIStore.getState>;
 const built = new Map<string, { view: RowView; node: HTMLElement }>();
+
+// The fixtures were captured with message times rendered in UTC.
+process.env.TZ = 'UTC';
 
 beforeAll(async () => {
     await loadMarkdownRendererModule();
@@ -264,7 +269,7 @@ for (const callCount of [1, 4]) test(`a script keeps its summary with ${callCoun
         expect(rows[0]).toBe(original);
         expect(rows[0].getAttribute('class')).toBe(headerClass);
         expect(rows[0].querySelector('use')?.getAttribute('href')).toBe(icon);
-        expect(rows[0].querySelector('[title="OpenChamber"]')?.textContent).toBe('OpenChamber');
+        expect(rows[0].querySelector('[title="Maduoduo"]')?.textContent).toBe('Maduoduo');
         expect(rows[0].querySelector('[title^="session.send"]')?.textContent).toBe(summaries[count - 1]);
         expect(rows[0].textContent).not.toContain('A nested call argument');
     }
@@ -349,13 +354,19 @@ test('the sticky setting moves a visible prompt without replacing the turn and s
 
 test('the header reads Working while the turn runs, a summary once it settles, and opens its own turn', async () => {
     const header = () => native.querySelector<HTMLButtonElement>('[data-live-turn-activity] button');
+    const shownText = () => {
+        const copy = header()?.cloneNode(true);
+        if (!(copy instanceof HTMLElement)) return undefined;
+        for (const ghost of copy.querySelectorAll('[aria-hidden="true"]')) ghost.remove();
+        return copy.textContent;
+    };
     await drawRows(rowsOf(entryOf([step(0), step(1)]), undefined, true));
     expect(header()?.textContent).toBe('Working…');
 
     const entry = entryOf([step(0), step(1), final]);
     const toggles: string[] = [];
     await drawRows(rowsOf(entry), { onToggle: (id) => toggles.push(id) });
-    expect(header()?.textContent).toBe('Worked ·Explored codebase');
+    expect(shownText()).toBe('Worked ·Explored codebase');
     expect(native.textContent).not.toContain('Checking step 0.');
     header()?.click();
     expect(toggles).toEqual(['prompt']);

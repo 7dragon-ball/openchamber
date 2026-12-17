@@ -1,3 +1,5 @@
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
+pinEnglishLocale();
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import React, { act } from 'react';
 import type { FilePart } from '@/lib/opencode/model';

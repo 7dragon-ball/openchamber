@@ -4,7 +4,7 @@
 
 `packages/ui/src/hooks` holds React hooks that connect shared surfaces to app state: session activity and status, the chat timeline's scroll ownership, TTS and dictation playback, URL routing, keyboard shortcuts, directory and project resolution, worktree resolution, background synchronization, and the desktop tray bridge.
 
-A hook here owns the lifetime of what it subscribes to. Mechanics that another module already documents stay there: chat scroll detail in `components/chat/lib/scroll/DOCUMENTATION.md`, read-aloud playback in `lib/voice/DOCUMENTATION.md`, URL semantics in `lib/router/DOCUMENTATION.md`, worktree reads in `lib/worktrees/DOCUMENTATION.md`, provider registries in `lib/source-control/DOCUMENTATION.md`, and the new-session heading's way into the project picker (`useDraftProjectPickerOwner`) in `components/chat/composer/DOCUMENTATION.md`.
+A hook here owns the lifetime of what it subscribes to. Mechanics that another module already documents stay there: chat scroll detail in `components/chat/lib/scroll/DOCUMENTATION.md`, read-aloud playback in `lib/voice/DOCUMENTATION.md`, URL semantics in `lib/router/DOCUMENTATION.md`, worktree reads in `lib/worktrees/DOCUMENTATION.md`, and provider registries in `lib/source-control/DOCUMENTATION.md`.
 
 ## Invariants
 
@@ -16,7 +16,7 @@ A hook here owns the lifetime of what it subscribes to. Mechanics that another m
 - The queue re-reads its state at dispatch time instead of trusting the render-time snapshot, and keys in-flight sends by session rather than directory, so a session that moves mid-send cannot start a second send from its new directory.
 - A queued message is delivered as captured: mentions resolved, attachments kept, and the send configuration recorded at queue time. Legacy items without captured configuration retry until configuration hydration finishes instead of being stranded.
 - `useQueueActionScope` cancels Send and Edit still waiting for a queue receipt when its key changes or the composer unmounts.
-- `useHeldQueuedSendRestore` gives a failed queued send's goal arm and hidden notes to the composer that shows their draft again, once; the rule itself is in `components/chat/composer/input/DOCUMENTATION.md`.
+- `useHeldQueuedSendRestore` gives a failed send's held goal arm and hidden notes to the composer that shows their draft again, once, and holds the hidden notes a send or a queued message already took for their draft when the composer leaves it; the rule itself is in `components/chat/composer/input/DOCUMENTATION.md`.
 - OpenCode v2 writes the provider and model on the assistant message, and a send switches the session record before the prompt goes out. The session record therefore names the next turn's model before any answer exists, and the composer's model only counts before the first answer.
 - A running compaction names no model until it ends, and its compactor (`agents.compaction.model`, or the session model) can differ from the thread's. While the newest compaction runs, the status row names no model rather than the thread's; an older record still marked running does not count once a newer compaction exists.
 - A provider's rate-limit reset comes from the 429 body, top level or under `error`, as an ISO date or epoch seconds or milliseconds. OpenCode caps a retry at 15 minutes, so a limit that lifts later otherwise shows a retry bound to fail again. Reset headers stay inside OpenCode and never reach the client.
@@ -32,6 +32,10 @@ A hook here owns the lifetime of what it subscribes to. Mechanics that another m
 ### Terminal keepalive
 
 - Terminals are touched once per directory. A terminal inside an isolated space is touched in that space, so its own runtime sees the activity and does not idle-reap a session whose tab is still open.
+
+### Project actions on another server
+
+- `useOwnServerActionDiscovery` lists each directory in an isolated space or on another machine that still has a running project action, on that directory's own server, for the sidebar. This computer's listing never includes such a run, so the sidebar learns that it ended only from that server. It lists only while such an action runs, and stops once the listing marks it exited. It reads the directories from the terminal `sessions` map only when that map changes: terminal output leaves the map as it is, so a burst of output walks no directories and keeps the observers it has.
 
 ### Catalog reads
 
@@ -69,6 +73,7 @@ A hook here owns the lifetime of what it subscribes to. Mechanics that another m
 - Mobile Safari only unlocks audio inside a user gesture. Playback uses one shared `AudioContext`, resumes it when suspended, and plays a silent buffer to unlock; preparation must happen before the first asynchronous step.
 - Local TTS synthesizes sentence chunks in a pipeline: the first chunk plays while the next synthesizes. Only the first chunk gets a clause split; splitting every sentence would chop prosody once playback hides synthesis time.
 - Dictation streams microphone chunks while recording and keeps the server's partial transcript plus the audio segments so a failed dictation can be salvaged or retried instead of recording again.
+- Confirmation notifies its caller after locking the action and before waiting for audio to stop. A rejected confirmation leaves the transcript's destination and the composer's hold unchanged.
 - Cancelling dictation dismisses the overlay immediately. Tearing down the audio graph can take about a second on mobile WebViews and must not delay the visible response.
 - `useCustomServerVoices` keeps each answer with the server URL and runtime it was read for, and shows it only while both still match, so editing the address hides the old server's voices at once. It reads only a committed address (the one saved on open, on leaving the URL field, on Enter or on clearing it; the Dictation address also when the settings sync changes it, as `useCustomServerAddress` follows the address of a field it is given while that field is not focused), never a keystroke in between, only while the field still shows that address, and only after the voice keys have loaded, so a key an earlier build kept in the browser has moved to the server first. A later read for the same URL (a saved key, Retry) drops an earlier one still in flight, and a key save keeps the shown list until the new answer arrives. A failed read is never reported as a server without a list; only a 404 or 405 from an OpenChamber server too old to have the route is. Retry keeps the shown line until the new answer arrives.
 - `useKeyProviders` reads the OpenCode providers that have a key, with what each means for the committed address. It reports `failed` when the read fails, so Settings shows an error and Retry, not an empty list. It keeps an answer with the address it was read for and shows only the provider list from an older address, with `matches` and `approved` cleared, so a half-typed address never selects a provider. The Key choice in Settings → Voice preselects the provider the server's `matches` names when the user has not chosen; a preselected provider is still asked about like any other, and its key goes only after the user taps Send key for that provider and server (`approved`). The browser sends only the user's choice (`keyProvider`: an id, `''` for none, absent while unchosen) and the server applies the same rule when it sends the key. The hook reads the list again on Retry of a failed voice-list read and after any Send key (`markKeyProvidersStale`, which every Key choice listens to), so a key that changed while Settings stayed open shows Send key again and a grant given in Dictation clears the same prompt in read-aloud, and vice versa. The voice list reads again only for a grant on its own server (`markKeyProvidersStale` carries the origin of an `added` or `kept` approval, and of Retry); a refused or failed approval, or a grant for another server, leaves a working list alone. A refusal is shown only for the provider, server and runtime it was sent for. An approval that fails (the request cannot be made, or the answer is not JSON or is a 5xx) shows its own line, "The approval could not be saved. Try again.", under the same rule, and Send key stays for another tap; when the provider list then cannot be read either, the field shows that error and Retry instead.
@@ -152,6 +157,8 @@ A hook here owns the lifetime of what it subscribes to. Mechanics that another m
 
 - Shortcut handling is scoped by surface: VS Code, the phone shell and the desktop app each receive only the chords their UI can act on.
 - A completion key typed into an editable target is a deliberate sequence only when the prefix was armed from that same target. Otherwise it is typing and must not be swallowed.
+- The focused built-in terminal takes `add_selection_to_chat` only with an attachable selection. It uses the same draft action as the toolbar button. A two-chord binding starts and finishes in the same focused terminal input, and shortcut suspension cancels it. Without a selection Ctrl+L reaches the shell.
+- Terminal selection chords leave AltGr text to native input. The window owns a captured key's repeats until release, including after attachment moves focus to the composer. A release in the original terminal still reaches the surface to clear its key tracking.
 - Double Escape from a chat's composer stops that chat's run; the first press arms the prompt and the second within three seconds stops it. An Escape already prevented was spent by the composer itself.
 - The Shift flag follows `shiftKey` on every keyboard and pointer event rather than pairing Shift keydown with keyup, because a keyup can be swallowed. Window blur resets it.
 - The mouse's Back and Forward buttons (`MouseEvent.button` 3 and 4) walk session history like `session_history_back` and `session_history_forward`. A press is consumed only when it moved through history, so at either end the browser's own Back still works in the web app. The phone surface leaves Back to its own handler, which closes the open drawer or sheet first.
@@ -167,7 +174,16 @@ A hook here owns the lifetime of what it subscribes to. Mechanics that another m
 - iOS grants `navigator.wakeLock` only inside a tap, so the native app uses its own idle-timer plugin. Android drops the wake lock when the app leaves the screen, so it is requested again on visibility.
 - In-flight archive retries stay quiet and never open a trust prompt from a background pass.
 
+### Image object URLs
+
+- `useBlobImageUrl` owns the object URL of the Blob it shows. One layout effect keyed on that Blob creates and revokes it, so a StrictMode double run or an unmount leaves no URL behind.
+- A new Blob with the same bytes keeps the URL already painted, so the `<img>` keeps its element, its `src` and its decoded picture. A Blob of the same size and type keeps that URL while its bytes are compared; any other Blob gets a URL of its own.
+
 ## Decisions
+
+### Why an image Blob with the same bytes keeps its object URL
+
+Every echo of a sent message decodes its inline image into a new Blob: the optimistic part, the inbox echo and the history page each project the base64 again. A new object URL per Blob changed the `src` and the `StatusImage` key, so the bubble's image was remounted hidden behind the loading placeholder for a few frames after every echo. Carrying the previous Blob over in each sync write path was rejected, because a message's parts are written from many paths (event reducer, inbox merge, history page, send confirmation), and any path that missed it would bring the blink back. Comparing bytes in the one hook that turns a Blob into a URL covers them all. While the component stays mounted, the first Blob stays alive behind the kept URL as well as the store's copy.
 
 ### Why the chat timeline uses gesture generations and not timer windows
 
@@ -207,7 +223,7 @@ React keeps content that replaces a fallback hidden for at least 300 ms. Loading
 
 ### Why the provider logo glob is failable
 
-Vite rewrites `import.meta.glob` at build time; a runtime without that transform, such as the Bun test runner, throws on the call. Keeping the call failable lets the hook fall back to the remote logo URL.
+Vite rewrites `import.meta.glob` at build time; a runtime without that transform, such as the Bun test runner, throws on the call. When the glob is unavailable, the source lookup still resolves a remote URL. Mounted logos subscribe by that URL through `providerLogoCache`; speculative preloads only warm bundled assets.
 
 ### Why brand aliases stay out of the extension logo lookup
 

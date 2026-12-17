@@ -1,5 +1,7 @@
 import { isServerOffline } from '@/lib/server-offline';
 import type { TerminalAPI } from './api/types';
+import { upstreamKeyOf } from './locations/location';
+import { traitsOf } from './locations/traits';
 import { normalizeTerminalDirectory } from './pathNormalization';
 import { groupTerminalSessionsByDirectory, reconcileTerminalSessionAuthority } from './projectActionTerminal';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from './runtime-switch';
@@ -10,7 +12,7 @@ type RevisionCapture = (directory: string) => ReadonlyMap<string, number>;
 type Listener = (result: AuthorityResult) => void;
 type Scope = { listeners: Set<Listener>; capture: RevisionCapture };
 type Observation = { scopes: Map<string, Scope>; refresh: () => void; close: () => void };
-const observations = new WeakMap<TerminalAPI, Observation>();
+const observations = new WeakMap<TerminalAPI, Map<string, Observation>>();
 
 export const observeTerminalSessions = (
   terminal: TerminalAPI,
@@ -20,7 +22,13 @@ export const observeTerminalSessions = (
 ): (() => void) => {
   if (!terminal.listSessions) return () => {};
   const key = normalizeTerminalDirectory(directory);
-  let observation = observations.get(terminal);
+  const listing = traitsOf(key).ownServer ? key : '';
+  let listings = observations.get(terminal);
+  if (!listings) {
+    listings = new Map();
+    observations.set(terminal, listings);
+  }
+  let observation = listings.get(listing);
   if (!observation) {
     const scopes = new Map<string, Scope>();
     let closed = false;
@@ -46,7 +54,7 @@ export const observeTerminalSessions = (
         const runtimeKey = getRuntimeKey();
         const startedScopes = new Map(scopes);
         let succeeded = false;
-        void reconcileTerminalSessionAuthority(terminal, '', {
+        void reconcileTerminalSessionAuthority(terminal, listing, {
           captureStartedActionMutationRevisions: () => {
             const revisions = new Map<string, number>();
             for (const [directory, scope] of startedScopes) {
@@ -80,8 +88,12 @@ export const observeTerminalSessions = (
     window.addEventListener('online', refresh);
     document.addEventListener('visibilitychange', refresh);
     const stopRuntimeListener = subscribeRuntimeEndpointChanged(runtimeChanged);
+    const upstream = upstreamKeyOf(listing);
     const stopEvents = subscribeOpenchamberEvents(event => {
-      if (event.type === 'terminal-sessions-changed' || event.type === 'event-stream-ready') refresh();
+      if (event.type === 'event-stream-ready' ||
+          (event.type === 'terminal-sessions-changed' && (event.upstream === 'host' || event.upstream === upstream))) {
+        refresh();
+      }
     });
     observation = {
       scopes,
@@ -96,7 +108,7 @@ export const observeTerminalSessions = (
         stopEvents();
       },
     };
-    observations.set(terminal, observation);
+    listings.set(listing, observation);
   }
   let scope = observation.scopes.get(key);
   if (!scope) {
@@ -111,6 +123,7 @@ export const observeTerminalSessions = (
     observation.scopes.delete(key);
     if (observation.scopes.size > 0) return;
     observation.close();
-    observations.delete(terminal);
+    listings.delete(listing);
+    if (listings.size === 0) observations.delete(terminal);
   };
 };

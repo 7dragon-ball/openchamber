@@ -64,9 +64,9 @@ import { useComposerSessionLifecycle } from './composer/input/useComposerSession
 import { useComposerSessionScope } from './composer/input/useComposerSessionScope';
 
 const ChatInputComponent: React.FC<ChatInputProps> = ({
-    onOpenSettings, scrollToBottom, scrollToLatest, active = true, draftPresentationExiting = false,
+    onOpenSettings, scrollToBottom, active = true, draftPresentationExiting = false,
 }) => {
-    const props = { onOpenSettings, scrollToBottom, scrollToLatest, active, draftPresentationExiting };
+    const props = { onOpenSettings, scrollToBottom, active, draftPresentationExiting };
     const column = useComposerColumn();
     const i18n = useI18n();
     const draftText = useComposerDraftText(column.chatColumnSession);
@@ -130,7 +130,7 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
         inlineContext, attachmentWork, largePasteState, i18n, draftText, editorState, sendAvailability,
         sessionScope, queueState, language, selection, mentionAttachments, props, referenceDrafts, preferences,
         historySearchState, column, parallelRun, sessionLifecycle, expansion, permissionSettings,
-        runtime, draftHistory,
+        runtime, draftHistory, mobileShell,
     });
     const sendActions = useComposerSendActions({
         inlineContext, sendAvailability, sendHandlers: sending, sessionScope, sessionLifecycle,

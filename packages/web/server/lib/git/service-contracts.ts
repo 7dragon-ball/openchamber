@@ -19,6 +19,9 @@ export interface GitCommandOptions {
   timeoutMs?: number;
   input?: string;
   maxBuffer?: number;
+  indexFile?: string;
+  local?: boolean;
+  signal?: AbortSignal;
 }
 export interface GitCommandResult {
   success: boolean;

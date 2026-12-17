@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { Application, ExpressFactory, Request, Response } from '../shared/http-contracts.js';
 import { NodeError, failureMessage } from './errors.js';
+import { registerNodeGuestRoutes } from './guests.js';
 import type { NodesHost } from './host.js';
 import { parseNodeKey } from './paths.js';
 import { PREVIEW_HOSTNAME } from './preview-listeners.js';
@@ -17,7 +18,7 @@ const addSchema = z.discriminatedUnion('method', [
   z.object({ method: z.literal('ssh'), destination: z.string().trim().min(1).max(300), port: z.number().int().min(1).max(65_535), command: z.string().trim().max(300).nullable().optional(), install: z.boolean().optional() }),
 ]);
 
-const patchSchema = z.object({ name: z.string().trim().min(1).max(80).optional(), auto: z.boolean().optional(), slots: z.number().int().min(1).max(64).optional() });
+const patchSchema = z.object({ name: z.string().trim().min(1).max(80).optional(), auto: z.boolean().optional(), agents: z.boolean().optional(), slots: z.number().int().min(1).max(64).optional() });
 
 const linkSchema = z.object({ id: z.string().regex(NODE_ID).optional() });
 
@@ -87,6 +88,8 @@ export function registerNodesRoutes(app: Application, { express, getHost, blocke
     res.setHeader('Cache-Control', 'no-store');
     void work(host).catch((error) => fail(res, error instanceof Error ? error : new Error(String(error))));
   };
+
+  registerNodeGuestRoutes(app, { express, getHost, blockedMessage, isHubCaller, fail });
 
   const nodeIdOf = (value: string | undefined) => (value && NODE_ID.test(value) ? value : null);
 
@@ -171,6 +174,7 @@ export function registerNodesRoutes(app: Application, { express, getHost, blocke
     let changed = null;
     if (parsed.data.name !== undefined) changed = await host.rename(nodeId, parsed.data.name);
     if (parsed.data.auto !== undefined) changed = await host.setAuto(nodeId, parsed.data.auto);
+    if (parsed.data.agents !== undefined) changed = await host.setAgents(nodeId, parsed.data.agents);
     if (parsed.data.slots !== undefined && await host.isKnown(nodeId)) {
       await setSlots(nodeId, parsed.data.slots);
       changed = true;

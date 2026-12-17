@@ -2,10 +2,11 @@ import React from 'react';
 import { GUEST_SURFACE_DOCK_SIZE_MIN } from '@openchamber/sdk';
 
 import type { GuestSurfaceDocking } from '@/lib/guests/surfaces';
-import type { PluginContextPanelMode } from '@/lib/surfaces/modes';
+import { machinePluginOf, type PluginContextPanelMode } from '@/lib/surfaces/modes';
 import { cn } from '@/lib/utils';
 
 import { GuestSurfacePane } from './GuestSurfacePane';
+import { MachinePluginPane } from './MachinePluginPane';
 import { PluginPane } from './PluginPane';
 
 const DOCK_LAYOUT = {
@@ -15,7 +16,7 @@ const DOCK_LAYOUT = {
   right: { container: 'flex-row-reverse', page: 'border-s border-border', vertical: false },
 } as const;
 
-const DockedGuestPage: React.FC<{ mode: PluginContextPanelMode; docking: GuestSurfaceDocking; panelOpen: boolean }> = ({ mode, docking, panelOpen }) => {
+const DockedGuestPage: React.FC<{ mode: PluginContextPanelMode; docking: GuestSurfaceDocking; panelOpen: boolean; pinnedDirectory?: string; pinnedSessionId?: string }> = ({ mode, docking, panelOpen, pinnedDirectory, pinnedSessionId }) => {
   const [requested, setRequested] = React.useState<number | null>(null);
   const layout = DOCK_LAYOUT[docking.dock];
   const size = Math.max(GUEST_SURFACE_DOCK_SIZE_MIN, requested ?? docking.size);
@@ -28,7 +29,7 @@ const DockedGuestPage: React.FC<{ mode: PluginContextPanelMode; docking: GuestSu
       )}
       style={layout.vertical ? { height: size } : { width: size }}
     >
-      <PluginPane mode={mode} onResize={setRequested} panelOpen={panelOpen} />
+      <PluginPane mode={mode} onResize={setRequested} panelOpen={panelOpen} pinnedDirectory={pinnedDirectory} pinnedSessionId={pinnedSessionId} />
     </div>
   );
 };
@@ -39,14 +40,19 @@ type GuestPanelContentProps = {
   docking: GuestSurfaceDocking | null;
   panelOpen?: boolean;
   surfaceMounted: boolean;
+  machinePageShown: boolean;
+  pinnedDirectory?: string;
+  pinnedSessionId?: string;
 };
 
-export const GuestPanelContent: React.FC<GuestPanelContentProps> = ({ mode, sharedSurface, docking, surfaceMounted, panelOpen = true }) => {
-  if (!sharedSurface) return <PluginPane mode={mode} panelOpen={panelOpen} />;
+export const GuestPanelContent: React.FC<GuestPanelContentProps> = ({ mode, sharedSurface, docking, surfaceMounted, machinePageShown, panelOpen = true, pinnedDirectory, pinnedSessionId }) => {
+  const machine = machinePluginOf(mode);
+  if (machine) return machinePageShown ? <MachinePluginPane nodeId={machine.nodeId} guestId={machine.guestId} panelOpen={panelOpen} pinnedDirectory={pinnedDirectory} pinnedSessionId={pinnedSessionId} /> : null;
+  if (!sharedSurface) return <PluginPane mode={mode} panelOpen={panelOpen} pinnedDirectory={pinnedDirectory} pinnedSessionId={pinnedSessionId} />;
   if (!docking) return surfaceMounted ? <GuestSurfacePane mode={mode} /> : null;
   return (
     <div className={cn('flex h-full', DOCK_LAYOUT[docking.dock].container)}>
-      <DockedGuestPage mode={mode} docking={docking} panelOpen={panelOpen} />
+      <DockedGuestPage mode={mode} docking={docking} panelOpen={panelOpen} pinnedDirectory={pinnedDirectory} pinnedSessionId={pinnedSessionId} />
       <div className="min-h-0 min-w-0 flex-1">
         {surfaceMounted ? <GuestSurfacePane mode={mode} /> : null}
       </div>

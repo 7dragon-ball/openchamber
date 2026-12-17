@@ -4,6 +4,7 @@ import { createContextWindowUIStorage } from '@/lib/contextWindow/storage';
 import type { ContextWindowRecord } from '@/lib/contextWindow/layoutState';
 import { EMPTY_NOTIFICATION_TEMPLATES, isLegacyDefaultTemplates } from '../utils/notificationTemplates';
 import { zonePlacementSchema } from '@/lib/workspace/zones';
+import { selectionQuickRepliesFromApprovalText } from '@/lib/selectionQuickReplies';
 import { sanitizeWorkStatusSectionOrder } from '@/components/chat/work-status/sections';
 import type { PersistOptions } from 'zustand/middleware';
 import {
@@ -15,6 +16,7 @@ import {
 } from './preferences';
 import { withoutForeignComparisons, sanitizeContextPanelByDirectory } from './contextPanelState';
 import type { LegacyZoneSizes, UIStore } from './types';
+import { parseAttachmentSaveMode } from '@/lib/settings/attachmentSaveMode';
 
 let adoptingDepth = 0;
 
@@ -39,12 +41,17 @@ const skippingAdoptions = <S>(storage: DeferredPersistStorage<S> | undefined): D
 
 const uiStorePersistOptions = {
   name: 'ui-store',
-  version: 33,
+  version: 34,
   migrate: (persistedState, version) => {
     if (!persistedState || typeof persistedState !== 'object') {
       return persistedState;
     }
     const state = persistedState as Record<string, unknown>;
+    if (version < 34) {
+      state.attachmentSaveMode = parseAttachmentSaveMode(state.attachmentSaveMode, state) ?? 'none';
+      delete state.savePastedImagesAsFiles;
+      delete state.saveAllAttachmentsAsFiles;
+    }
 
     if (version < 23) {
       state.tableCellWrap = true;
@@ -66,13 +73,15 @@ const uiStorePersistOptions = {
 
     if (version < 33) state.keepEarlierReplies = true;
 
-    if (version < 30) {
-      state.chatWidth = state.wideChatLayoutEnabled === true ? 'wider' : 'default';
-      delete state.wideChatLayoutEnabled;
+    if (version < 34) {
+      const replies = selectionQuickRepliesFromApprovalText(state.selectionApprovalText);
+      if (replies && state.selectionQuickReplies === undefined) state.selectionQuickReplies = replies;
+      delete state.selectionApprovalText;
     }
 
-    if (version < 32 && state.chatWidth === 'full') {
-      state.chatWidth = 'wider';
+    if (version < 30) {
+      state.chatWidth = state.wideChatLayoutEnabled === true ? 'full' : 'default';
+      delete state.wideChatLayoutEnabled;
     }
 
     if (version < 21 && state.workStatusHiddenSectionsExplicit !== true) {
@@ -348,6 +357,8 @@ const uiStorePersistOptions = {
     sessionGoalEnabled: state.sessionGoalEnabled,
     sessionGoalChecker: state.sessionGoalChecker,
     sessionGoalMaxAutoTurns: state.sessionGoalMaxAutoTurns,
+    sessionGoalAuditTimeout: state.sessionGoalAuditTimeout,
+    sessionGoalAuditTimeoutSeconds: state.sessionGoalAuditTimeoutSeconds,
     sessionGoalDefaultBudgetEnabled: state.sessionGoalDefaultBudgetEnabled,
     sessionGoalDefaultBudget: state.sessionGoalDefaultBudget,
     collapsibleThinkingBlocks: state.collapsibleThinkingBlocks,
@@ -395,6 +406,7 @@ const uiStorePersistOptions = {
     customProviderLogos: state.customProviderLogos,
     recentModels: state.recentModels,
     lastSelectedModel: state.lastSelectedModel,
+    lastSelectedModelOrigin: state.lastSelectedModelOrigin,
     recentAgents: state.recentAgents,
     favoriteAgents: state.favoriteAgents,
     recentEfforts: state.recentEfforts,
@@ -414,6 +426,7 @@ const uiStorePersistOptions = {
     showTerminalQuickKeysOnDesktop: state.showTerminalQuickKeysOnDesktop,
     sessionTabsEnabled: state.sessionTabsEnabled,
     sessionTabsPerWorkspace: state.sessionTabsPerWorkspace,
+    suppressMobilePushWhileDesktopActive: state.suppressMobilePushWhileDesktopActive,
     notifyOnSubtasks: state.notifyOnSubtasks,
     dockBadgeEnabled: state.dockBadgeEnabled,
     alwaysShowScrollbars: state.alwaysShowScrollbars,
@@ -463,7 +476,8 @@ const uiStorePersistOptions = {
     codeBlockLineWrap: state.codeBlockLineWrap,
     tableCellWrap: state.tableCellWrap,
     copyMessagesAsPlainText: state.copyMessagesAsPlainText,
-    selectionApprovalText: state.selectionApprovalText,
+    imageExportTarget: state.imageExportTarget,
+    selectionQuickReplies: state.selectionQuickReplies,
     showToolFileIcons: state.showToolFileIcons,
     showTurnChangedFiles: state.showTurnChangedFiles,
     keepEarlierReplies: state.keepEarlierReplies,
@@ -481,7 +495,8 @@ const uiStorePersistOptions = {
     promptNavigatorEnabled: state.promptNavigatorEnabled,
     showSplitAssistantMessageActions: state.showSplitAssistantMessageActions,
     allowPromptingSubagentSessions: state.allowPromptingSubagentSessions,
-    savePastedImagesAsFiles: state.savePastedImagesAsFiles,
+    attachmentSaveMode: state.attachmentSaveMode,
+    snippetPickerEnabled: state.snippetPickerEnabled,
     keepModelOnAgentSwitch: state.keepModelOnAgentSwitch,
     draftStartersVisible: state.draftStartersVisible,
     shortcutOverrides: state.shortcutOverrides,

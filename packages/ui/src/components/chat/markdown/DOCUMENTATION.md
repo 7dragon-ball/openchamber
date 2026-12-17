@@ -13,6 +13,8 @@ This module owns shared Markdown parsing, sanitization, presentation, code highl
 - File links that reach system reveal use the Files tree's runtime restrictions. Browsers and VS Code have no matching system-file-manager action.
 - Scheme parsing avoids constructing a URL for ordinary highlighted identifiers and paths. Malformed href escapes retain their literal spelling.
 - Unsafe or unsupported links remain inert after policy filtering. VS Code does not resolve web-session links against its separate session backend.
+- An address written without a protocol becomes a link (`remarkBareLinks`) only in prose: a lowercase host under `com`, `org`, `net`, `io`, `dev`, `ai` or `ua` opens over https, and `localhost` or `127.0.0.1` with a port over http. A path, query or fragment in any script links whole; an address that runs into a character no address carries (`|`, `^`, `{`, `\`, a symbol) stays text, because a link to its prefix would go elsewhere. Such a link asks no third party for a favicon, since the agent never named it as a link. Code, math, existing links, raw `<a>` and `<code>` content, emails and paths stay text, as does a host with a capital letter. A copy returns the address as it was written, and an authored link whose label only resembles its address still copies as a link. Such a link is drawn left to right, so its slashes and port keep their order inside right-to-left text.
+- A session link (`openchamber://session/…`) or a bare session id in prose becomes a link to that session (`remarkSessionLinks`). A bare id counts only as `ses_` plus at least 20 letters or digits, standing alone: one that runs into a word, follows a `/`, `=` or `.`, or carries a file extension stays text, as do ids in code and existing links.
 - App-owned tracker, repository and commit routes take priority over extension claims. Click-time registry reads preserve that priority without subscribing every rendered link to registry changes.
 - Extension identifiers have no browser destination and copy as plain text. If the extension disappears they become text again; an unavailable phone panel or project leaves an ordinary URL usable and gives an identifier an explanatory toast. Installing a linked extension folder still requires capability approval. Reference parsing leaves authored inline anchors and code alone because inserting links there can nest anchors.
 - Author-provided HTML cannot supply application navigation metadata or arbitrary utility classes. Only approved language classes survive on code; surviving inputs are disabled checkboxes. Validated generated links can restore their application URL after hardening changes custom schemes.
@@ -39,6 +41,7 @@ This module owns shared Markdown parsing, sanitization, presentation, code highl
 - Opaque-origin rendered pages receive validated image bytes as data URLs because passing an authenticated asset URL would expose its auth token to page scripts. VS Code uses its workspace-only filesystem bridge with the same size and signature validation because it has no message-scoped temporary-file grant route.
 - Message parts share gallery entries only while their React-owned image is mounted and loaded; entries retain no resolved URLs. Dropped tunnel reads are retried on the next open, and remote images are not fetched for viewer saves.
 - Media ownership includes the runtime and settled assistant text even when paths and IDs match. Color-scheme or callback changes preserve loaded assets; streaming text, tool output, reasoning and documents do not recreate ownership on every text update. Hidden providers reconcile missed endpoint events, including same-key renewal, and connect before child passive effects resolve sources.
+- Media cancellation links the owner signal with opener signals and read deadlines without requiring `AbortSignal.any` or `AbortSignal.timeout`, which older iOS WebViews lack. The fallback removes its abort listeners when the read aborts or settles, so finished reads do not stay attached to a long-lived owner.
 - Media nodes register in effects before viewport callbacks or microtasks request a batch, so embedded images share the same cap. Tool and reasoning local mode keeps its direct local-source policy; only assistant media uses message grants or the workspace bridge.
 - Selection serialization reads semantic source metadata before removing chrome. KaTeX contributes its TeX annotation once, file references remain plain paths, and images use authored source addresses; authenticated loaded URLs never enter copied Markdown. Layout-only word joiners are omitted.
 - Selection copy preserves formatting for reading and prompt reuse without promising byte-for-byte round trips. Plain copy emits visible labels and tab-separated table rows while retaining TeX. Native code-row newline placeholders contribute exactly one empty line, and emphasis markers hug their text.
@@ -54,6 +57,19 @@ This module owns shared Markdown parsing, sanitization, presentation, code highl
 - Diff parsing loads only for settled, bounded patches. Headerless model snippets receive parser-only coordinates; copy retains the original source. Suggestion fences use review context and its excerpt, show additions when no excerpt exists, and stay ordinary code outside a review comment; an empty hunk side names the preceding line.
 
 ## Decisions
+
+### Why bare links cover 7 domain endings and lowercase hosts only
+
+Linking every registered ending turns file names into links to strangers' sites: `README.md`, `main.rs`, `deploy.sh`, `app.py`, `backup.zip` and `demo.mov` are all valid domains, and so are `user.name`, `user.email` and `test.run`. The list holds the endings agents wrote real sites under in 5,663 messages of recorded sessions (`com` 22 times, `dev` 7, `ai`, `io` and `net` once each) plus `org`, and `ua` at the maintainer's request; `app` stays out because of `OpenChamber.app`. A host with a capital letter is a name in a sentence: 116 of the 151 host-shaped words under the first 6 endings were "GitHub.com" or "GitLab.com", some as "GitLab.com/self-hosted". With both rules and those 6 endings the same messages give 41 links for 3% more parse time, 38 of them real addresses and 3 the phrase "non-github.com hosts", which links because a hyphenated host is a valid one. A loopback host needs its port, since "localhost" alone is a word.
+
+### Why media cancellation links signals itself
+
+Some iOS WebViews before 17.4 have no `AbortSignal.any`, and older ones have no
+`AbortSignal.timeout`. Document reads and saved copies need cancellation from
+either the owner or the opener, plus a deadline for document reads, so the
+fallback wires listeners into a fresh controller and removes them as soon as
+the request ends. Native `AbortSignal.any` is used where it exists; the
+deadline is a timer either way, because it can be cleared when the read settles.
 
 ### Why a remounted block reuses its parsed tree
 

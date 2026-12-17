@@ -2,6 +2,7 @@ import React from 'react';
 import { SessionRecapNote } from '@/components/chat/SessionRecapSpacer';
 import type { Message, Part } from '@/lib/opencode/model';
 import { ChatColumnSessionContext, type ChatColumnSession } from '../chatColumnSession';
+import { ChatGuestMachine } from './ChatGuestMachine';
 import { ChatTranscriptContext } from './ChatTranscriptContext';
 import { Button } from '@/components/ui/button';
 import { KeepAlive } from '@/components/ui/KeepAlive';
@@ -9,7 +10,6 @@ import MessageList, { type MessageListHandle } from '../MessageList';
 import type { TimelineRevealGate } from '../timelineRevealGate';
 import {
     FLOATING_COMPOSER_DEFAULT_TAIL_INSET_PX,
-    FLOATING_COMPOSER_GAP_PX,
 } from '@/components/chat/composer/state/composerTailInset';
 import { registerComposerInsetReader } from '@/components/chat/composer/state/composerInsetReaders';
 import { SessionErrorNotice } from '@/components/chat/SessionErrorNotice';
@@ -26,7 +26,6 @@ import { useMessageSelectionClicks } from '../messageSelection/useMessageSelecti
 import { useI18n } from '@/lib/i18n';
 import { CHAT_SCROLL_STYLE } from './chatScrollStyle';
 import { shouldIgnoreChatNavigationTarget } from './chatKeyboardNavigation';
-import { usePromptRail } from './usePromptRail';
 import { useTimelineReveal } from './useTimelineReveal';
 import { RetainedDesktopTranscript } from './RetainedDesktopTranscript';
 import type { RetryOverlay } from '../timeline/types';
@@ -64,8 +63,9 @@ type ChatViewportProps = {
     isProgrammaticFollowActive: boolean;
     showLoadOlderButton: boolean;
     onLoadOlder: () => void;
-    turnIds: string[];
-    activeTurnId: string | null;
+    promptTurnIds: string[];
+    promptPreviewsByTurnId: Map<string, Part[]>;
+    railActiveTurnId: string | null;
     onSelectTurn: (turnId: string) => void;
     showPromptNavigator: boolean;
     canLoadEarlierPrompts: boolean;
@@ -107,8 +107,9 @@ export const ChatViewport = React.memo(({
     isProgrammaticFollowActive,
     showLoadOlderButton,
     onLoadOlder,
-    turnIds,
-    activeTurnId,
+    promptTurnIds,
+    promptPreviewsByTurnId,
+    railActiveTurnId,
     onSelectTurn,
     showPromptNavigator,
     canLoadEarlierPrompts,
@@ -127,7 +128,6 @@ export const ChatViewport = React.memo(({
     const showingTranscript = placeholder === undefined;
     const desktop = isDesktopShell();
     const transcriptVisible = showingTranscript && !(desktop && isDesktopExpandedInput);
-    const { promptPreviewsByTurnId, promptTurnIds, railActiveTurnId } = usePromptRail({ renderedMessages, turnIds, activeTurnId });
     const focusScrollContainer = React.useCallback((event: React.MouseEvent<HTMLElement>) => {
         if (event.defaultPrevented || shouldIgnoreChatNavigationTarget(event.target)) {
             return;
@@ -165,7 +165,7 @@ export const ChatViewport = React.memo(({
 
             <div className="relative flex-shrink-0" data-tail-reserve="" style={TAIL_RESERVE_HEIGHT}>
                 {floatingComposer && currentSessionId ? (
-                    <div className="oc-recap-hint pointer-events-none absolute inset-x-0 top-0 transition-opacity duration-300 ease-out">
+                    <div key={currentSessionId} className="oc-recap-hint pointer-events-none absolute inset-x-0 top-0 transition-opacity duration-300 ease-out">
                         <div className="chat-message-column">
                             <SessionRecapNote sessionId={currentSessionId} directory={directory} isMobile={isMobile} />
                         </div>
@@ -190,12 +190,10 @@ export const ChatViewport = React.memo(({
     }, []);
     const timelineRootStyle = React.useMemo((): React.CSSProperties & Record<'--chat-tail-reserve', string> => ({
         '--chat-tail-reserve': floatingComposer
-            ? `calc(${sessionIsWorking
-                ? `max(var(--chat-composer-tail-inset, ${FLOATING_COMPOSER_DEFAULT_TAIL_INSET_PX}px), var(--chat-composer-inset, 0px) + ${FLOATING_COMPOSER_GAP_PX}px)`
-                : `var(--chat-composer-tail-inset, ${FLOATING_COMPOSER_DEFAULT_TAIL_INSET_PX}px)`} + var(--chat-floating-panel-reserve, 0px))`
+            ? `calc(var(--chat-composer-tail-inset, ${FLOATING_COMPOSER_DEFAULT_TAIL_INSET_PX}px) + var(--chat-floating-panel-reserve, 0px))`
             : (isMobile ? '40px' : '10vh'),
         display: showingTranscript ? undefined : 'none',
-    }), [floatingComposer, isMobile, sessionIsWorking, showingTranscript]);
+    }), [floatingComposer, isMobile, showingTranscript]);
     useTimelineReveal({ timelineRootRef, scrollRef, revealGate, showingTranscript: transcriptVisible, endPinningReleased });
 
     const scrollContainerProps = React.useMemo(() => ({
@@ -234,27 +232,29 @@ export const ChatViewport = React.memo(({
                     >
                         <ChatTranscriptContext.Provider value={tableExpansion}>
                             <ChatColumnSessionContext.Provider value={session}>
-                                <MessageList
-                                    key={currentSessionKey}
-                                    ref={messageListRef}
-                                    sessionKey={currentSessionId}
-                                    messages={renderedMessages}
-                                    sessionIsWorking={sessionIsWorking}
-                                    activeStreamingMessageId={streamingMessageId}
-                                    activeStreamingPhase={activeStreamingPhase}
-                                    retryOverlay={retryOverlay}
-                                    isLoadingOlder={isLoadingOlder}
-                                    scrollToBottom={scrollToBottom}
-                                    endPinningReleased={endPinningReleased}
-                                    directory={directory}
-                                    registerList={registerSessionList}
-                                    onIsAtEndChange={onIsAtEndChange}
-                                    onListMetricsChange={onListMetricsChange}
-                                    onTimelineDataChange={onTimelineDataChange}
-                                    listHeader={listHeader}
-                                    listFooter={listFooter}
-                                    scrollContainerProps={scrollContainerProps}
-                                />
+                                <ChatGuestMachine>
+                                    <MessageList
+                                        key={currentSessionKey}
+                                        ref={messageListRef}
+                                        sessionKey={currentSessionId}
+                                        messages={renderedMessages}
+                                        sessionIsWorking={sessionIsWorking}
+                                        activeStreamingMessageId={streamingMessageId}
+                                        activeStreamingPhase={activeStreamingPhase}
+                                        retryOverlay={retryOverlay}
+                                        isLoadingOlder={isLoadingOlder}
+                                        scrollToBottom={scrollToBottom}
+                                        endPinningReleased={endPinningReleased}
+                                        directory={directory}
+                                        registerList={registerSessionList}
+                                        onIsAtEndChange={onIsAtEndChange}
+                                        onListMetricsChange={onListMetricsChange}
+                                        onTimelineDataChange={onTimelineDataChange}
+                                        listHeader={listHeader}
+                                        listFooter={listFooter}
+                                        scrollContainerProps={scrollContainerProps}
+                                    />
+                                </ChatGuestMachine>
                             </ChatColumnSessionContext.Provider>
                         </ChatTranscriptContext.Provider>
                     </KeepAlive>
@@ -316,8 +316,9 @@ export const ChatViewport = React.memo(({
         && prev.isProgrammaticFollowActive === next.isProgrammaticFollowActive
         && prev.showLoadOlderButton === next.showLoadOlderButton
         && prev.onLoadOlder === next.onLoadOlder
-        && prev.turnIds === next.turnIds
-        && prev.activeTurnId === next.activeTurnId
+        && prev.promptTurnIds === next.promptTurnIds
+        && prev.promptPreviewsByTurnId === next.promptPreviewsByTurnId
+        && prev.railActiveTurnId === next.railActiveTurnId
         && prev.onSelectTurn === next.onSelectTurn
         && prev.showPromptNavigator === next.showPromptNavigator
         && prev.canLoadEarlierPrompts === next.canLoadEarlierPrompts

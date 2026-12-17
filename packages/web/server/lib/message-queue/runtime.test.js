@@ -255,6 +255,32 @@ describe('scheduled task items', () => {
     await second.runtime.flush();
   });
 
+  it('passes a timer item to the paused-task send guard after restart', async () => {
+    const first = createRuntime();
+    first.openCode.state.active = { [SESSION]: { type: 'running' } };
+    await first.runtime.enqueue(SESSION, DIRECTORY, scheduled('project-1', {
+      scheduledTask: { projectId: 'project-1', taskId: 'task-1', scheduled: true },
+    }));
+    first.runtime.stop();
+    await first.runtime.flush();
+
+    const second = createRuntime({
+      dataDir: first.dataDir,
+      beforeScheduledTaskSend: async (_session, _directory, item) => {
+        if (item.scheduledTask.scheduled) throw Object.assign(new Error('Scheduled task is paused'), { statusCode: 409 });
+      },
+    });
+    await second.runtime.load();
+    second.runtime.start();
+    try {
+      await vi.waitFor(() => expect(second.runtime.sessionSnapshot(SESSION).items).toEqual([]));
+      expect(second.openCode.state.sent).toEqual([]);
+    } finally {
+      second.runtime.stop();
+      await second.runtime.flush();
+    }
+  });
+
   it.each([404, 409])('drops a target refusal %s without holding ordinary items behind it', async (statusCode) => {
     const results = [];
     const { runtime, openCode } = createRuntime({
@@ -1095,6 +1121,76 @@ describe('message queue runtime', () => {
     expect(sendPosts(openCode)).toEqual([{ path: `/api/session/${SESSION}/command`, body: { name: 'review', text: 'src' } }]);
   });
 
+  it('resolves a uniquely capitalized queued slash command to its registered spelling and keeps arguments verbatim', async () => {
+    const { runtime, openCode, emit, replayAfterSend } = createRuntime();
+    runtime.start();
+    openCode.state.commands = [{ name: 'reflect' }];
+    await runtime.enqueue(SESSION, DIRECTORY, item({ content: '/Reflect Auth Flow', text: '/Reflect Auth Flow' }));
+    emit({ type: 'session.status', properties: { sessionID: SESSION, status: { type: 'idle' } } });
+    await vi.waitFor(() => expect(openCode.state.sent).toHaveLength(1));
+    await replayAfterSend();
+    expect(sendPosts(openCode)).toEqual([
+      { path: `/api/session/${SESSION}/command`, body: { name: 'reflect', text: 'Auth Flow' } },
+    ]);
+  });
+
+  it('keeps a queued slash word followed by a newline or tab a plain prompt', async () => {
+    const { runtime, openCode, emit, replayAfterSend } = createRuntime();
+    runtime.start();
+    openCode.state.commands = [{ name: 'review' }];
+    await runtime.enqueue(SESSION, DIRECTORY, item({ content: '/review\nsrc', text: '/review\nsrc' }));
+    await runtime.enqueue(SESSION, DIRECTORY, item({ content: '/review\tsrc', text: '/review\tsrc' }));
+    emit({ type: 'session.status', properties: { sessionID: SESSION, status: { type: 'idle' } } });
+    await vi.waitFor(() => expect(openCode.state.sent).toHaveLength(1));
+    emit({ type: 'session.status', properties: { sessionID: SESSION, status: { type: 'idle' } } });
+    await vi.waitFor(() => expect(openCode.state.sent).toHaveLength(2));
+    await replayAfterSend();
+    expect(sendPosts(openCode)).toEqual([
+      { path: `/api/session/${SESSION}/prompt`, body: { text: '/review\nsrc' } },
+      { path: `/api/session/${SESSION}/prompt`, body: { text: '/review\tsrc' } },
+    ]);
+  });
+
+  it('prefers exact match and leaves ambiguous case-only queued slash commands as plain prompts', async () => {
+    const { runtime, openCode, emit, replayAfterSend } = createRuntime();
+    runtime.start();
+    openCode.state.commands = [{ name: 'clash' }, { name: 'Clash' }];
+    await runtime.enqueue(SESSION, DIRECTORY, item({ content: '/Clash Exact', text: '/Clash Exact' }));
+    await runtime.enqueue(SESSION, DIRECTORY, item({ content: '/CLASH Keep Raw', text: '/CLASH Keep Raw' }));
+    emit({ type: 'session.status', properties: { sessionID: SESSION, status: { type: 'idle' } } });
+    await vi.waitFor(() => expect(openCode.state.sent).toHaveLength(1));
+    emit({ type: 'session.status', properties: { sessionID: SESSION, status: { type: 'idle' } } });
+    await vi.waitFor(() => expect(openCode.state.sent).toHaveLength(2));
+    await replayAfterSend();
+    expect(sendPosts(openCode)).toEqual([
+      { path: `/api/session/${SESSION}/command`, body: { name: 'Clash', text: 'Exact' } },
+      { path: `/api/session/${SESSION}/prompt`, body: { text: '/CLASH Keep Raw' } },
+    ]);
+  });
+
+  it('does not route a queued non-exact command when an exact-case or conflicting-case skill exists', async () => {
+    const { runtime, openCode, emit, replayAfterSend } = createRuntime();
+    runtime.start();
+    openCode.state.commands = [{ name: 'reflect' }, { name: 'shared' }];
+    openCode.state.skills = [
+      { id: 'reflect-upper', name: 'Reflect' },
+      { id: 'shared-same', name: 'shared' },
+    ];
+    await runtime.enqueue(SESSION, DIRECTORY, item({ content: '/Reflect Exact Skill', text: '/Reflect Exact Skill' }));
+    await runtime.enqueue(SESSION, DIRECTORY, item({ content: '/REFLECT Conflict', text: '/REFLECT Conflict' }));
+    await runtime.enqueue(SESSION, DIRECTORY, item({ content: '/Shared Same Name', text: '/Shared Same Name' }));
+    for (let count = 1; count <= 3; count += 1) {
+      emit({ type: 'session.status', properties: { sessionID: SESSION, status: { type: 'idle' } } });
+      await vi.waitFor(() => expect(openCode.state.sent).toHaveLength(count));
+    }
+    await replayAfterSend();
+    expect(sendPosts(openCode)).toEqual([
+      { path: `/api/session/${SESSION}/prompt`, body: { text: '/Reflect Exact Skill' } },
+      { path: `/api/session/${SESSION}/prompt`, body: { text: '/REFLECT Conflict' } },
+      { path: `/api/session/${SESSION}/command`, body: { name: 'shared', text: 'Same Name' } },
+    ]);
+  });
+
   it('delivers captured context as synthetic messages, instructions first', async () => {
     const { runtime, openCode, emit, replayAfterSend } = createRuntime();
     runtime.start();
@@ -1133,6 +1229,25 @@ describe('message queue runtime', () => {
       files: [{ uri: 'data:text/plain,hi', name: 'f.txt' }],
       agents: [{ name: 'reviewer' }],
     });
+  });
+
+  it('delivers context a failed composer send already admitted under its own id, so OpenCode keeps one copy', async () => {
+    const { runtime, openCode, emit, replayAfterSend } = createRuntime();
+    const admittedBefore = 'msg_0000000000aaRecovered1';
+    openCode.state.admitted.add(admittedBefore);
+    runtime.start();
+    await runtime.enqueue(SESSION, DIRECTORY, item({
+      context: [
+        { kind: 'synthetic', text: 'conflict details', id: admittedBefore },
+        { kind: 'synthetic', text: 'conflict payload', id: 'msg_0000000000abRecovered2' },
+      ],
+    }));
+    emit({ type: 'session.status', properties: { sessionID: SESSION, status: { type: 'idle' } } });
+    await vi.waitFor(() => expect(openCode.state.sent.some((entry) => entry.path.endsWith('/prompt'))).toBe(true));
+    await replayAfterSend();
+
+    expect(sendPosts(openCode).filter((post) => post.path.endsWith('/synthetic')).map((post) => post.body.id)).toEqual([admittedBefore, 'msg_0000000000abRecovered2']);
+    expect([...openCode.state.admitted]).toEqual([admittedBefore, 'msg_0000000000abRecovered2']);
   });
 
   it('attaches mentioned skills OpenCode knows and names the rest', async () => {
@@ -1575,5 +1690,66 @@ describe('message queue runtime', () => {
       ]);
       expect(openCode.state.sent[0].body).toEqual({ sessionId: SESSION, directory: DIRECTORY });
     });
+  });
+
+  it('does not tick persisted queues before OpenCode connects, and clears backoff timers on hub connect', async () => {
+    const dataDir = makeDataDir();
+    const openCode = createOpenCode();
+    let connected = false;
+    let statusHandler = () => {};
+    const hub = {
+      isConnected: () => connected,
+      subscribeEvent: () => () => {},
+      subscribeStatus: (handler) => { statusHandler = handler; return () => {}; },
+    };
+
+    const seed = createMessageQueueRuntime({
+      globalEventHub: { subscribeEvent: () => () => {}, subscribeStatus: () => () => {} },
+      buildOpenCodeUrl: (fetchPath) => `http://opencode.test${fetchPath}`,
+      getOpenCodeAuthHeaders: () => ({}),
+      dataDir,
+      fetchImpl: openCode.fetchImpl,
+      dispatchQuietMs: 60_000,
+    });
+    await seed.enqueue(SESSION, DIRECTORY, item());
+    seed.stop();
+    await seed.flush();
+
+    openCode.fetchImpl.mockClear();
+    openCode.state.failNext = /\/prompt$/;
+    const runtime = createMessageQueueRuntime({
+      globalEventHub: hub,
+      buildOpenCodeUrl: (fetchPath) => `http://opencode.test${fetchPath}`,
+      getOpenCodeAuthHeaders: () => ({}),
+      dataDir,
+      fetchImpl: openCode.fetchImpl,
+      dispatchQuietMs: 0,
+      retryDelayMs: () => 60_000,
+    });
+    runtime.start();
+    await runtime.load();
+    for (let tick = 0; tick < 10; tick += 1) await new Promise((resolve) => setImmediate(resolve));
+
+    expect(openCode.fetchImpl).not.toHaveBeenCalled();
+
+    // A timer armed by connect must not tick if the hub disconnects before it runs.
+    connected = true;
+    statusHandler({ type: 'connect' });
+    connected = false;
+    await settle();
+    expect(openCode.fetchImpl).not.toHaveBeenCalled();
+
+    // The next connect attempts delivery, fails prompt, and arms a 60s backoff timer.
+    connected = true;
+    statusHandler({ type: 'connect' });
+    await vi.waitFor(() => expect(sendPosts(openCode)).toHaveLength(1));
+    await settle();
+    expect(openCode.state.sent).toEqual([]);
+
+    // Reconnect clears the 60s backoff timer and resets transient failure backoff immediately.
+    statusHandler({ type: 'connect' });
+    await vi.waitFor(() => expect(openCode.state.sent).toHaveLength(1));
+    runtime.stop();
+    await runtime.flush();
   });
 });

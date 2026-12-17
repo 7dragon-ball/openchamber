@@ -97,7 +97,12 @@ generic rendering.
   is admitted or failed, so they cannot change what it runs with. The composer
   passes `resolveSelection`, so which writes a send skips is decided after
   that wait, against what the session runs on then. `sendCommand` takes the
-  same place in that order, without resends. Each request
+  same place in that order, without resends. Every synthetic record
+  `sendMessage` admits before its prompt gets an ID from this client,
+  recorded by `noteSentMessage` as the sync layer records each local row's
+  ID, so the reducer can tell the send's own context (Magic Prompt
+  instructions, the skill fallback instruction) from another client's
+  records when the prompt's echo comes late. Each request
   of a send, including every resend, first checks that runtime instance, so a
   switch away and back stops it; a send captured on a runtime the user left
   does not hold back sends to the new one, and other sessions never wait. The
@@ -170,6 +175,18 @@ generic rendering.
 ### Transcript and result contracts
 
 - Message lookup walks cursor pages until a match or exhaustion. Callers that need proof of absence, such as `/fork`, follow the server cursor with the default page size. An explicit limit makes the SDK adapter drop the cursor on a short page, which cannot prove exhaustion. These lookups reject a repeated cursor or an empty page that promises more history. They also verify the anchor of an empty continuation: OpenCode returns an empty page both at the start of history and when a concurrent revert deletes the anchor. If that record no longer exists, the read fails. Other lookups stop at a repeated cursor. Evicted history resumes from the oldest retained message using OpenCode's cursor format.
+- Revert preflight reads past the shelled UI window through the exact stage
+  boundary, with full assistant snapshots. It checks the union of paths from
+  those snapshots and paths restored from an already staged revert's original
+  tree. A missing boundary fails the check. Restore without staging a new
+  boundary needs only the original snapshot paths.
+- Conversation-only rewind uses the bundled server's
+  `/api/session/:id/revert/conversation-only` route. The runtime transport carries it
+  through the normal OpenCode bridge; an unsupported response never falls back
+  to `session.revert.stage` with `files: false`. The OpenCode 2 wire format
+  preserves the legacy `partID` field across restarts and stock CLI reads.
+  The reserved `openchamber:conversation-revert:v1` value is distinct from
+  legacy `prt_` IDs and identifies a conversation-only boundary.
 - Context records are admitted before their prompt or slash command. Visible
   context IDs precede the prompt ID. A staged revert commits before any context
   is admitted because committing deletes records beyond its boundary. The

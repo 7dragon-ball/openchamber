@@ -1,3 +1,5 @@
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
+pinEnglishLocale();
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
@@ -109,6 +111,11 @@ test('shows machine status and enrollment errors, and only requests SSH installa
     const localLimit = () => host.querySelector<HTMLInputElement>('input[aria-label="Agents at once"]');
     const localOptIn = host.querySelector<HTMLElement>('[role="checkbox"][aria-label="Send work here when it has room"]');
     if (!localOptIn) throw new Error('Missing auto machine selection checkbox');
+    // The opt-in shows checked and disabled until its settings read answers.
+    const deadline = performance.now() + 2_000;
+    while (localOptIn.hasAttribute('aria-disabled') && performance.now() < deadline) {
+      await act(async () => { await new Promise((resolve) => requestAnimationFrame(resolve)); });
+    }
     expect(localOptIn.getAttribute('aria-checked')).toBe('false');
     expect(localLimit()?.value).toBe('4');
     await act(async () => {
@@ -143,7 +150,7 @@ test('shows machine status and enrollment errors, and only requests SSH installa
     expect(fields()).not.toContain('url');
     expect(fields()).not.toContain('link');
     const destination = dialog()?.querySelector<HTMLInputElement>('input[name="destination"]');
-    const install = dialog()?.querySelector<HTMLElement>('[role="checkbox"][aria-label="Install OpenChamber there if needed"]');
+    const install = dialog()?.querySelector<HTMLElement>('[role="checkbox"][aria-label="Install Maduoduo there if needed"]');
     const installHint = browser.document.querySelector('[role="dialog"] button[aria-label="More information"]');
     if (!destination || !install || !installHint) throw new Error('Missing SSH options');
     await act(async () => installHint.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
@@ -154,7 +161,7 @@ test('shows machine status and enrollment errors, and only requests SSH installa
     command.value = 'custom-openchamber';
     await click('Add');
     expect(sshRequests).toEqual([{ method: 'ssh', destination: 'user@workshop', port: 3000, command: 'custom-openchamber' }]);
-    expect(dialogStatus()?.textContent).toContain("Couldn't find the OpenChamber command");
+    expect(dialogStatus()?.textContent).toContain("Couldn't find the Maduoduo command");
     expect(dialogStatus()?.querySelector('.text-muted-foreground')?.textContent).toBe('sh: custom-openchamber: not found');
 
     await act(async () => install.click());
@@ -253,7 +260,7 @@ test('shows a saved window and its hub half as one row and removes both without 
       refresh,
       connectAccountMachine: async () => 'unreachable' as const,
       controlsFor: (host: DesktopHost) => ({
-        label: host.label, address: host.url, status: { reach: 'online' as const, text: 'Connected' }, isDefault: false,
+        label: host.label, address: host.url, status: { reach: 'online' as const, text: 'Connected' }, isDefault: false, isCurrent: false,
         switchTo: () => switched.push(host.id), openWindow: () => undefined, setDefault: () => undefined, edit: () => undefined, remove: refresh,
       }),
     };
@@ -344,6 +351,7 @@ test('opens an account machine in this window and reconnects its saved window fr
     siteUrl: 'https://openchamber.example', signedInAt: 1, checkedAt: 1, owner: true,
   };
   const grants: unknown[] = [];
+  const linkedHere: string[] = [];
   const globals = {
     window: browser, document: browser.document, navigator: browser.navigator, HTMLElement: browser.HTMLElement, Element: browser.Element,
     Node: browser.Node, Event: browser.Event, CustomEvent: browser.CustomEvent, localStorage: browser.localStorage,
@@ -356,6 +364,7 @@ test('opens an account machine in this window and reconnects its saved window fr
       if (path === '/api/openchamber/nodes/account-machines') {
         return Response.json({ machines: [{ deviceId: 'dev-b', instanceId: 'instance-dev-b', serverId: 'srv-b', name: 'Lab', surface: 'desktop', online: true, nodeId: null, state: 'offline', error: null }] });
       }
+      if (path === '/api/openchamber/nodes/account-machines/srv-b/connect') linkedHere.push('srv-b');
       if (path === '/api/openchamber-account/accounts/acc-1/machines') {
         return Response.json({ machines: [accountMachine('dev-a', 'srv-a', 'Studio'), accountMachine('dev-b', 'srv-b', 'Lab')] });
       }
@@ -388,7 +397,7 @@ test('opens an account machine in this window and reconnects its saved window fr
       return machine.id === 'dev-a' ? 'connected' as const : 'machine_not_enrolled' as const;
     },
     controlsFor: (host: DesktopHost) => ({
-      label: host.label, address: host.url, status: { reach: 'refused' as const, text: 'Authentication failed' }, isDefault: false,
+      label: host.label, address: host.url, status: { reach: 'refused' as const, text: 'Authentication failed' }, isDefault: false, isCurrent: false,
       switchTo: () => switched.push(host.id), openWindow: () => undefined, setDefault: () => undefined, edit: () => undefined, remove: async () => undefined,
     }),
   });
@@ -438,6 +447,13 @@ test('opens an account machine in this window and reconnects its saved window fr
     expect(connected).toEqual(['dev-a', 'dev-b', 'dev-a']);
     expect(redeemedGrants).toEqual(['oc_grant_test_1', 'oc_grant_test_2', 'oc_grant_test_3']);
     expect(switched).toEqual(['host-studio']);
+
+    // Saved in this app while its window is on another computer's server: one row, and that server can still connect to it.
+    await render([{ id: 'host-lab', label: 'Lab', url: 'https://lab.example/', nodeId: 'node-elsewhere', serverId: 'srv-b' }]);
+    expect(rowTitles()).toEqual(['Studio', 'Lab']);
+    const connect = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Connect');
+    await act(async () => connect?.click());
+    expect(linkedHere).toEqual(['srv-b']);
 
     await render(null);
     const webItems = (await menuItems('Studio')).map((entry) => entry.textContent);

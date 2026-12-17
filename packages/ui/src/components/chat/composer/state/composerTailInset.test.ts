@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { recordComposerSlotHeight, resolveComposerTailInset } from './composerTailInset';
+import { recordComposerSlotHeight, resolveComposerTailInset, settleWorkingTailInset, workingTailInset } from './composerTailInset';
 
 describe('resolveComposerTailInset', () => {
     test('a resting composer reserves its height plus the gap', () => {
@@ -35,6 +35,13 @@ describe('recordComposerSlotHeight', () => {
         expect(recordComposerSlotHeight(column, 180).grown).toBe(true);
     });
 
+    test('a read-only banner taller than the default composer, with no composer measured yet, still clears the transcript end', () => {
+        // SAFETY: the column is only a WeakMap key here, so any object stands in for it.
+        const column = {} as HTMLElement;
+        expect(recordComposerSlotHeight(column, 74, false)).toEqual({ tailInset: 208, grown: false });
+        expect(recordComposerSlotHeight(column, 300, false)).toEqual({ tailInset: 292, grown: false });
+    });
+
     test('a pinned slot taller than the resting composer is grown, without moving the floor', () => {
         // SAFETY: the column is only a WeakMap key here, so any object stands in for it.
         const column = {} as HTMLElement;
@@ -42,5 +49,24 @@ describe('recordComposerSlotHeight', () => {
         expect(recordComposerSlotHeight(column, 162, false)).toEqual({ tailInset: 194, grown: true });
         expect(recordComposerSlotHeight(column, 110, false).grown).toBe(false);
         expect(recordComposerSlotHeight(column, 114)).toEqual({ tailInset: 194, grown: false });
+    });
+});
+
+describe('workingTailInset', () => {
+    test('a send from a grown composer does not raise the end before the composer shrinks', () => {
+        // SAFETY: the column is only a WeakMap key here, so any object stands in for it.
+        const column = {} as HTMLElement;
+        expect(workingTailInset(column, 200, 260, false)).toBe(200);
+        expect(workingTailInset(column, 200, 260, true)).toBe(200);
+        expect(workingTailInset(column, 200, 120, true)).toBe(200);
+        expect(workingTailInset(column, 200, 160, true)).toBe(240);
+    });
+
+    test('after it settles, a composer still grown while working gets the whole gap', () => {
+        // SAFETY: the column is only a WeakMap key here, so any object stands in for it.
+        const column = {} as HTMLElement;
+        expect(workingTailInset(column, 200, 260, true)).toBe(200);
+        settleWorkingTailInset(column);
+        expect(workingTailInset(column, 200, 260, true)).toBe(340);
     });
 });

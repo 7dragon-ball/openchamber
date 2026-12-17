@@ -35,7 +35,7 @@ import { captureRuntimeInstance, getRuntimeKey } from "@/lib/runtime-switch"
 import { getRegisteredRuntimeAPIs } from "@/contexts/runtimeAPIRegistry"
 import { markStartupTrace } from "@/lib/startupTrace"
 import { assertProviderCircuitClosed, recordProviderError, recordProviderSuccess } from "./provider-tracker"
-import { captureSendRuntime, inSessionSendOrder, resendWhileUndelivered, stopPendingResends } from "./prompt-resend"
+import { captureSendRuntime, inSessionSendOrder, noteSentMessage, resendWhileUndelivered, stopPendingResends } from "./prompt-resend"
 import { runtimeRoutingFailureOf, validateRuntimeResponse } from "./runtime-routing"
 import { normalizePath } from "@/lib/pathNormalization"
 import { PART_SHELLS_HEADER, PART_SHELLS_VERSION } from "./toolContentShells"
@@ -63,7 +63,7 @@ import {
   toModelRef,
 } from "./model"
 import { ascendingId } from "./ids"
-import { matchSkillMentions, type SkillAttachmentRef } from "./skill-mentions"
+import { matchSkillMentions, type SkillAttachmentRef, type SkillMentions } from "./skill-mentions"
 import { runningShellFromWire, shellCancellationNote, type RunningShell, type ShellToStop } from "./background-shell"
 import { runningImageJobFromWire, type RunningImageJob } from "./background-image"
 import { writeTempFiles, type TempFileResult, type TempFileSource } from "./temp-files"
@@ -71,6 +71,7 @@ import { subagentCancellationNote } from "./subagent-run"
 import { toJsonRecord } from "./json"
 import { projectProviderCatalog, type ProviderCatalog } from "./provider-catalog"
 import { readMessageThroughAncestors } from "./message-ownership"
+import { readRevertRestorePaths } from "./revert-restore-paths"
 import {
   mergeConfigDocuments,
   projectAgent,
@@ -183,10 +184,7 @@ export function normalizeOpencodeError(operation: string, error: unknown): Openc
   return new OpencodeApiError(operation, String(error), { cause: error })
 }
 
-export type SkillMentions = {
-  names: readonly string[]
-  instructionFor: (names: readonly string[]) => string | null
-}
+export type { SkillMentions } from "./skill-mentions"
 
 const isSkillNotFound = (error: OpencodeApiError): boolean =>
   error.tag === "InvalidRequestError" && error.detail.startsWith("Skill not found")
@@ -524,13 +522,14 @@ export type SyntheticContextInput = {
 const pageCursor = (cursor: { previous?: string | null; next?: string | null }) =>
   compact({ previous: cursor.previous ?? undefined, next: cursor.next ?? undefined })
 
-const dedupeById = <T extends { id: string }>(lists: T[][]): T[] => {
+const dedupeSessionRequests = <T extends { id: string; sessionID: string }>(lists: T[][]): T[] => {
   const merged: T[] = []
   const seen = new Set<string>()
   for (const list of lists) {
     for (const item of list) {
-      if (!item?.id || seen.has(item.id)) continue
-      seen.add(item.id)
+      const key = `${item?.sessionID}\0${item?.id}`
+      if (!item?.id || seen.has(key)) continue
+      seen.add(key)
       merged.push(item)
     }
   }
@@ -899,7 +898,7 @@ class OpencodeService {
     const marks = options.global ? sessionPageMarksSchema.safeParse(response).data : undefined
     const projected = response.data.map(projectSession)
     return {
-      sessions: rootsOnly ? projected.filter((session) => !isWindowedChildSession(session)) : projected,
+      sessions: rootsOnly ? projected.filter((session) => !isWindowedChildSession(session) || Boolean(session.time?.archived)) : projected,
       cursor: pageCursor(response.cursor),
       ...marks,
     }
@@ -1215,7 +1214,7 @@ class OpencodeService {
     delivery?: SessionInboxDelivery
     directory?: string | null
     skills?: SkillMentions
-    beforeSend?: () => void
+    beforeSend?: () => void | Promise<void>
     commitRevert?: () => Promise<void>
   }): Promise<string> {
     const { assertCanSend, isCurrent } = captureSendRuntime(params.runtimeKey)
@@ -1249,7 +1248,7 @@ class OpencodeService {
       await call("session.synthetic", () =>
         this.clientFor(params.directory).session.synthetic({
           sessionID: params.id,
-          id: item.id,
+          id: noteSentMessage(item.id ?? ascendingId("msg")),
           text: item.text,
           description: item.description,
           metadata: item.metadata ? toJsonRecord(item.metadata) : undefined,
@@ -1258,9 +1257,9 @@ class OpencodeService {
         }),
       )
     }
-    const prompt = (skills: readonly SkillAttachmentRef[]) => {
+    const prompt = async (skills: readonly SkillAttachmentRef[]) => {
       assertCanSend()
-      params.beforeSend?.()
+      await params.beforeSend?.()
       return resendWhileUndelivered(params.id, () => call("session.prompt", () =>
         this.clientFor(params.directory).session.prompt({
           sessionID: params.id,
@@ -1284,13 +1283,14 @@ class OpencodeService {
         for (const item of context) {
           await admitSynthetic(item)
         }
-        if (unresolvedInstruction) await admitSynthetic({ text: unresolvedInstruction })
+        if (unresolvedInstruction) await admitSynthetic({ id: params.skills?.instructionId?.(skills.unresolved), text: unresolvedInstruction })
         try {
           await prompt(skills.attached)
         } catch (error) {
           if (skills.attached.length === 0 || !(error instanceof OpencodeApiError) || !isSkillNotFound(error)) throw error
-          const instruction = params.skills?.instructionFor(skills.attached.map((skill) => skill.name)) ?? null
-          if (instruction) await admitSynthetic({ text: instruction })
+          const missing = skills.attached.map((skill) => skill.name)
+          const instruction = params.skills?.instructionFor(missing) ?? null
+          if (instruction) await admitSynthetic({ id: params.skills?.instructionId?.(missing), text: instruction })
           await prompt([])
         }
       })
@@ -1317,7 +1317,7 @@ class OpencodeService {
     context?: SyntheticContextInput[]
     delivery?: SessionInboxDelivery
     directory?: string | null
-    beforeSend?: () => void
+    beforeSend?: () => void | Promise<void>
     commitRevert?: () => Promise<void>
   }): Promise<void> {
     const { assertCanSend, isCurrent } = captureSendRuntime(params.runtimeKey)
@@ -1345,7 +1345,7 @@ class OpencodeService {
         )
       }
       assertCanSend()
-      params.beforeSend?.()
+      await params.beforeSend?.()
       await call("session.command", () =>
         this.clientFor(params.directory).session.command({
           sessionID: params.id,
@@ -1421,6 +1421,7 @@ class OpencodeService {
     return id
   }
 
+  readRevertRestorePaths = readRevertRestorePaths
   async stageRevert(sessionId: string, messageId: string, options?: { files?: boolean; directory?: string | null }): Promise<SessionRevert> {
     return call("session.revert.stage", () =>
       this.clientFor(options?.directory).session.revert.stage({
@@ -1430,11 +1431,9 @@ class OpencodeService {
       }),
     )
   }
-
   async clearRevert(sessionId: string, directory?: string | null): Promise<void> {
     await call("session.revert.clear", () => this.clientFor(directory).session.revert.clear({ sessionID: sessionId }))
   }
-
   async commitRevert(sessionId: string, directory?: string | null): Promise<void> {
     await call("session.revert.commit", () => this.clientFor(directory).session.revert.commit({ sessionID: sessionId }))
   }
@@ -1564,9 +1563,8 @@ class OpencodeService {
         ),
       ),
     )
-    return dedupeById(lists)
+    return dedupeSessionRequests(lists)
   }
-
 
   async replyToForm(sessionID: string, formID: string, answer: FormAnswer, directory?: string | null): Promise<boolean> {
     await call("session.form.reply", () => this.clientFor(directory).session.form.reply({ sessionID, formID, answer }))
@@ -1587,7 +1585,7 @@ class OpencodeService {
         ),
       ),
     )
-    return dedupeById(lists)
+    return dedupeSessionRequests(lists)
   }
 
 

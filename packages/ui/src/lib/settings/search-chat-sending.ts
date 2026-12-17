@@ -36,6 +36,13 @@ export const CHAT_SENDING_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     keywords: ['office', 'document', 'word', 'excel', 'powerpoint', 'opendocument', 'docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods', 'drop', 'attachment', 'convert', 'save'],
   },
   {
+    id: 'chat.attachment-save-mode',
+    page: 'chat',
+    titleKey: 'settings.openchamber.visual.field.attachmentSaveMode',
+    descriptionKey: 'settings.openchamber.visual.field.saveAllAttachmentsAsFilesInfo',
+    keywords: ['attachment', 'file', 'path', 'server', 'upload', 'pdf', 'text', 'image', 'tools', 'screenshot', 'paste', 'vision', 'text-only', 'model', 'link'],
+  },
+  {
     id: 'chat.enter-to-send',
     page: 'chat',
     titleKey: 'settings.openchamber.visual.field.enterToSend',
@@ -50,5 +57,12 @@ export const CHAT_SENDING_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     descriptionKey: 'settings.openchamber.visual.field.mobileReturnKeySendsHint',
     keywords: ['enter', 'return', 'send', 'newline', 'keyboard', 'enterkeyhint', 'voice', 'dictation', 'swipe up'],
     isAvailable: (ctx) => ctx.isMobile,
+  },
+  {
+    id: 'chat.snippet-picker',
+    page: 'chat',
+    titleKey: 'settings.openchamber.visual.field.snippetPickerEnabled',
+    descriptionKey: 'settings.openchamber.visual.field.snippetPickerEnabledInfo',
+    keywords: ['snippet', 'snippets', 'hash', '#', 'autocomplete', 'popup', 'picker', 'suggestions'],
   },
 ];

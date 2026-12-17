@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { opencodeClient } from "@/lib/opencode/client"
 import { useConfigStore } from "@/stores/useConfigStore"
+import { useUIStore } from "@/stores/useUIStore"
 import type { AttachedFile } from "@/stores/types/sessionTypes"
 import { serverAttachmentSchema, toAttachedFile, withOriginalAttachment } from "@/stores/messageQueueAttachments"
 import { attachmentWireName } from "@/lib/attachmentIdentity"
@@ -81,12 +82,37 @@ describe("attachments sent to a model without their input type", () => {
     expect(write).not.toHaveBeenCalled()
   })
 
-  test("a model that supports PDFs receives the PDF attachment unchanged", async () => {
+  test("readable uploads stay inline and optionally include one tool path per file", async () => {
     withInputs(["TEXT", "PDF"])
     const write = mockWrite()
-    const [sent] = await filesForModel(model, [pdf], "/repo", current)
-    expect(sent).toBe(pdf)
+    const reference = { ...text, url: "file:///repo/guide.txt", filename: "guide.txt" }
+    const files = [pdf, text, reference]
+    expect(await filesForModel(model, files, "/repo", current)).toEqual(files)
     expect(write).not.toHaveBeenCalled()
+
+    const { attachmentSaveMode, setAttachmentSaveMode } = useUIStore.getState()
+    restores.push(() => setAttachmentSaveMode(attachmentSaveMode))
+    setAttachmentSaveMode("pasted-images")
+    expect(await filesForModel(model, files, "/repo", current)).toEqual(files)
+    expect(write).not.toHaveBeenCalled()
+    setAttachmentSaveMode("all")
+    const sent = await filesForModel(model, files, "/repo", current)
+    expect(sent).toEqual([pdf, sent[1], text, sent[3], reference])
+    expect(noteText(sent[1].url)).toContain("[manual.pdf](/tmp/opencode/openchamber/test/manual.pdf)")
+    expect(noteText(sent[3].url)).toContain("[notes.txt](/tmp/opencode/openchamber/test/notes.txt)")
+    expect(await filesForModel(model, sent, "/repo", current)).toEqual(sent)
+    expect(write).toHaveBeenCalledTimes(2)
+
+    withInputs()
+    const upload: AttachedFile = {
+      id: "upload", file: new File(["notes"], text.filename, { type: text.mime }),
+      dataUrl: text.url, mimeType: text.mime, filename: text.filename, size: 5, source: "local",
+    }
+    const queued = await attachedFilesForModel(model, [upload], "/repo", current)
+    expect(queued[0]).toBe(upload)
+    expect(noteText(queued[1].dataUrl)).toContain("[notes.txt](/tmp/opencode/openchamber/test/notes.txt)")
+    expect(await attachedFilesForModel(model, queued, "/repo", current)).toEqual(queued)
+    expect(write).toHaveBeenCalledTimes(3)
   })
 
   test("a model that reads images but not PDFs receives images normally", async () => {
@@ -254,18 +280,70 @@ describe("attachments sent to a model without their input type", () => {
     expect(noteText(sent.url)).toContain("/repo/docs/archive.zip")
   })
 
-  test("media OpenCode does not hand to the model go as paths even when the model lists their input", async () => {
+  test("audio and video a model lists go as the file plus a note to a saved copy; other unsupported media go as paths", async () => {
     withInputs(["text", "image", "audio", "video"])
     const write = mockWrite()
     const audio = { ...text, mime: "audio/mpeg", url: `data:audio/mpeg;base64,${btoa("ID3-test")}`, filename: "voice.mp3" }
     const video = { ...text, mime: "video/mp4", url: `data:video/mp4;base64,${btoa("mp4-test")}`, filename: "movie.mp4" }
     const avif = { ...text, mime: "image/avif", url: `data:image/avif;base64,${btoa("avif-test")}`, filename: "photo.avif" }
-    const [sentAudio, sentVideo, sentAvif, sentImage] = await filesForModel(model, [audio, video, avif, image], "/repo", current)
+    const sent = await filesForModel(model, [audio, video, avif, image], "/repo", current)
     expect(write).toHaveBeenCalledTimes(3)
-    expect(noteText(sentAudio.url)).toContain("voice.mp3")
-    expect(noteText(sentVideo.url)).toContain("movie.mp4")
-    expect(noteText(sentAvif.url)).toContain("photo.avif")
+    const [sentAudio, audioNote, sentVideo, videoNote, sentAvif, sentImage] = sent
+    expect(sent).toHaveLength(6)
+    expect(sentAudio).toBe(audio)
+    expect(audioNote.filename).toBe("voice.mp3")
+    expect(noteText(audioNote.url)).toBe("File saved on disk: [voice.mp3](/tmp/opencode/openchamber/test/voice.mp3)\nThe same file is attached to this message.\n")
+    expect(sentVideo).toBe(video)
+    expect(noteText(videoNote.url)).toContain("[movie.mp4](/tmp/opencode/openchamber/test/movie.mp4)")
+    expect(noteText(sentAvif.url)).toContain("The model cannot read this attachment directly.")
     expect(sentImage).toBe(image)
+  })
+
+  test("audio sent again with the note to its copy is not saved a second time", async () => {
+    withInputs(["text", "audio"])
+    const write = mockWrite()
+    const audio = { ...text, mime: "audio/wav", url: `data:audio/wav;base64,${btoa("RIFF")}`, filename: "/home/me/beeps.wav" }
+    const first = await filesForModel(model, [audio], "/repo", current)
+    const again = await filesForModel(model, first, "/repo", current)
+    expect(again).toEqual(first)
+    expect(write).toHaveBeenCalledTimes(1)
+  })
+
+  test("audio whose copy cannot be saved stops the send and names the file, so the draft stays", async () => {
+    withInputs(["text", "audio"])
+    const write = spyOn(opencodeClient, "writeOpenCodeTempFiles").mockImplementation(async (_directory, files) => (
+      files.map(({ filename }) => ({ filename, error: new Error("disk full") }))
+    ))
+    restores.push(() => write.mockRestore())
+    const audio = { ...text, mime: "audio/wav", url: `data:audio/wav;base64,${btoa("RIFF")}`, filename: "beeps.wav" }
+    await expect(filesForModel(model, [audio, text], "/repo", current)).rejects.toThrow(AttachmentPathSaveError)
+    await expect(filesForModel(model, [audio, pdf], "/repo", current)).rejects.toThrow("Could not save beeps.wav, manual.pdf for")
+    const file: AttachedFile = {
+      id: "attachment-1", file: new File(["RIFF"], "beeps.wav", { type: "audio/wav" }),
+      dataUrl: audio.url, mimeType: "audio/wav", filename: "beeps.wav", size: 4, source: "local",
+    }
+    await expect(attachedFilesForModel(model, [file], "/repo", current)).rejects.toThrow(AttachmentPathSaveError)
+  })
+
+  test("queued audio keeps its identity and gains the note to its saved copy, which an edit brings back", async () => {
+    withInputs(["text", "audio"])
+    const write = mockWrite()
+    const file: AttachedFile = {
+      id: "attachment-1", file: new File(["RIFF"], "beeps.wav", { type: "audio/wav" }),
+      dataUrl: `data:audio/wav;base64,${btoa("RIFF")}`, mimeType: "audio/wav", filename: "beeps.wav", size: 4, source: "local",
+    }
+    const queued = await attachedFilesForModel(model, [file], "/repo", current)
+    const [sentFile, note] = queued
+    expect(queued).toHaveLength(2)
+    expect(sentFile).toBe(file)
+    expect(note.id).toBe("attachment-1-saved-copy")
+    expect(note.filename).toBe("beeps.wav")
+    expect(note.agentPath).toBe("/tmp/opencode/openchamber/test/beeps.wav")
+    expect(note.original).toBeUndefined()
+    expect(await note.file.text()).toBe(noteText(note.dataUrl))
+    expect(noteText(note.dataUrl)).toContain("The same file is attached to this message.")
+    expect(await attachedFilesForModel(model, queued, "/repo", current)).toEqual(queued)
+    expect(write).toHaveBeenCalledTimes(1)
   })
 
   test("an absolute desktop path is reduced to a filename when copied", async () => {

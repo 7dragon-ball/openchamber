@@ -310,7 +310,7 @@ const skillCatalogSchema = z.object({
   id: nonEmptyTrimmed,
   label: nonEmptyTrimmed,
   source: nonEmptyTrimmed,
-  subpath: trimmed.optional().catch(undefined),
+  subpath: z.string().optional().catch(undefined),
   gitIdentityId: trimmed.optional().catch(undefined),
 });
 
@@ -337,6 +337,7 @@ const nonNegativeFinite = finiteNumber.nonnegative();
 
 const projectEntrySchema = z.object({
   path: nonEmptyTrimmed,
+  membershipVersion: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional().catch(undefined),
   label: nonEmptyTrimmed.optional().catch(undefined),
   labelSource: z.enum(['auto', 'manual']).optional().catch(undefined),
   icon: nonEmptyTrimmed.optional().catch(undefined),
@@ -378,6 +379,7 @@ export const parseProjects = fromSchema(
       seenPaths.add(normalizedPath);
 
       const project: ProjectEntry = { id, path: normalizedPath };
+      if (parsed.data.membershipVersion !== undefined) project.membershipVersion = parsed.data.membershipVersion;
       if (parsed.data.label) project.label = parsed.data.label;
       if (parsed.data.label && parsed.data.labelSource) project.labelSource = parsed.data.labelSource;
       if (parsed.data.icon) project.icon = parsed.data.icon;
@@ -407,14 +409,14 @@ export const parseFollowUpBehavior: SettingsParser<'steer' | 'queue'> = (value, 
   return legacy.data ? 'queue' : 'steer';
 };
 
-const chatWidthSchema = z.enum(['default', 'wider', 'full']).transform((width) => (width === 'full' ? 'wider' : width));
+const chatWidthSchema = z.enum(['default', 'wider', 'full']);
 
-export const parseChatWidth: SettingsParser<'default' | 'wider'> = (value, raw) => {
+export const parseChatWidth: SettingsParser<'default' | 'wider' | 'full'> = (value, raw) => {
   const direct = chatWidthSchema.safeParse(value);
   if (direct.success) return direct.data;
   const legacy = z.boolean().safeParse(raw.wideChatLayoutEnabled);
   if (!legacy.success) return undefined;
-  return legacy.data ? 'wider' : 'default';
+  return legacy.data ? 'full' : 'default';
 };
 
 export const parseKeepEarlierReplies: SettingsParser<boolean> = (value, raw) => {

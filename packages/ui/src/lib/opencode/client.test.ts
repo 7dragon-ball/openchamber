@@ -4,6 +4,7 @@ import { isAmbiguousSendFailure } from '@/sync/send-failure-classification'
 import { adoptRelayTunnel, deactivateRelayTunnel } from "@/lib/relay/runtime-tunnel"
 import type { RelayTunnelClient } from "@/lib/relay/tunnel-client"
 import { useSpacesStore } from "@/lib/spaces/spaces-store"
+import type { Session } from './model'
 
 // The generated `@opencode/client` runs for real here; only the runtime
 // transport (`runtimeFetch`) and runtime identity are replaced. That keeps
@@ -262,6 +263,21 @@ describe("request fidelity", () => {
     await opencodeClient.listSessionsPage({ global: true, limit: 100, machineId: "a1b2c3d4e5f6" })
     expect(requests[1].headers.get("x-openchamber-machine-head")).toBe("a1b2c3d4e5f6")
     expect(requests[1].headers.has("x-opencode-directory")).toBe(false)
+  })
+
+  test("a roots-only list keeps archived linked children and drops active ones", async () => {
+    responses.push(json({ compatibility: { capabilities: ["api.session-roots-only.v1"] } }))
+    expect(await opencodeClient.supportsSessionWindow()).toBe(true)
+    const linked = (id: string, archived?: number) => ({
+      ...sessionInfo,
+      id,
+      metadata: { openchamber: { kind: "operator-child", parentID: "ses_1" } },
+      time: archived === undefined ? { created: 1, updated: 2 } : { created: 1, updated: 2, archived },
+    })
+    responses.push(json({ data: [sessionInfo, linked("ses_active"), linked("ses_archived", 3)], cursor: {} }))
+    const page = await opencodeClient.listSessionsPage({ global: true, rootsOnly: true })
+    expect(requests.at(-1)?.headers.get("x-openchamber-roots-only")).toBe("1")
+    expect(page.sessions.map((session: Session) => session.id)).toEqual(["ses_1", "ses_archived"])
   })
 
   test("the active-session snapshot is the host's, except for a directory inside an isolated space", async () => {
@@ -998,6 +1014,28 @@ describe("sendMessage with inline skills", () => {
     expect(requests[2].body).toMatchObject({ id: "msg_1", skills: [{ id: "deploy" }] })
     expect(requests[3].body).toMatchObject({ text: "use: deploy" })
     expect(requests[4].body).toEqual({ id: "msg_1", text: "x" })
+  })
+
+  test("each skill instruction goes out under the id its missing names give it", async () => {
+    responses.push(
+      json({ location: { directory: "/repo/app" }, data: [skillInfo("deploy")] }),
+      json({ id: "syn_1" }),
+      json({ _tag: "InvalidRequestError", message: "Skill not found: deploy", field: "skills" }, 400),
+      json({ id: "syn_2" }),
+      json({ id: "msg_1" }),
+    )
+    await opencodeClient.sendMessage({
+      id: "ses_1",
+      providerID: "openai",
+      text: "x",
+      messageId: "msg_1",
+      skills: { names: ["deploy", "ghost"], instructionFor, instructionId: (names: readonly string[]) => `msg_instruction_${names.join("_")}` },
+    })
+    const instructions = requests.filter((r) => r.url.pathname.endsWith("/synthetic")).map((r) => r.body)
+    expect(instructions).toMatchObject([
+      { id: "msg_instruction_ghost", text: "use: ghost" },
+      { id: "msg_instruction_deploy", text: "use: deploy" },
+    ])
   })
 
   test("a skill removed while OpenCode was unreachable still falls back to the instruction", async () => {

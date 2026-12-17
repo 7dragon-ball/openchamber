@@ -213,8 +213,10 @@ receive the bridge.
 
 `scripts/smoke-context-menu.mjs`, run with Electron on an isolated display and
 clipboard, checks the real dependency's menu identity, translations, native
-clipboard writes and Save Image As: a window reloaded before the image arrives
-still saves it without a main-process error, and an image server that answers
+clipboard writes, Paste and Match Style (a formatted clipboard pasted as plain
+text into a textarea and a contenteditable element) and Save Image As: a window
+reloaded before the image arrives still saves it without a main-process error,
+and an image server that answers
 500 is asked once. On Linux, run it inside a disposable container with its own Xvfb
 display; it writes synthetic data to that display's clipboard and selection.
 The fixture clicks the built menu item programmatically. A live right-click,
@@ -287,6 +289,7 @@ IPC results if its endpoint changes while the read is pending.
 | `session-link-gate.mjs` | Whether the main window's current document listens for session links: it does once it asks for its pending links, or after a fallback delay for a remote page that never asks. Until then links wait in the queue |
 | `pairing-deep-link.mjs` | Validates an `openchamber://connect` pairing link for the confirmation prompt. A link with request headers is checked by the renderer's own rules (`packages/ui/src/lib/pairingHeaders.ts`), so the prompt names exactly the origin and headers that will be installed, values masked, in the app's language. After the user confirms, the main window's renderer redeems it (`desktop_take_pending_host_actions`) with the same code as Import Link, so relay-only links pair over the E2EE tunnel. `openchamber://host/<id>` for a host with a relay leg goes through the same queue |
 | `remote-page-policy.mjs` | What remote-safe IPC accepts from and returns to another server's page: the commands remote pages may invoke, splash colour parsing, tray locale codes, host list without credentials |
+| `file-download-sink.mjs` | Local-page streaming save sink for desktop file downloads: `dialog.showSaveDialog`, backpressured sibling `.part` writes, atomic commit, and navigation/quit cleanup |
 | `shell-environment.mjs` | Asynchronous login-shell environment discovery and shared one-shot probe |
 | `windows-app-discovery.mjs` | Windows "Open in": which apps are installed, their icons, and launch candidates. Every `where.exe` and PowerShell lookup is awaited, because a synchronous spawn per candidate froze the window for the whole scan |
 | `linux-app-discovery.mjs` | Linux "Open in": installed FreeDesktop entries, their icons, launch candidates and the chain that runs them. The generic "Terminal" id tries `xdg-terminal-exec` first with `--dir=<path>`, the only spelling the reference implementation parses. The binary runs only after its file, or the file a packaged launcher forwards to, shows support for `--dir=`, and `--print-id` runs bounded only where that file lists it, because older versions ignore that flag and `--help` and open a terminal. Explicit apps reach it only after their own entry fails. Every terminal candidate starts in the project directory; entries get it as an argument through `%f`/`%F` or a known working-directory option. A single-instance terminal without either opens in its own directory. A candidate that exits non-zero within 1 second counts as failed and the chain moves on (#6092) |
@@ -382,7 +385,7 @@ bun run lint:electron
 
 `electron:dev:bundled` builds and uses packaged web assets instead of the HMR server. Use it when testing behavior closer to a packaged app.
 
-Both dev variants run the staged OpenCode server from `resources/opencode-server` (the one `prepare:opencode-server` stages and packaged builds ship), not the `opencode` on PATH. `electron-dev.mjs` passes the directory to the backend as `OPENCHAMBER_BUNDLED_OPENCODE_SERVER_DIR`; the HMR backend runs it on the machine's Node. When it is missing, the launcher warns and falls back to PATH.
+Both dev variants run the staged OpenCode server from `resources/opencode-server` (the one `prepare:opencode-server` stages and packaged builds ship), not the `opencode` on PATH. `electron-dev.mjs` passes the directory to the backend as `OPENCHAMBER_BUNDLED_OPENCODE_SERVER_DIR`; the HMR backend runs it on the machine's Node. A staged bundle from an older OpenChamber build recipe is rejected with the command to restage it. When the bundle is missing, the launcher warns and falls back to PATH.
 
 ## Packaging
 
@@ -676,10 +679,16 @@ The server (`packages/web/server/lib/fs/ripgrep.js`) looks for ripgrep in this o
   grants permission requests by default when no handler is set, and the panel
   loads whatever address the user types. Tab favicons are fetched in this
   session too, so icons behind the page's own login resolve and the app's origin
-  never requests anything from a third-party host. Self-signed loopback HTTPS
-  pages may use an untrusted certificate authority; certificate failures for
-  external hosts and all other certificate errors remain blocked. Its cookies
-  and storage are flushed to disk before quitting, because `app.exit()` skips
+  never requests anything from a third-party host. Loopback HTTPS pages still
+  load when the certificate issuer is untrusted. The panel can offer to trust
+  a blocked main page's certificate if Chromium reports an untrusted issuer, a
+  host mismatch, or an invalid date. The prompt is limited to IP addresses. A DNS
+  name never gets one, local names included, because Electron does not say
+  whether a name enforces HSTS; HSTS does not apply to IP addresses (RFC 6797
+  section 8.1.1). Trust applies to main pages with that certificate, host,
+  port, and panel session until OpenChamber quits. Chromium reports only one
+  error, so proceeding can accept other problems with the same certificate. The
+  session's cookies and storage are flushed to disk before quitting, because `app.exit()` skips
   Chromium's own shutdown write and a fresh sign-in would be lost. Electron
   drops session cookies (no expiry) on quit, and many sign-ins live in one, so
   before quitting they are rewritten with an expiry (`browser-panel-cookies.mjs`),

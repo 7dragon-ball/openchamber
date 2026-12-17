@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { DISPATCH_GUIDANCE, KNOWLEDGE_ENTRY_KEYS, RENDER_PAGE_GUIDANCE, REPLY_COMMAND_GUIDANCE, SECRET_REQUEST_GUIDANCE, SESSION_LINK_GUIDANCE, WAKE_REPLY_GUIDANCE, WORK_NAME_GUIDANCE, WORKFLOW_GUIDANCE, PROJECT_ACTIONS_GUIDANCE, buildKnowledgeEntries, createSessionKnowledgeRuntime, directToolsGuidance } from './runtime.js';
-import { UI_BLOCKS_GUIDANCE } from './ui-blocks-guidance.js';
+import { DISPATCH_GUIDANCE, KNOWLEDGE_ENTRY_KEYS, LEAD_ASKING_GUIDANCE, RENDER_PAGE_GUIDANCE, REPLY_COMMAND_GUIDANCE, SECRET_REQUEST_GUIDANCE, SESSION_LINK_GUIDANCE, WAIT_GUIDANCE, WAKE_REPLY_GUIDANCE, WORK_NAME_GUIDANCE, WORKFLOW_GUIDANCE, PROJECT_ACTIONS_GUIDANCE, MACHINES_GUIDANCE, WORKFLOW_MACHINES_GUIDANCE, buildKnowledgeEntries, createSessionKnowledgeRuntime, directToolsGuidance } from './runtime.js';
+import { UI_BLOCKS_ASKING_GUIDANCE, UI_BLOCKS_GUIDANCE } from './ui-blocks-guidance.js';
 import { createManagedSessionKnowledgeRuntime } from './managed-runtime.js';
 
 const DIRECTORY = '/work/project';
@@ -41,7 +41,7 @@ const createRuntime = (overrides = {}) => {
   };
   for (const key of [
     'readSessionMetadata', 'persistSessionMetadata', 'isAgentMemoryEnabled', 'isToolHost', 'readAgentRules', 'isMemoryToolAvailable', 'isSessionLinkingAvailable',
-    'isPageRenderingAvailable', 'isSecretRequestAvailable', 'isWorkflowAvailable', 'readCheckoutBranch', 'readPlaceholderBranch', 'instructionEntries', 'isWorkNamingAvailable', 'hasProjectActions',
+    'isPageRenderingAvailable', 'isSecretRequestAvailable', 'isWorkflowAvailable', 'readCheckoutBranch', 'readPlaceholderBranch', 'instructionEntries', 'isWorkNamingAvailable', 'hasProjectActions', 'isMachineWorkAvailable',
   ]) {
     if (key in overrides) dependencies[key] = overrides[key];
   }
@@ -119,26 +119,6 @@ test('a machine session includes the selected hub copies on send and drops them 
 });
 
 describe('writing the knowledge into a session', () => {
-  test('only a managed local shell receives this installation’s heavy-run helper path', async () => {
-    let managed = false;
-    const issued = new Map();
-    const runtime = createManagedSessionKnowledgeRuntime({
-      isManagedOpenCode: () => managed, readExternalBridgeToken: () => null,
-      readSettings: async () => ({}), isAgentMemoryEnabled: async () => false,
-      isWorkflowToolEnabled: async () => false, hasProjectActions: async () => false,
-      listWorktrees: async () => [], resolveProjectId: async () => null,
-      openCodeSessionClient: () => ({ ...agentClient({ build: [] }), experimental: { session: { instructions: { entry: {
-        put: async ({ key, value }) => issued.set(key, value),
-        remove: async ({ key }) => issued.delete(key),
-      } } } } }),
-    });
-    await runtime.sync('ses_external', DIRECTORY);
-    expect(issued.get(GUIDANCE)).toContain('run openchamber-heavy wait');
-    expect(issued.get(GUIDANCE)).not.toContain('heavy.cjs');
-    managed = true;
-    await runtime.sync('ses_local', DIRECTORY);
-    expect(issued.get(GUIDANCE)).toContain('heavy.cjs');
-  });
   test('puts each source under its own key and removes the empty ones', async () => {
     const instructionEntries = createEntriesStub();
     const runtime = createRuntime({ ...pinnedStore(), instructionEntries });
@@ -257,7 +237,9 @@ describe('when to link', () => {
     });
     const entries = await entriesFor(runtime, NO_PINS);
 
-    expect(entries[GUIDANCE]).toBe(`${SESSION_LINK_GUIDANCE}\n\n${DISPATCH_GUIDANCE}\n\n${WAKE_REPLY_GUIDANCE}`);
+    expect(entries[GUIDANCE]).toBe(`${SESSION_LINK_GUIDANCE}\n\n${WAIT_GUIDANCE}\n\n${DISPATCH_GUIDANCE}\n\n${WAKE_REPLY_GUIDANCE}`);
+    expect(entries[GUIDANCE]).toContain('A background subagent or an ownWork session that reports back wakes you with its result.');
+    expect(entries[GUIDANCE]).toContain('Use wait.start only for pending work that will not wake you itself.');
     expect(entries[PINNED]).toBe('');
     expect(entries[MEMORY]).toBe('');
   });
@@ -319,7 +301,7 @@ describe('which tools the answering agent may use', () => {
     await createRuntime({ ...createMetadataStub(), ...everyToolOn, instructionEntries, readAgentRules: async () => rules }).sync('ses_a', DIRECTORY);
     return instructionEntries.held;
   };
-  const everything = [SESSION_LINK_GUIDANCE, DISPATCH_GUIDANCE, UI_BLOCKS_GUIDANCE, RENDER_PAGE_GUIDANCE, REPLY_COMMAND_GUIDANCE, SECRET_REQUEST_GUIDANCE, WORKFLOW_GUIDANCE, PROJECT_ACTIONS_GUIDANCE];
+  const everything = [SESSION_LINK_GUIDANCE, WAIT_GUIDANCE, DISPATCH_GUIDANCE, UI_BLOCKS_GUIDANCE, RENDER_PAGE_GUIDANCE, REPLY_COMMAND_GUIDANCE, SECRET_REQUEST_GUIDANCE, WORKFLOW_GUIDANCE, PROJECT_ACTIONS_GUIDANCE];
 
   test('an agent that denies a tool hears nothing about it and everything about the rest', async () => {
     const cases = [
@@ -327,7 +309,7 @@ describe('which tools the answering agent may use', () => {
       ['openchamber_secret', [SECRET_REQUEST_GUIDANCE]],
       ['openchamber_workflow', [WORKFLOW_GUIDANCE]],
       ['openchamber_actions', [PROJECT_ACTIONS_GUIDANCE]],
-      ['openchamber', [SESSION_LINK_GUIDANCE, DISPATCH_GUIDANCE, WAKE_REPLY_GUIDANCE]],
+      ['openchamber', [SESSION_LINK_GUIDANCE, WAIT_GUIDANCE, DISPATCH_GUIDANCE, WAKE_REPLY_GUIDANCE]],
     ];
     for (const [tool, untold] of cases) {
       const held = await toldWith([allow, deny(tool)]);
@@ -479,6 +461,29 @@ describe('when to offer a workflow', () => {
 
     const without = await entriesFor(createRuntime({ ...bare, isWorkflowAvailable: async () => { throw new Error('settings unreadable'); } }), NO_PINS);
     expect(without[GUIDANCE]).toBe('');
+  });
+});
+
+describe('other machines', () => {
+  const bare = {
+    isMemoryToolAvailable: async () => false,
+    projectContextRuntime: { readContext: async () => ({ notes: [], todos: [], plans: [] }) },
+  };
+
+  test('are explained only while a machine lets agents use it, for the tools the agent has', async () => {
+    const both = { ...bare, isSessionLinkingAvailable: async () => true, isWorkflowAvailable: async () => true };
+    const open = await entriesFor(createRuntime({ ...both, isMachineWorkAvailable: async () => true }), NO_PINS);
+    expect(open[GUIDANCE]).toContain(MACHINES_GUIDANCE);
+    expect(open[GUIDANCE]).toContain(WORKFLOW_MACHINES_GUIDANCE);
+
+    const workflowsOnly = await entriesFor(createRuntime({ ...bare, isWorkflowAvailable: async () => true, isMachineWorkAvailable: async () => true }), NO_PINS);
+    expect(workflowsOnly[GUIDANCE]).not.toContain(MACHINES_GUIDANCE);
+    expect(workflowsOnly[GUIDANCE]).toContain(WORKFLOW_MACHINES_GUIDANCE);
+
+    for (const isMachineWorkAvailable of [async () => false, async () => { throw new Error('registry unreadable'); }]) {
+      const closed = await entriesFor(createRuntime({ ...both, isMachineWorkAvailable }), NO_PINS);
+      expect(closed[GUIDANCE]).not.toMatch(/machines\.list|kind: ['"]node/);
+    }
   });
 });
 
@@ -862,6 +867,8 @@ describe('lead', () => {
     expect(lead[KNOWLEDGE_ENTRY_KEYS.lead]).toContain('You are a lead');
     const leadGuidance = buildKnowledgeEntries({ ...base, linking: true, workflows: true, lead: { brief: null } })[KNOWLEDGE_ENTRY_KEYS.guidance];
     const plainGuidance = buildKnowledgeEntries({ ...base, linking: true, workflows: true, lead: null })[KNOWLEDGE_ENTRY_KEYS.guidance];
+    expect(leadGuidance).toContain(WAIT_GUIDANCE);
+    expect(plainGuidance).toContain(WAIT_GUIDANCE);
     for (const general of [DISPATCH_GUIDANCE, WAKE_REPLY_GUIDANCE, WORKFLOW_GUIDANCE]) {
       expect(leadGuidance).not.toContain(general);
       expect(plainGuidance).toContain(general);
@@ -873,6 +880,18 @@ describe('lead', () => {
       expect(entries[KNOWLEDGE_ENTRY_KEYS.lead]).toBe('');
       expect(entries[KNOWLEDGE_ENTRY_KEYS.leadBrief]).toBe('');
     }
+  });
+
+  test('gives a lead one way to ask and everyone else the general forms', () => {
+    const guidanceFor = (lead) => buildKnowledgeEntries({ ...base, linking: true, rendering: true, lead })[KNOWLEDGE_ENTRY_KEYS.guidance];
+    const lead = guidanceFor({ brief: null });
+    expect(lead).toContain(LEAD_ASKING_GUIDANCE);
+    expect(lead).not.toContain(UI_BLOCKS_ASKING_GUIDANCE);
+    expect(lead).not.toContain('awaitAnswer');
+    const plain = guidanceFor(null);
+    expect(plain).toContain(UI_BLOCKS_GUIDANCE);
+    expect(plain).toContain(RENDER_PAGE_GUIDANCE);
+    expect(plain).not.toContain(LEAD_ASKING_GUIDANCE);
   });
 
   test('leaves the lead entries as they are when the session or its brief cannot be read', () => {

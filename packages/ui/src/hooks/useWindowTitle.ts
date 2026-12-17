@@ -1,6 +1,6 @@
 import React from 'react';
 import { maduoduoBrandName, maduoduoProductName } from '@maduoduo/ui/brand';
-import { useProjectsStore } from '@/stores/useProjectsStore';
+import { useOpenProjectLabel } from '@/components/session/useOpenProjectLabel';
 import { isDesktopShell } from '@/lib/desktop';
 import { desktopHostsGet, redactSensitiveUrl } from '@/lib/desktopHosts';
 import { LOCAL_HOST_ID, resolveCurrentDesktopHost, runtimeKeyForDesktopHost, withLocalDesktopHost } from '@/lib/desktopCurrentHost';
@@ -9,14 +9,6 @@ import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-sw
 import { useI18n } from '@/lib/i18n';
 import { isContextWindow } from '@/lib/contextWindow/role';
 import { isMiniChatWindow } from '@/lib/miniChatWindow';
-
-const formatProjectLabel = (label: string): string => label.trim();
-
-const getProjectNameFromPath = (path: string): string => {
-  const normalized = path.replace(/\\/g, '/').replace(/\/+$/, '');
-  const segments = normalized.split('/').filter(Boolean);
-  return segments[segments.length - 1] ?? '';
-};
 
 const buildWindowTitle = (projectLabel: string | null, windowLabel: string | null, instanceLabel: string | null, appTitle: string = maduoduoProductName): string => {
   const parts = [projectLabel, windowLabel, instanceLabel, appTitle].filter((part): part is string => typeof part === 'string' && part.trim().length > 0);
@@ -29,30 +21,7 @@ export const useWindowTitle = () => {
   const windowLabel = isContextWindow()
     ? t('contextPanel.window.title')
     : isMiniChatWindow() ? t('miniChat.window.title') : null;
-  const activeProject = useProjectsStore((state) => {
-    if (!state.activeProjectId) {
-      return null;
-    }
-    return state.projects.find((project) => project.id === state.activeProjectId) ?? null;
-  });
-
-  const projectLabel = React.useMemo(() => {
-    if (!activeProject) {
-      return null;
-    }
-
-    const label = activeProject.label?.trim();
-    if (label) {
-      return formatProjectLabel(label);
-    }
-
-    const pathName = getProjectNameFromPath(activeProject.path);
-    if (pathName) {
-      return formatProjectLabel(pathName);
-    }
-
-    return null;
-  }, [activeProject]);
+  const projectLabel = useOpenProjectLabel();
 
   const [instance, setInstance] = React.useState<{ runtimeKey: string; label: string } | null>(null);
 
