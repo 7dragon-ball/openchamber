@@ -56,7 +56,8 @@ import { MESSAGE_SELECT_UNIT_ATTRIBUTE } from './messageSelection/useMessageSele
 import { useMessageSelectionEntry } from './messageSelection/useMessageSelectionEntry';
 import { useShownSteerWait } from '@/hooks/useShownSteerWait';
 import { SteerWaitOutline } from './message/SteerWaitOutline';
-import { useConsumeUserAnimation, useExpandedTools, useHasEverStreamedMessage, useStartedStreamingHeader, useStickyDisplayValue } from '@/hooks/useChatMessagePresentation';
+import { useConsumeUserAnimation, useExpandedTools, useHasEverStreamedMessage, useStickyDisplayValue } from '@/hooks/useChatMessagePresentation';
+import { shouldShowAssistantHeader } from './lib/turns/assistantHeaderVisibility';
 import { afterDelay } from '@/lib/timing/afterDelay';
 import { onNextFrame } from '@/lib/timing/onNextFrame';
 
@@ -328,30 +329,17 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
     }, [activeStreamingPhase, isInActiveTurn, isMessageCompleted]);
 
     useConsumeUserAnimation(message.info.id, isUser && animateUserOnMount, onUserAnimationConsumed);
-    const headerMessageId = assistantHeaderMessageId ?? turnGroupingContext?.headerMessageId;
-    const hasStartedStreamingHeader = useStartedStreamingHeader(message.info.id, !isUser && headerMessageId === message.info.id, streamPhase);
 
     const shouldShowHeader = React.useMemo(() => {
         if (isUser) return true;
 
-        const headerMessageId = assistantHeaderMessageId ?? turnGroupingContext?.headerMessageId;
-        if (headerMessageId) {
-            const isFirstAssistantInTurn = message.info.id === headerMessageId;
-
-            if (isFirstAssistantInTurn) {
-                if (streamPhase === 'completed') {
-                    return true;
-                }
-
-                const isCurrentlyStreaming = streamPhase === 'streaming' || streamPhase === 'cooldown';
-                return hasStartedStreamingHeader || isCurrentlyStreaming;
-            }
-
-            return false;
-        }
-
-        return true;
-    }, [assistantHeaderMessageId, hasStartedStreamingHeader, isUser, turnGroupingContext, streamPhase, message.info.id]);
+        return shouldShowAssistantHeader({
+            messageId: message.info.id,
+            assistantHeaderMessageId,
+            turnHeaderMessageId: turnGroupingContext?.headerMessageId,
+            slice,
+        });
+    }, [assistantHeaderMessageId, isUser, turnGroupingContext, message.info.id, slice]);
 
     const handleCopyCode = React.useCallback((code: string) => {
         void copyTextToClipboard(code).then((result) => {

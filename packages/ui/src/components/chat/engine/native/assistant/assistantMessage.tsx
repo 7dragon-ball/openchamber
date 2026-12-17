@@ -28,6 +28,7 @@ import { createAssistantError } from './assistantError';
 import { createAssistantFiles } from './assistantFiles';
 import { formatMinutesOrHours } from '@/lib/timeFormat';
 import { GROW_DURATION_S, HeightMotion, prefersReducedMotion } from '../../heightMotion';
+import { shouldShowAssistantHeader } from '../../../lib/turns/assistantHeaderVisibility';
 
 export type AssistantMessageInput = {
     slice?: MessageSlice | null;
@@ -102,7 +103,7 @@ export function createNativeAssistantMessage(initial: AssistantMessageInput, ini
     content.append(partsEnd);
     inner.append(content);
     body.append(inner);
-    position.append(header, body);
+    position.append(body);
     column.append(position);
     element.append(column);
 
@@ -188,11 +189,17 @@ export function createNativeAssistantMessage(initial: AssistantMessageInput, ini
         const finish = assistant?.finish;
         const stop = finish === 'stop';
         const streamPhase = completed || !input.isInActiveTurn ? 'completed' : input.activeStreamingPhase ?? 'streaming';
-        const headerMessageId = input.assistantHeaderMessageId ?? turn?.headerMessageId;
-        const showHeader = headerMessageId
-            ? id === headerMessageId && (completed || input.isInActiveTurn || streamPhase === 'streaming' || streamPhase === 'cooldown')
-            : true;
-        syncClass(header, showHeader ? 'flex items-center gap-2 mb-2' : 'hidden');
+        const showHeader = shouldShowAssistantHeader({
+            messageId: id,
+            assistantHeaderMessageId: input.assistantHeaderMessageId,
+            turnHeaderMessageId: turn?.headerMessageId,
+            slice,
+        });
+        if (showHeader) {
+            if (header.parentNode !== position) position.insertBefore(header, body);
+        } else if (header.parentNode) {
+            header.remove();
+        }
         syncText(headerName, maduoduoBrandName(nextContext.i18n.locale));
         const followed = turn ? !turn.isLastAssistantInTurn : nextMessage && deriveMessageRole(nextMessage.info).role === 'assistant';
         const sliceName = slice?.from ? `${slice.from.partId}:${slice.from.offset}` : undefined;
