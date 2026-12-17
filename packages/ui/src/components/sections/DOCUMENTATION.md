@@ -11,6 +11,32 @@ reconnect through the account: the account grant replaces the saved window
 credential and switches the current window to the machine. Retrying the hub
 connection renews a separate credential.
 
+### A window on another computer's server
+
+The machines then come from that server's list and the saved windows from this
+computer's, so rows are joined by server id. A `nodeId` means something only in
+the list that assigned it and decides only when a server id is missing. A
+joined row spans two lists and each action changes one of them. "Remove from
+<server>" takes the machine off the server's list, "Remove connection" drops
+this computer's saved window. The saved window's status says nothing about how
+the server reaches the machine, so the row shows the machine's own.
+
+The server the window is on keeps its row, marked Current, so its connection
+can still be edited, removed or opened at start. When the account knows a
+computer that server hasn't connected, its saved window's row carries Connect.
+
+None of the saved windows is in that server's list by node id, so each poll of
+the machines reads the saved windows again. A new one keeps its own row until
+it learns its server that way. The re-read leaves an error on screen, and an
+unchanged list starts no new probes.
+
+Whether a row spans two lists comes from the server the window is on. Differing
+node ids don't tell: copying one computer's data to another leaves the same ids
+in both lists. For the same reason only a window on its own server keys a saved
+window's row by `nodeId`, which keeps the row when its machine arrives. The
+runtime key names that server, because its address can also
+fit another saved one, such as a server at the root of the same site.
+
 ### Why the connection dialogs start with a choice
 
 The Settings actions name the direction of the connection. The outgoing
@@ -41,6 +67,9 @@ project chips. A machine outside the account shows that one fact and its
 Set up action at the tile's foot; a machine in the account keeps the account
 facts and Remove from your account in its menu, so a settled fact takes no
 space at rest. Connected devices are rows in one tile, set apart by space.
+
+When enrollment refuses a self-link, the current saved window uses its own
+probe for reach. The refusal describes the pairing attempt.
 
 ## Autosave on the OpenCode configuration pages
 
@@ -1175,6 +1204,7 @@ that deletes the tunnels the page never read.
 
 - Either desktop restart action (the network section's Save + restart, Restart now under a changed app option) writes every pending restart draft together. Invalid network drafts block restart so another section's restart cannot discard them. Restart now appears only under the option that changed, so a section at rest shows no disabled button.
 - The Server section exists only while the desktop server runs as its own process; otherwise Start at login stays in Desktop app. Its status says loading, running since, restarting, not responding or unavailable, and an unanswered status read is "unavailable", never "running".
+- Keep computer awake saves the mode through Electron IPC. The picker shows the new value immediately and restores the previous value if the save fails.
 - The network password is write-only and omitted when unchanged. LAN access requires a valid password draft, and enterprise restrictions remain server-enforced.
 - Global Mini Chat and Quake combos participate in in-app conflict checks. Replacement releases an in-app binding only after the global combo is stored, preserving the working action on failure.
 - Releasing a global combo stores it as unassigned because clearing the setting restores its default and takes the combo back.
@@ -1213,7 +1243,7 @@ that deletes the tunnels the page never read.
 - Exact plugin pins update through npm; reinstallable names, ranges, tags and Git targets update through OpenCode. Runtime matching keeps package strings verbatim and resolves relative local paths against their declaring config file.
 - A failed plugin revision outranks a still-active older revision so its failed update remains visible.
 - Failed catalog-list reads disable mutations because an assumed empty list would overwrite other sources. Only identities with their own credential change cloning; System transport uses ordinary Git setup.
-- Catalog skill paths already include their source subpath; prepending it again breaks repository links.
+- Catalog skill paths already include their source subpath. View on GitHub encodes each path segment as listed, including spaces at either end and URL delimiters within names.
 
 ### Isolated spaces and remote connections
 

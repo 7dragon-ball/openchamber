@@ -457,8 +457,8 @@ back to an unauthenticated browser URL. Playback seeks within the downloaded
 file and needs no URL-token renewal. Other runtimes keep streamed byte ranges.
 
 `useRawAssetUrl` makes that URL once per file, revision and runtime and holds
-it, so the shared token rotating never touches an open preview: a PDF stays
-on its page, a player keeps playing, a font stays registered. The server
+it across token rotations and language changes: a PDF stays on its page,
+a player keeps playing, a font stays registered. The server
 checks the token when a request starts, so a held URL keeps working for the
 document it already loads. A player asks for more ranges later, and one asked
 for after the token expired gets a 401; `MediaArtifact` then asks `renew` for
@@ -531,6 +531,24 @@ because every page is drawn at one width the percentage follows the first page.
 PDFs that need pdf.js's CMap,
 standard font or wasm data (CJK text without embedded fonts, JPEG 2000 images)
 may lose that text or image.
+
+### Why a changed PDF keeps its place
+
+A built-in PDF frame keeps its page inside its own document and the page
+around it can neither read nor set that state; loading a new address resets the
+frame to page 1. When the PDF on disk changes, `useFileAssets` holds the
+requested revision at the loaded one. The reload notice sits outside the
+frame so its search and print controls stay reachable. Reload and reopening
+both request the latest revision and start at page 1. If a previously seen
+file disappears while it is being replaced, the frame stays mounted and its
+return counts as a change even when the metadata matches. A failed asset
+request releases the hold so Retry requests the latest revision.
+
+The pdf.js preview refreshes automatically and restores scroll after the new
+page sizes and fit width are known. The browser clamps the restored offset to
+the new bounds once so later zoom and resize can move it normally. Scroll and
+zoom survive a close and reopen in memory only when the runtime, project root
+and file path identify the same file.
 
 ### Why table, data and office previews load on first use
 
@@ -706,9 +724,11 @@ write, so the app never does that itself: it holds the sheet's text for the grid
 and small notes about its cells. These must stay true:
 
 - Rows cross in chunks (`CHUNK_ROWS`), so receiving them never blocks a frame.
-- An edit answers with the cells it changed (`CellPatch`), and a sheet is laid
-  out again only when one falls outside the grid or on its spare edge. What was
-  typed shows at once; the answer or a new layout replaces it.
+- An edit answers with the cells it changed (`CellPatch`) and, for every sheet,
+  its row count and the last row with data its grid shows (`SheetRows`). A
+  sheet is laid out again only when a changed cell falls outside the grid or on
+  its spare edge. What was typed shows at once; the answer or a new layout
+  replaces it.
 - One worker lives for the app, because `cellTraces` does: unseen marks outlast a
   preview. A book past `MAX_TRACED_CELLS` keeps no marks, since they copy every cell.
 - The grid draws only the columns near the view from `COLUMN_WINDOW_MIN` columns
@@ -755,6 +775,20 @@ every column can exceed CSS limits and collapse the table to its drawn cells.
 - A capped CSV has no spare editable row because that row would overwrite a
   record omitted from the preview. An empty loading draft does not replace the
   change-trace baseline.
+- A paste writes past the grid's last row only when the file has no row after
+  it. In a capped CSV, or a sheet whose last shown row comes before its last row
+  with data, the lines past the grid are dropped, since they would land on rows
+  the grid omits. A workbook paste decides this only when its turn in the queue
+  comes, against the `SheetRows` of the last change, because an edit queued
+  before it can add rows after the grid it was aimed at or, as an undo, free
+  them. A row past the grid takes a pasted line only when it lies past the
+  sheet's data or a paste in the same view added it after the grid was laid
+  out, and only while the updated grid shows it or no data follows. Undo takes
+  a paste's added rows back out of that set and Redo puts them back. So a row
+  that held data, hidden from the grid or brought back by an Undo, is never
+  overwritten, a second paste under a small sheet lands whole, and rows the cap
+  leaves out are dropped.
+- That check covers rows past the grid only. The copies an ODS repeat holds past the 1,000 it expands never enter the grid, and an edit drops the cells that land on them (*Workbook round-trip invariants*).
 
 ### Why workbook operations share a queue and not independent promises
 
@@ -769,6 +803,7 @@ authoritative sheet because the optimistic typed values are already visible.
   Readers keep these counts independently of capped ODS repeat expansion and grid
   rows. Empty ODS padding does not extend them, and successful edits adopt the
   counts from the read-back document.
+- An ODS repeat expands into at most 1,000 copies. The copies after those (`unreadRows`, listed in row order) stay out of the grid, its spare row included, and an edit drops the cells that land on them, because the view never read what they hold.
 - Undo restores stored cell values directly. Re-parsing their display text
   could turn a text value such as `00123` into a number.
 - SpreadsheetML parts normalize namespace prefixes on open, so reading and

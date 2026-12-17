@@ -1,3 +1,5 @@
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
+pinEnglishLocale();
 import { afterAll, afterEach, beforeEach, expect, jest, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import type { IntegrationInfo } from '@opencode/client';

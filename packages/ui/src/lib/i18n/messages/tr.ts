@@ -13,7 +13,9 @@ import { conflictManagerI18n } from '@maduoduo/assets/i18n/conflict-manager.i18n
 import { pluginPanelI18n } from './plugin-panel.i18n';
 import { surfacePanelI18n } from './surface-panel.i18n';
 import { fileArtifactsI18n } from './file-artifacts.i18n';
+import { imageViewerI18n } from './image-viewer.i18n';
 import { fileContentSearchI18n } from './file-content-search.i18n';
+import { fileDownloadsI18n } from './file-downloads.i18n';
 import { fileEditorAidsI18n } from './file-editor-aids.i18n';
 import { htmlRenderI18n } from './html-render.i18n';
 import { mcpAppsI18n } from './mcp-apps.i18n';
@@ -58,6 +60,7 @@ import { opencodeToolOutputI18n } from './opencode-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
 import { androidWidgetsI18n } from './android-widgets.i18n';
 import { selectionApprovalI18n } from './selection-approval.i18n';
+import { pendingSteerI18n } from './pending-steer.i18n';
 import { snippetsI18n } from './snippets.i18n';
 import { sidebarWorkI18n } from './sidebar-work.i18n';
 import { machinesInWindowI18n } from './machines-in-window.i18n';
@@ -176,6 +179,7 @@ export const dict = {
   'sessions.sidebar.projectAction.active': 'Proje eylemi çalışıyor',
   ...settingsDict,
   ...selectionApprovalI18n.tr,
+  ...pendingSteerI18n.tr,
   ...linearIssuePickerI18n.tr,
   ...machineWorkI18n.tr,
   ...referencePickerI18n.tr,
@@ -190,7 +194,9 @@ export const dict = {
   ...pluginPanelI18n.tr,
   ...surfacePanelI18n.tr,
   ...fileArtifactsI18n.tr,
+  ...imageViewerI18n.tr,
   ...fileContentSearchI18n.tr,
+  ...fileDownloadsI18n.tr,
   ...fileEditorAidsI18n.tr,
   ...htmlRenderI18n.tr,
   ...mcpAppsI18n.tr,
@@ -928,19 +934,19 @@ export const dict = {
   'sessions.sidebar.group.pr.mergeable': 'Merge edilebilir',
   'sessions.sidebar.group.pr.mergeState': 'Merge durumu: {state}',
   'sessions.sidebar.group.pr.status.merged': 'Merge edildi',
-  'sessions.sidebar.group.pr.status.readyToMerge': 'Merge edilmeye hazır',
-  'sessions.sidebar.group.pr.status.open': 'PR açık',
-  'sessions.sidebar.group.mr.status.open': 'MR açık',
-  'sessions.sidebar.group.pr.status.mergeConflicts': 'Merge çakışmaları',
-  'sessions.sidebar.group.pr.status.mergeBlocked': 'Merge engellendi',
-  'sessions.sidebar.group.pr.status.checksFailing': 'Check\'ler başarısız',
-  'sessions.sidebar.group.pr.status.checksRunning': 'Check\'ler çalışıyor',
-  'sessions.sidebar.group.issue.status.open': 'Issue açık',
+  'sessions.sidebar.group.pr.status.readyToMerge': 'Hazır',
+  'sessions.sidebar.group.pr.status.open': 'Açık',
+  'sessions.sidebar.group.mr.status.open': 'Açık',
+  'sessions.sidebar.group.pr.status.mergeConflicts': 'Çakışma',
+  'sessions.sidebar.group.pr.status.mergeBlocked': 'Engellendi',
+  'sessions.sidebar.group.pr.status.checksFailing': 'Başarısız',
+  'sessions.sidebar.group.pr.status.checksRunning': 'Çalışıyor',
+  'sessions.sidebar.group.issue.status.open': 'Açık',
   'sessions.sidebar.group.issue.status.completed': 'Tamamlandı',
   'sessions.sidebar.group.issue.status.notPlanned': 'Planlanmadı',
   'sessions.sidebar.group.issue.status.duplicate': 'Yinelenen',
-  'sessions.sidebar.group.pr.status.draft': 'Taslak PR',
-  'sessions.sidebar.group.mr.status.draft': 'Taslak MR',
+  'sessions.sidebar.group.pr.status.draft': 'Taslak',
+  'sessions.sidebar.group.mr.status.draft': 'Taslak',
   'sessions.sidebar.group.pr.status.closed': 'Kapalı',
   'sessions.sidebar.group.empty.noArchivedSessions': 'Henüz arşivlenmiş session yok.',
   'sessions.sidebar.group.empty.noSessionsInWorkspace': 'Bu çalışma alanında henüz session yok.',
@@ -1251,6 +1257,9 @@ export const dict = {
   'gitView.stashes.description': 'Bu repository\'nin Git stash\'lerini kaydedin, geri yükleyin ve temizleyin.',
   'gitView.stashes.empty.list': 'Henüz stash yok.',
   'gitView.stashes.empty.search': 'Eşleşen stash yok.',
+  'gitView.stashes.hashActions.multipleStashes': 'Listede birden fazla stash varken Drop ve Pop kullanılamaz. Apply değişiklikleri geri yükler ve stash\'i listede bırakır.',
+  'gitView.stashes.hashActions.gitTooOld': 'Drop ve Pop için Git 2.33.1 veya üzeri gerekir; bu Git {version}. Apply değişiklikleri geri yükler ve stash\'i listede bırakır.',
+  'gitView.stashes.hashActions.gitVersionUnknown': 'Git sürümü okunamadığından Drop ve Pop kullanılamaz. Git 2.33.1 veya üzeri gerekir; Apply değişiklikleri geri yükler ve stash\'i listede bırakır.',
   'gitView.stashes.includeUntrackedHint': 'Untracked dosyalar otomatik olarak dahil edilir.',
   'gitView.stashes.fileCount': '{count} dosya',
   'gitView.stashes.fileCountLoading': 'dosyalar sayılıyor...',
@@ -2020,6 +2029,7 @@ export const dict = {
   'chat.extensionWait.title': '{title} bekleniyor',
   'chat.extensionWait.status.waking': 'ajan uyandırılıyor',
   'chat.extensionWait.actions.stop': 'Beklemeyi durdur',
+  'chat.extensionWait.actions.stopAll': 'Tümünü durdur',
   'chat.extensionWait.toast.stopFailed': 'Beklemeyi durdurmak için sunucuya ulaşılamadı. Tekrar deneyin.',
   'chat.draftDirtyNotice.tooltip': 'Bu dalda commit edilmemiş değişiklikleriniz var.\nYeni bir oturum bunlarla çakışabilir. Önce commit etmeyi veya başka bir worktree kullanmayı düşünebilirsiniz.',
   'chat.draftDirtyNotice.label': 'Commit edilmemiş değişiklikler',
@@ -2482,12 +2492,10 @@ export const dict = {
   'chat.timeline.empty.session': 'Bu session\'da henüz mesaj yok',
   'chat.timeline.noTextContent': '[Metin içeriği yok]',
   'chat.timeline.actions.title': 'Eylemler',
-  'chat.timeline.actions.revertFromHere': 'Buradan geri al',
   'chat.timeline.actions.forkFromHere': 'Buradan fork\'la',
   'chat.timeline.actions.previousTurn': 'Önceki tur',
   'chat.timeline.actions.latest': 'En son',
   'chat.timeline.help.clickMessage': 'Konuşmada o mesaja gitmek için bir mesaja tıkla',
-  'chat.timeline.help.undoToPoint': 'Bu noktaya geri al (mesaj metni girişe gelir)',
   'chat.timeline.help.createSessionFromHere': 'Buradan başlayan yeni bir session oluştur',
   'chat.statusRow.todo.status.inProgress': 'Devam ediyor',
   'chat.statusRow.todo.status.pending': 'Beklemede',
@@ -2513,6 +2521,11 @@ export const dict = {
   'chat.revert.toast.redo': 'Yinelendi',
   'chat.revert.toast.restored': 'Tüm mesajlar geri yüklendi',
   'chat.revert.toast.filesUnchanged': 'Sohbet geri alındı. Dosyalar değiştirilmedi.',
+  "chat.revert.actions.conversationOnly": "Yalnızca konuşmayı geri al",
+  "chat.revert.actions.conversationAndFiles": "Konuşmayı ve dosyaları geri al",
+  "chat.revert.toast.stagedFiles": "Bu oturumda veya bir alt ajanda bekleyen bir dosya geri alma işlemi var. Yalnızca konuşmayı geri almadan önce bu işlemi geri yükleyin veya yeni bir mesaj gönderin.",
+  "chat.revert.toast.cascade": "Bu işlem alt ajanları da etkiler. OpenCode birden çok konuşmayı güvenli biçimde aynı anda geri alamaz.",
+  "chat.revert.toast.unsupported": "Bu OpenCode sunucusunda yalnızca konuşmayı geri almak mümkün değil.",
   'chat.revert.toast.failed': 'Bu mesaja geri alınamadı',
   'chat.toast.opencodeRestartInterrupted.title': 'Sohbet kesildi',
   'chat.toast.opencodeRestartInterrupted.description': 'Yanıt hâlâ çalışırken OpenCode yeniden başlatıldı. Devam etmek için bir mesaj gönder.',
@@ -2634,6 +2647,8 @@ export const dict = {
   'chat.messageBody.toast.copied': 'Panoya kopyalandı',
   'chat.messageBody.actions.savingImage': 'Görsel kaydediliyor...',
   'chat.messageBody.actions.saveAsImage': 'Görsel olarak kaydet',
+  'chat.messageBody.actions.copyAsImage': 'Görsel olarak kopyala',
+  'chat.messageBody.actions.saveAndCopyAsImage': 'Görseli kaydet ve kopyala',
   'chat.messageSelection.action': 'Mesajları seç',
   'chat.messageSelection.count': 'Seçilen: {count}',
   'chat.messageSelection.empty': 'Hiçbir şey seçilmedi',
@@ -2641,6 +2656,8 @@ export const dict = {
   'chat.messageSelection.copyMarkdown': 'Markdown kopyala',
   'chat.messageSelection.copyMarkdownShort': 'Markdown',
   'chat.messageSelection.saveImage': 'Görseli kaydet',
+  'chat.messageSelection.copyImage': 'Görseli kopyala',
+  'chat.messageSelection.saveAndCopyImage': 'Görseli kaydet ve kopyala',
   'chat.messageSelection.saveImageShort': 'Görsel',
   'chat.messageSelection.selectPrompt': 'İstemi seç',
   'chat.messageSelection.selectAnswer': 'Yanıtı seç',
@@ -2673,6 +2690,10 @@ export const dict = {
   'chat.messageBody.toast.savePlanFailed': 'Plan kaydedilemedi',
   'chat.messageBody.toast.planSaved': 'Plan kaydedildi',
   'chat.messageBody.toast.imageSaved': 'Görsel kaydedildi',
+  'chat.messageBody.toast.imageCopied': 'Görsel kopyalandı',
+  'chat.messageBody.toast.imageSavedAndCopied': 'Görsel kaydedildi ve kopyalandı',
+  'chat.messageBody.toast.imageCopyFailed': 'Görsel panoya kopyalanamadı',
+  'chat.messageBody.toast.imageSavedCopyFailed': 'Görsel kaydedildi, ancak panoya kopyalanamadı',
   'chat.messageBody.toast.generateImageFailed': 'Görsel oluşturulamadı',
   'chat.chatInput.actions.commands': 'Komutlar',
   'chat.chatInput.actions.attachFiles': 'Dosya ekle',
@@ -3986,6 +4007,7 @@ export const dict = {
   'chat.permissionCard.alwaysAllow': 'Her zaman izin ver',
   'chat.permissionCard.alwaysAllowPatterns': 'Her zaman: {patterns}',
   'chat.permissionCard.deny': 'Reddet',
+  'chat.permissionCard.denyReasonPlaceholder': 'Agent için bunun yerine ne yapılacağını yazın (isteğe bağlı)',
   'chat.permissionCard.replaceAll': 'Tüm eşleşmeleri değiştirir',
   'chat.compaction.running': 'Sohbet sıkıştırılıyor',
   'chat.compaction.completed': 'Sohbet sıkıştırıldı',

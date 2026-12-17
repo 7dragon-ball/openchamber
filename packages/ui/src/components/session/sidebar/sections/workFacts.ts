@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Session } from '@/lib/opencode/model';
+import { nodeIdOfLocation } from '@/lib/locations/location';
 import { getLinkedIssues, isLinkedChange } from '@/lib/linkedIssues';
 import { getSessionGoal } from '@/lib/sessionGoalMetadata';
 import { isLeadSession } from '@/lib/sessionLead';
@@ -64,6 +65,8 @@ type FactsContext = {
   runKeyBySessionId: ReadonlyMap<string, string>;
   live: SidebarLiveFacts;
   planSessionIds: SidebarPlanFacts;
+  planKnownProjectIds?: ReadonlySet<string>;
+  machinePlans?: ReadonlyMap<string, { nodeId: string; sessionIds: ReadonlySet<string> }>;
   folderByMember: ReadonlyMap<string, SidebarFolderMembership>;
   doneHintEnabled: boolean;
 };
@@ -97,21 +100,34 @@ export const buildSidebarWorkFacts = (ref: SidebarWorkRef, context: FactsContext
   const { all, top } = collectWorkSessions(ref, context);
   const worktree = ref.kind === 'group' ? ref.group.worktree : null;
   const root = ref.kind === 'session' ? context.sessionById.get(ref.rootSessionId) ?? null : null;
+  const machinePlan = ref.projectId === null ? undefined : context.machinePlans?.get(ref.projectId);
+  const workNode = nodeIdOfLocation(root?.directory ?? (ref.kind === 'group' ? ref.group.directory : null));
+  const hasPlan = all.some((session) => {
+    const nodeId = nodeIdOfLocation(session.directory);
+    return nodeId === null ? context.planSessionIds.has(session.id)
+      : machinePlan?.nodeId === nodeId && machinePlan.sessionIds.has(session.id);
+  });
+  const planKnown = ref.projectId !== null && (workNode === null
+    ? context.planKnownProjectIds?.has(ref.projectId) === true
+    : machinePlan?.nodeId === workNode);
   const topFacts = top.map(recordFacts);
   const inWork = topFacts.some((facts) => facts.work === 'open');
   let kind: SidebarWorkFacts['kind'] = 'session';
   if (ref.kind === 'group') kind = ref.group.space ? 'space' : 'worktree';
   else if (context.runKeyBySessionId.has(ref.rootSessionId)) kind = 'run';
-  let pin: string | null = null;
-  if (ref.kind === 'group') pin = worktree?.pinnedAt !== undefined ? worktree.pinList ?? DEFAULT_PIN_LIST : null;
-  else pin = root ? recordFacts(root).pin : null;
+  const pins = new Set<string>();
+  if (worktree?.pinnedAt !== undefined) pins.add(worktree.pinList ?? DEFAULT_PIN_LIST);
+  const pinnedRecords = ref.kind === 'group' ? topFacts : [root].flatMap((session) => (session ? [recordFacts(session)] : []));
+  for (const facts of pinnedRecords) {
+    if (facts.pin !== null) pins.add(facts.pin);
+  }
   return {
     kind,
     lead: topFacts.some((facts) => facts.lead),
     scheduled: topFacts.some((facts) => facts.scheduled),
     projectId: ref.projectId,
     folderId: findWorkFolderId(ref, context.folderByMember),
-    pin,
+    pins: [...pins],
     inWork,
     done: !inWork && topFacts.some((facts) => facts.work === 'done'),
     running: all.some((session) => context.live.activeIds.has(session.id)),
@@ -122,7 +138,8 @@ export const buildSidebarWorkFacts = (ref: SidebarWorkRef, context: FactsContext
     hasPr: worktree?.kind === 'pr' || topFacts.some((facts) => facts.hasChange),
     hasIssue: topFacts.some((facts) => facts.hasIssue),
     hasTrackerItem: topFacts.some((facts) => facts.hasTrackerItem),
-    hasPlan: all.some((session) => context.planSessionIds.has(session.id)),
+    hasPlan,
+    planKnown: planKnown && all.every((session) => nodeIdOfLocation(session.directory) === workNode),
     hasGoal: topFacts.some((facts) => facts.openGoal),
     lastActivityAt: all.reduce((latest, session) => Math.max(latest, session.time.updated), 0),
     texts: [

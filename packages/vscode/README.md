@@ -35,7 +35,7 @@ under `~/.config/openchamber/chats`. Open a workspace folder to use project sess
 | `OpenChamber: Run on Several Models` | Open a new tab set up to run one prompt on several models |
 | `OpenChamber: Open Session in Editor` | Open current or new session in an editor tab |
 | `OpenChamber: Settings` | Open Settings in an editor tab. Repeat invocations reveal the same tab and leave the chat sidebar unchanged. |
-| `OpenChamber: Restart API Connection` | Restart the OpenCode API process |
+| `OpenChamber: Restart API Connection` | Restart the private OpenCode server or reconnect to a shared or external server |
 | `OpenChamber: Show OpenCode Status` | Debug info for development or bug reports |
 | `OpenChamber: Generate Commit Message` | Fill VS Code's Source Control commit box from staged changes, or unstaged if nothing is staged |
 
@@ -54,12 +54,15 @@ Select code in the editor, right-click, and find the **OpenChamber** submenu:
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `openchamber.apiUrl` | _(empty)_ | URL of an external OpenCode API server. Leave empty to auto-start a local instance. Authenticates with `OPENCODE_PASSWORD` (or the legacy `OPENCODE_SERVER_PASSWORD`); when both are unset and the URL points at OpenCode's background service (`opencode service start`), the service's own password is used. |
+| `openchamber.apiUrl` | _(empty)_ | URL of an external OpenCode API server. Takes precedence over shared and private startup. Authenticates with `OPENCODE_PASSWORD` (or the legacy `OPENCODE_SERVER_PASSWORD`); when both are unset and the URL points at OpenCode's background service (`opencode service start`), the service's own password is used. |
 | `openchamber.opencodeBinary` | _(empty)_ | Absolute path to the `opencode` CLI binary. Useful when PATH lookup fails. Requires window reload to apply. |
+| `openchamber.useSharedOpenCodeService` | `false` | Reuse or start the OpenCode background service on the extension host. Reload the window to apply. |
 | `openchamber.openSessionsInEditorTabs` | `false` | Keep the sidebar as a session list. Click a session to open it in the current editor group or reveal its existing tab. New sessions and notification actions open there too. Open tabs return when VS Code restores the window. Reload the window after changing this setting. |
 | `openchamber.lineCommentPlacement` | `editor` | Where the text of a code comment is written: `editor` opens the native comment thread on the selected lines, `chat` files the comment as context in the chat composer and keeps the anchor in the editor. In `chat` placement the gutter `+` is not offered, because VS Code builds that thread itself with no extension hook to place its text in chat. |
 
 `openchamber.apiUrl` and `openchamber.opencodeBinary` belong to one machine. In a Remote-SSH window the extension ignores the values from your local User settings: set them in the Remote or Workspace tab of the Settings editor. With no value on the server, the extension finds `opencode` there on its own.
+
+Set the shared-service option in VS Code's **User** settings, or in **Remote** settings for SSH, WSL, and dev containers. It is independent of the Desktop switch. The extension leaves the shared service running when you close or reload the window. If it cannot connect, it shows an error; turn the option off and reload to return to a private worker.
 
 npm metadata and OpenCode version checks use the registry from the extension host environment or the user's `.npmrc`, including scoped registries and authentication.
 
@@ -123,7 +126,19 @@ bun x esbuild src/opencode-restart.integration.ts --bundle --platform=node \
 Use the VS Code launch arguments above with `OPENCHAMBER_RESTART_TEST_DIR` set
 to `<scratch>` and `--extensionTestsPath` pointing to `restart.cjs`. The fixture
 requires `node` on `PATH`. The test checks that a failed startup reports failure
-and that a retry reports success once the server is ready.
+and that a retry reports success once the server is ready. It then makes the
+server exit on its own three times, each time leaving a child that ignores
+SIGTERM in its process group. The status must turn to `error` at once, and the
+child must get no signal until a start, a Restart or a stop ends it. The second
+time a detached descendant also keeps stderr open, so cleanup cannot finish:
+the registry entry must stay and Restart must still bring a new server back.
+The third time the exit comes while a CLI upgrade holds the manager and a stop
+waits behind it. Between the second and third exits it stops the server with
+SIGSTOP: the health check must answer false and the status turn to `error`, a
+start must keep `error`, and after SIGCONT the health check must answer true
+and the status return to `connected`. The test also starts with OpenCode still
+running and stderr held open by a detached descendant. Both Stop and Restart
+must report the cleanup timeout and keep the registry record.
 
 </details>
 

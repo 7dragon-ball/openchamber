@@ -1,3 +1,5 @@
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
+pinEnglishLocale();
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
@@ -32,6 +34,7 @@ test('a computer gets a copyable link and a phone gets a QR code in the same dia
     listClients: async () => [],
     createClient: async () => { throw new Error('Unexpected createClient'); },
     revokeClient: async () => ({ revoked: false }),
+    setAgentsOff: async () => undefined,
     listPendingPairings: async () => [],
     cancelPairing: async () => ({ cancelled: false }),
     getPairingTransports: async () => ({ local: null, lan: null, relayAvailable: false }),

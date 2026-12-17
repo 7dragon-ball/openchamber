@@ -1,3 +1,5 @@
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
+pinEnglishLocale();
 import React, { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, spyOn, test, vi } from 'bun:test';

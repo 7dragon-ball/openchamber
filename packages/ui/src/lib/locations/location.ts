@@ -1,7 +1,7 @@
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { spaceDirectoryHeaders, spaceIdOfDirectory, spaceRootDirectory } from '@/lib/spaces/space-route';
 import { isVSCodeBootstrapPresent } from '@/lib/vscodeBootstrap';
-import { createProjectIdFromPath } from '@/lib/projectId';
+import { projectPathFromId } from '@/lib/projectId';
 
 export type WorkLocation =
   | { kind: 'local'; directory: string; path: string }
@@ -40,9 +40,11 @@ export const nodeDirectoryKey = (nodeId: string, machinePath: string): string =>
 export const directoryKeyOn = (location: WorkLocation, machinePath: string): string =>
   location.kind === 'node' ? nodeDirectoryKey(location.nodeId, machinePath) : machinePath;
 
-export const machineProjectOf = (projectId: string, directory: string | null): { id: string; path: string } | null => (
-  directory && locationOf(directory).kind === 'node' && createProjectIdFromPath(directory) === projectId ? { id: projectId, path: directory } : null
-);
+export const machineProjectOf = (projectId: string, directory: string | null): { id: string; path: string } | null => {
+  const path = projectPathFromId(projectId);
+  const nodeId = nodeIdOfLocation(path);
+  return nodeId !== null && nodeId === nodeIdOfLocation(directory) ? { id: projectId, path } : null;
+};
 
 export const machinePathOf = (directory: string): string => locationOf(directory).path;
 
@@ -67,6 +69,28 @@ export const upstreamRootDirectory = (key: UpstreamKey): string | null => {
 };
 
 export const isSameUpstream = (a: string | null | undefined, b: string | null | undefined): boolean => upstreamKeyOf(a) === upstreamKeyOf(b);
+
+const routedPath = (directory: string) => {
+  const folders: string[] = [];
+  for (const folder of directory.trim().replace(/\\/g, '/').split('/')) {
+    if (folder === '..') folders.pop();
+    else if (folder !== '' && folder !== '.') folders.push(folder);
+  }
+  return `/${folders.join('/')}`;
+};
+
+const decodedOnce = (directory: string) => {
+  try {
+    return decodeURIComponent(directory);
+  } catch {
+    return directory;
+  }
+};
+
+export const routesToUpstream = (directory: string, key: UpstreamKey): boolean =>
+  upstreamKeyOf(directory) === key
+  && upstreamKeyOf(routedPath(directory)) === key
+  && upstreamKeyOf(routedPath(decodedOnce(directory))) === key;
 
 export const spaceIdOfLocation = (directory: string | null | undefined): string | null => {
   const location = locationOf(directory);

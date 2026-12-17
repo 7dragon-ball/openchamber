@@ -65,6 +65,7 @@ import { KNOWLEDGE_TOOL_DESCRIPTION, PLAN_SAVE_NOTE_HELPER } from './knowledge-g
 import { controlErrorFields } from '../openchamber-control/error.js';
 import type { ControlInput } from '../openchamber-control/contracts.js';
 import type { ControlOptions, createOpenChamberControlService } from '../openchamber-control/service.js';
+import { callContext } from './call-context.js';
 import type { Application, ExpressFactory, Request } from '../shared/http-contracts.js';
 
 interface ActionDefinition {
@@ -90,6 +91,7 @@ export interface AgentToolPayload {
   sessionID?: unknown;
   contextSessionId?: unknown;
   callID?: unknown;
+  messageID?: unknown;
 }
 
 export interface PluginOptions {
@@ -160,7 +162,7 @@ const ALL_PARAMETER_PROPERTIES = {
   messageId: { type: 'string', description: 'Fork boundary' },
   link: LINK_PARAMETER,
   taskId: { type: 'string' },
-  target: { type: 'object', description: 'Default: the machine running the calling agent. Use { kind: "local" } for that machine or { kind: "node", node: "<id or name from machines.list>" } for its paired machine. Only session.create accepts auto. session.list with mine:true and no target includes owned children on every machine; an explicit target restricts it to that machine.', properties: { kind: { type: 'string', enum: ['local', 'node', 'auto'] }, node: { type: 'string' } }, required: ['kind'], additionalProperties: false },
+  target: { type: 'object', description: 'Where the action runs. Default and { kind: "local" }: the machine running the calling agent. session.list with mine:true and no target includes every child you own.', properties: { kind: { type: 'string', enum: ['local', 'node', 'auto'] }, node: { type: 'string' } }, required: ['kind'], additionalProperties: false },
   targetSessionId: { type: 'string', description: 'Run in this session instead of a new one; empty on update clears it' },
   title: { type: 'string' },
   prompt: { type: 'string' },
@@ -176,8 +178,8 @@ const ALL_PARAMETER_PROPERTIES = {
   pullRequest: { type: 'integer', minimum: 1, description: "session.create only, when the user asks to work on that pull or merge request: the session starts in a new worktree on its branch. worktree and branch then only rename the folder and local branch" },
   goal: { type: 'boolean', description: 'Goal Mode; only when the user asks' },
   goalTokenBudget: { type: 'integer', minimum: 1000, maximum: 100_000_000, description: 'Requires goal' },
-  returnResult: { type: 'boolean', description: 'create, send or fork with a prompt: the final answer arrives here as a message when the session finishes. Only when the user wants the outcome or your next step needs it' },
-  ownWork: { type: 'boolean', description: 'session.create: the session is part of your own task, not one the user asked for. It nests under this session in the sidebar, the user does not talk to it, it cannot ask questions with tools, and with a prompt every answer it ends a turn with comes back here, whatever started that turn (your prompt, its own subagents finishing, a wait firing), until it is archived, unless returnResult is false. Leave it out when the user wants the session for themselves, to follow and talk to' },
+  returnResult: { type: 'boolean', description: 'Return this prompt’s result under your Watch policy. Defaults on for ownWork creation with a prompt. False skips registration, not existing deliveries. Use watch.start to reduce noise.' },
+  ownWork: { type: 'boolean', description: 'session.create: nest a worker under this session. You handle user questions. Once registered, reports continue across turns. Omit for a session the user will run.' },
   lead: { type: 'boolean', description: 'session.create: start the session as a lead, one that owns a direction of work and hands it to its own sessions. Only when the user asks for a lead; not with ownWork' },
   lastAssistant: { type: 'boolean', description: 'Only the last assistant message' },
   limit: { type: 'integer', minimum: 1, description: 'Default 10' },
@@ -283,7 +285,7 @@ const RENDER_PAGE_HTML_DESCRIPTION = [
 
 const RENDER_PAGE_AWAIT_DESCRIPTION = [
   "Wait for the user to choose, fill in fields, or both, on the page. With ui, the form adds its own Send button; add a Button only when the choice is between actions, and any Button sends the whole form. With html, give it one button whose click calls openchamber.submit(data, summary): data is the JSON your next step needs, summary the choice in a few words of the user's language, shown under the page. submit works only from a click on a waiting page and returns a promise; disable the button once it resolves. The chat adds a note field under an html page, so the page needs no note field of its own: the user's note comes as the last line of summary and as data.note when data is an object or null, and the user can answer with the note alone, which returns data { note }.",
-  "The call returns summary and data, or answered: false when the user declined or wrote in the chat instead; the note says which and what to do. In a session another agent started with ownWork nobody answers, so the call is refused; ask in text there.",
+  "The call returns summary and data, or answered: false when the user declined or wrote in the chat instead; the note says which and what to do. In an ownWork session, awaitAnswer and answerLater are refused. Ask your parent agent in plain text in a needs-decision report and end your turn. With result delivery active, the report can wake the parent so it can reply with a follow-up message.",
   "Reloaded, the page gets openchamber.answer set to its data, to show the choice. Base classes: .oc-options (a grid), .oc-option on a <button> (aria-pressed=\"true\" when chosen), .oc-button (the send button; data-variant=\"outline\" for a secondary action, \"destructive\" for a dangerous one).",
 ].join(' ');
 
@@ -325,7 +327,7 @@ const TERMINAL_PARAMETER_PROPERTIES = {
 export { managedPermissionRules } from './gated-tools.js';
 
 const CONTROL_TOOL_DESCRIPTION = "OpenChamber projects, sessions and worktrees. One action per call; projectId or directory scope it, default this session's directory. "
-  + "A session you create, send to or fork belongs to the user, who follows and talks to it. Dispatch one when the user asks, even for work related to yours, with any agent, optionally in a new worktree. A session you start to get work done and collect its answer takes ownWork on create or returnResult on send or fork, also when the user told you to delegate; smaller pieces go to the subagent tool. A dispatch returns at once; returnResult brings its final answer back here as a message. session.send always starts a new prompt. "
+  + "Leave ownWork out for sessions the user will follow. A session you start to get work done and collect its answer takes ownWork on create. Smaller pieces go to the subagent tool. A dispatch returns at once. session.send starts a new prompt. On send or fork, returnResult brings its final answer back here under this session's Watch policy. watch.start can defer routine reports. "
   + "session.moveToWorktree moves this session into a new worktree on a new branch from the default branch, taking the changed files you name in carry. It can help when the checkout looks busy: someone's pull request branch, uncommitted changes, another session here, a branch changed between your messages. Whether that fits depends on how the user works: ask, unless the request already calls for separate work, such as a pull request of its own. Unlike git worktree add, the session moves along and the branch starts from the default branch. "
   + "This tool cannot delete sessions or worktrees.";
 
@@ -562,7 +564,7 @@ ${secretRun ? SECRET_RUN_PERMISSION : ''}${answers ? answerWaitSetup(answers.wai
             // session id goes over instead and OpenChamber resolves the
             // directory on its own side. The signal fires when the session is
             // aborted, so the OpenChamber side stops the action too.
-            body: JSON.stringify({ input: args, sessionID: context.sessionID, callID: context.id, tool: ${JSON.stringify(name)} }),
+            body: JSON.stringify({ input: args, sessionID: context.sessionID, messageID: context.messageID, callID: context.id, tool: ${JSON.stringify(name)} }),
             signal: ${answers ? 'waitSignal' : 'context.signal'},${answers ? ANSWER_FETCH_TIMEOUT : ''}
           })
           const content = (await response.text()).trim()
@@ -720,7 +722,7 @@ ${entries.join('')}    })${includeRender || includeSecret ? `
 `;
 };
 
-export const AGENT_TOOL_DYNAMIC_HELPERS = `${PLAN_SAVE_NOTE_HELPER}const secretRunCommand = ${secretRunCommand.toString()}
+export const AGENT_TOOL_DYNAMIC_HELPERS = `${FETCH_WHEN_SERVER_ANSWERS}${PLAN_SAVE_NOTE_HELPER}const secretRunCommand = ${secretRunCommand.toString()}
 const secretRunCommandLine = ${secretRunCommandLine.toString()}
 const pagesWaitingForChat = new Map()
 const isAgentPrompt = ${isAgentPrompt.toString()}
@@ -839,8 +841,8 @@ export const createAgentToolRuntime = (dependencies: AgentToolDependencies) => {
     if (!executeAction) {
       return createResult({ ok: false, action, error: { message: 'OpenChamber control service is unavailable', kind: 'runtime' } });
     }
-    const knowledgeAction = OPENCHAMBER_KNOWLEDGE_ACTIONS.includes(action);
-    let contextDirectory = knowledgeAction ? undefined : asNonEmptyString(payload.contextDirectory) ?? undefined;
+    const sessionBound = OPENCHAMBER_KNOWLEDGE_ACTIONS.includes(action) || action === 'workflow.advance' || 'roundPlan' in input;
+    let contextDirectory = sessionBound ? undefined : asNonEmptyString(payload.contextDirectory) ?? undefined;
     const sessionID = asNonEmptyString(payload.sessionID);
     if (!contextDirectory && sessionID && resolveSessionDirectory) {
       contextDirectory = await Promise.resolve(resolveSessionDirectory(sessionID))
@@ -848,13 +850,9 @@ export const createAgentToolRuntime = (dependencies: AgentToolDependencies) => {
         .catch(() => undefined);
     }
     try {
-      const ownedAction = OPENCHAMBER_SECRET_ACTIONS.includes(action) || OPENCHAMBER_PROJECT_ACTIONS_ACTIONS.includes(action) || action === 'report.send';
-      const contextSessionId = knowledgeAction || ownedAction ? sessionID : asNonEmptyString(payload.contextSessionId) ?? sessionID;
-      const contextCallId = asNonEmptyString(payload.callID);
-      const actionOptions: ControlOptions = { ...options };
-      if (action === 'secret.run' && payload.tool === 'openchamber_secret') actionOptions.secretRunAuthorized = true;
-      if (contextSessionId) actionOptions.contextSessionId = contextSessionId;
-      if (contextCallId) actionOptions.contextCallId = contextCallId;
+      const ownedAction = action === 'lead.publish' || action.startsWith('watch.') || action.startsWith('pool.') || OPENCHAMBER_SECRET_ACTIONS.includes(action) || OPENCHAMBER_PROJECT_ACTIONS_ACTIONS.includes(action) || action === 'report.send';
+      const contextSessionId = sessionBound || ownedAction || action.startsWith('memory.') ? sessionID : asNonEmptyString(payload.contextSessionId) ?? sessionID;
+      const actionOptions = callContext(action, payload, contextSessionId, options);
       if (OPENCHAMBER_PROJECT_ACTIONS_ACTIONS.includes(action) && !projectActions) throw new Error('Project actions are not available on this server');
       const data = projectActions && OPENCHAMBER_PROJECT_ACTIONS_ACTIONS.includes(action)
         ? await projectActions.execute(action, input, { directory: contextDirectory ?? null, sessionId: contextSessionId ?? null, signal: options.signal })

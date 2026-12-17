@@ -305,6 +305,23 @@ describe('createSpacesHost: sessions and events', () => {
     expect((await host.journey.listSpaces())[0].taskTitle).toEqual({ title: 'User owns this', by: 'user' });
   });
 
+  it('marks a space of a project in a subfolder of its repository with the folder code in made for it', async () => {
+    const space = await startSpaceServer({ sessions: [] });
+    const project = '/home/me/mono/packages/app';
+    const spaces = new Map([[ID, { port: space.port, running: true, project: hashProjectDirectory(project) }], [OTHER, { port: space.port, running: true, project: hashProjectDirectory(project) }]]);
+    const dataDir = temporary();
+    const records = createSpaceRecords({ dataDir });
+    records.write(ID, { placeId: 'fake', network: { mode: 'open' }, repository: project, spacePath: `/spaces/${ID}/mono`, projectPath: `/spaces/${ID}/mono/packages/app` });
+    // A record from before code in's project path was kept names the repository's folder.
+    records.write(OTHER, { placeId: 'fake', network: { mode: 'open' }, repository: project, spacePath: `/spaces/${OTHER}/mono` });
+    const host = createSpacesHost({ dataDir, place: fakePlace(spaces), logger, setTimer: () => null, clearTimer: () => {}, listProjectDirectories: async () => [project] });
+    hosts.push(host);
+    expect((await host.mergeSessionList({ data: [], cursor: {} })).spaces).toEqual([
+      expect.objectContaining({ id: ID, projectDirectory: project, directory: `/spaces/${ID}/mono/packages/app` }),
+      expect.objectContaining({ id: OTHER, projectDirectory: project, directory: `/spaces/${OTHER}/mono` }),
+    ]);
+  });
+
   it('merges every reachable space\'s sessions after the host\'s, drops what a space may not claim, and keeps a stopped space\'s last list as stale', async () => {
     const first = await startSpaceServer({ sessions: [
       { id: 'a1', location: { directory: `/spaces/${ID}/repo` }, title: 'one', permissions: { x: 1 } },
@@ -362,6 +379,7 @@ describe('createSpacesHost: sessions and events', () => {
     first.state.heldLists[1]('fail');
     first.state.heldLists = null;
     expect((await later).spaces[0].state).toBe('stale');
+    expect(host.index.claimedBy('a1')).toBe(ID);
     const readsBefore = first.state.listRequests;
     expect((await host.mergeSessionList(hostList)).spaces[0].state).toBe('complete');
     expect(first.state.listRequests).toBeGreaterThan(readsBefore);
@@ -459,6 +477,7 @@ describe('createSpacesHost: a place that cannot be asked', () => {
     await host.startEvents(hub);
     await sleep(1_500);
     expect(space.state.eventStreams.length).toBe(0);
+    expect(host.index.claimedBy('a1')).toBe(ID);
     // Nothing was asked of the space meanwhile: no connection for its sessions, its events or a request.
     const app = express();
     app.use(host.middleware);

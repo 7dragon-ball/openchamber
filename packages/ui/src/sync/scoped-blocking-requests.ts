@@ -1,6 +1,10 @@
 import type { Session } from "@/lib/opencode/model"
+import { isOperatorChildSession } from "@/lib/sessionOperatorChild"
+import { isWorkflowAgentSession } from "@/lib/sessionWorkflowMetadata"
 
 type BlockingRequest = { id: string }
+
+export const blockingRequestKey = (sessionID: string, requestID: string): string => `${sessionID}\0${requestID}`
 
 const NO_CHILDREN: readonly Session[] = []
 
@@ -24,7 +28,11 @@ export const readChildSessions = (sessions: readonly Session[], parentId: string
   readChildrenByParent(sessions).get(parentId) ?? NO_CHILDREN
 )
 
-export const computeSubtreeIds = (sessions: readonly Session[], rootId: string): Set<string> => {
+export const computeSubtreeIds = (
+  sessions: readonly Session[],
+  rootId: string,
+  includeChild?: (session: Session) => boolean,
+): Set<string> => {
   const childrenByParent = readChildrenByParent(sessions)
   const ids = new Set<string>([rootId])
   const queue = [rootId]
@@ -33,11 +41,46 @@ export const computeSubtreeIds = (sessions: readonly Session[], rootId: string):
     if (!children) continue
     for (const child of children) {
       if (ids.has(child.id)) continue
+      if (includeChild && !includeChild(child)) continue
       ids.add(child.id)
       queue.push(child.id)
     }
   }
   return ids
+}
+
+export const isSendDismissableChild = (session: Session): boolean => (
+  !isOperatorChildSession(session) && !isWorkflowAgentSession(session)
+)
+
+export const computeSendDismissableSubtreeIds = (sessions: readonly Session[], rootId: string): Set<string> => (
+  computeSubtreeIds(sessions, rootId, isSendDismissableChild)
+)
+
+export function createRequestAncestry(
+  rootID: string,
+  findSession: (id: string) => Session | undefined,
+  includeChild?: (session: Session) => boolean,
+) {
+  const results = new Map<string, boolean>()
+  return {
+    clear: () => results.clear(),
+    contains: (id: string) => {
+      const cached = results.get(id)
+      if (cached !== undefined) return cached
+      const visited = new Set<string>()
+      let cursor: string | undefined = id
+      while (cursor && cursor !== rootID && !visited.has(cursor)) {
+        visited.add(cursor)
+        const session = findSession(cursor)
+        if (!session || (includeChild && !includeChild(session))) break
+        cursor = session.parentID
+      }
+      const inside = cursor === rootID
+      results.set(id, inside)
+      return inside
+    },
+  }
 }
 
 export const areRequestArraysReferentiallyEqual = <T extends BlockingRequest>(left: T[], right: T[]): boolean => {
@@ -49,32 +92,20 @@ export const areRequestArraysReferentiallyEqual = <T extends BlockingRequest>(le
   return true
 }
 
-const hasAnyRequest = <T>(requestsBySession: Record<string, T[] | undefined>): boolean => {
-  for (const sessionID in requestsBySession) {
-    if (requestsBySession[sessionID]?.length) return true
-  }
-  return false
-}
-
-export const collectScopedBlockingRequests = <T extends BlockingRequest>(
-  sessions: Session[],
+export function collectScopedBlockingRequests<T extends BlockingRequest>(
+  sessionIDs: Iterable<string>,
   requestsBySession: Record<string, T[] | undefined>,
-  sessionID: string | null,
   empty: T[],
-): T[] => {
-  if (!sessionID || !hasAnyRequest(requestsBySession)) return empty
-
-  const scopedIds = computeSubtreeIds(sessions, sessionID)
-  if (scopedIds.size === 0) return empty
-
+): T[] {
   const seen = new Set<string>()
   const result: T[] = []
-  for (const id of scopedIds) {
+  for (const id of sessionIDs) {
     const entries = requestsBySession[id]
     if (!entries) continue
     for (const entry of entries) {
-      if (seen.has(entry.id)) continue
-      seen.add(entry.id)
+      const key = blockingRequestKey(id, entry.id)
+      if (seen.has(key)) continue
+      seen.add(key)
       result.push(entry)
     }
   }

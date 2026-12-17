@@ -1,3 +1,5 @@
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
+pinEnglishLocale();
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import { plugin } from 'bun';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -119,9 +121,11 @@ Object.assign(globalThis, {
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 
-// Nothing typed here reaches a server; settings retain the admitted project.
-spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+// Nothing typed here reaches a server; settings retain the admitted project. A settings save's
+// answer can land mid-test, and the client applies it to the stores; a 204 applies nothing.
+spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
   const path = new URL(input instanceof Request ? input.url : input.toString(), 'http://localhost/').pathname;
+  if (path === '/api/config/settings' && init?.method === 'PUT') return new Response(null, { status: 204 });
   if (path === '/api/config/settings') return Response.json({ projects: [{ id: 'project', path: '/workspace' }] });
   if (path.endsWith('/location')) {
     return Response.json({ directory: '/workspace', project: { id: 'project', directory: '/workspace', canonical: '/workspace' } });

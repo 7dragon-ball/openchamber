@@ -93,9 +93,13 @@ needs nothing from OpenCode, reaches any CLI the user has (`gh`, `sentry-cli`,
 
 A run starts up to two seconds after it is due, `computeNextRunAt` skips times
 less than five seconds away, and every read of the task list syncs the project
-and replaces its timers. A sync in that gap keeps the run that was armed and not
-claimed yet (`unstartedRunAt`); computing only the next future run moved a
-recurring task to its next time and dropped a one-time task for good.
+and replaces its timers. A live sync in that gap keeps the run that was armed
+and not claimed yet (`unstartedRunAt`); computing only the next future run moved
+a recurring task to its next time and dropped a one-time task for good. When
+there is no armed slot to keep, including on cold startup, the sync preserves
+an unclaimed slot inside the five-second slack window only if it is strictly in
+the future when the project task list is loaded. A slow owner check on another
+task cannot make that slot count as downtime.
 
 ### Why a task timer wakes every minute
 
@@ -323,6 +327,21 @@ in shared project config under the project write lock:
   set from a prior claim).
 - Claiming always writes `nextRunAt` (including `undefined`) so a past once-slot
   is cleared when there is no following occurrence.
+- New-session runs record `state.runningOwner` (`pid` and native `instance`
+  fingerprint from `process-instance.ts`) while `lastStatus` is `'running'`. The
+  field is server-owned (ignored on client saves and cleared whenever
+  `lastStatus` leaves `'running'`). During project sync, a task left in
+  `lastStatus: 'running'` outside `runningTaskKeys` is reconciled to `'error'`
+  when its owning process is dead or its PID was reused, leaving live peer
+  owners untouched and failing closed if process inspection throws. An owner
+  whose fingerprint could not be recorded must have an absent PID. Legacy runs
+  with no owner need a recorded start older than `maxRunDurationMs`.
+  The recorded owner still identifies the run after a task is retargeted. A
+  claimed `once` occurrence is disabled in the same conditional write that
+  records the error, if the current schedule still names that occurrence. The
+  task's synced enablement intent is preserved.
+  Recurring tasks and interrupted manual runs of future `once` tasks keep their
+  next slot.
 
 Manual `runNow` does not claim a schedule occurrence. It also runs paused
 (`enabled: false`) tasks — that is the point of the button — while scheduled
@@ -332,7 +351,11 @@ dispatches still skip disabled tasks, and completion never re-arms a paused task
 
 `targetSessionId` sends to an existing session instead of creating one.
 `existing-session.ts` validates changed or enabled targets on save, and all
-targets on admission and send. A paused task can keep a stale target. The
+targets on admission and send. Admission waits for OpenCode to publish its
+port and pass its readiness check before validating the target, so a task due
+during boot can still reach its session. Pausing invalidates a pending admission
+and cancels queued prompts. Run now can still admit a new prompt on a paused task.
+A paused task can keep a stale target. The
 target must be active and belong to the task project or its linked worktree.
 Another registered project owns its exact checkout. Chats targets must remain
 inside the chats scope. Missing targets return 404; archived or foreign targets
@@ -396,6 +419,26 @@ after the command token and at most one following line break are removed.
 
 Slicing preserves instructions and formatting in later paragraphs. Splitting
 and rejoining tokens would discard line breaks and collapse argument spacing.
+
+### How a parsed command is dispatched
+
+The runtime sends a parsed slash command through `session.command` directly.
+It does not read `/api/command` first: on a cold project that catalog is an
+intentionally non-blocking snapshot, so it can be empty while plugins are
+still loading, and an empty snapshot is not evidence that the command is
+missing. `session.command` waits for the project's plugins to finish
+activating on the server, then runs the command. The command route has awaited
+`Plugin.awaitActivation` since OpenCode 2.2.4, the oldest version this app
+supports; catalog reads are the routes that answer before plugins load.
+
+If the command is still missing after activation, the run keeps the old
+behavior: it writes a synthetic note to the session saying the command did not
+run, then sends the expanded task prompt (snippets and the check context
+included) as plain text. This path covers new-session tasks; tasks that reuse
+an existing session go through the message queue's own slash-command handling.
+The dispatch has no separate timeout. The run's existing watchdog bounds it,
+and aborting the HTTP request would not stop a plugin command that has already
+started executing.
 
 ## New-session selection
 
@@ -617,16 +660,6 @@ The metadata store returns its loose schema result. Cleanup reads
 inherited fields and primitive property reads, without asserting a validated
 goal interface. Native errors use the control owner's unchecked field reader,
 which preserves inherited error properties and nullish fallback behavior.
-
-### Why command templates are narrowed at lookup
-
-The pinned client's command type omits `template`. Lookup reads an existing
-property, including an inherited property, and checks for a primitive string.
-A missing or non-string template retains the original prompt-objective fallback.
-The client still receives command arguments through its `name` and `text`
-fields. Goal introductions use `resume: false`, and goals persist through the
-OpenChamber metadata store. `createSessionGoal` already declares its raw
-input fields, including the budget and persistence callback, as unchecked.
 
 ### Why the runtime has local dependency declarations
 

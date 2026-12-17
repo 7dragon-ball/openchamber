@@ -1,3 +1,5 @@
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
+pinEnglishLocale();
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import type { HighlightResult } from 'streamdown';
 import { Window } from 'happy-dom';

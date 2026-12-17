@@ -10,6 +10,7 @@ export const createDesktopIdleUpdate = ({
   isLocalRuntimeUrl,
   install,
   locale,
+  hasUnsavedChanges,
 }) => {
   let idleUpdateWindow = null;
   let idleUpdateWindowSuppressClose = false;
@@ -22,7 +23,9 @@ export const createDesktopIdleUpdate = ({
   };
 
   const readIdle = async () => {
+    if (hasUnsavedChanges?.()) return { state: 'busy' };
     const status = await state.serverHandle?.getUpdateIdleStatus?.();
+    if (hasUnsavedChanges?.()) return { state: 'busy' };
     return status?.state === 'idle' && BrowserWindow.getAllWindows().some(windowRuntimeUnverified)
       ? { state: 'unknown' }
       : status;

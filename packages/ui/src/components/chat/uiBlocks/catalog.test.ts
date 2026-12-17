@@ -1,6 +1,6 @@
 import { GUEST_BLOCK_RESERVED_NAMES } from '@openchamber/sdk';
 import { describe, expect, test } from 'bun:test';
-import { NO_EXTENSION_BLOCKS, collectExtensionBlocks, blockDecisions, blockFields, blockNode, cardDecision, decisionTitles, blockProps, noteSlot, parseUiBlock, type BlockValue, type UiBlockParse } from './catalog';
+import { NO_EXTENSION_BLOCKS, collectExtensionBlocks, blockDecisions, blockFields, blockNode, cardDecision, decisionTitles, blockProps, noteSlot, parseUiBlock, startingValues, type BlockValue, type UiBlockParse } from './catalog';
 import { STRAY_QUOTE_ERROR } from './strayQuote';
 import { DANGLING_CALL_ERROR } from './danglingCall';
 
@@ -52,6 +52,8 @@ describe('parseUiBlock', () => {
   });
 
   test('a chart series must carry one value per label', () => {
+    expect(parseUiBlock('root = Stack([Heatmap(["a", "b"], [Series("s", [10])])])', true).kind).toBe('invalid');
+    expect(parseUiBlock('root = Stack([Gantt([{label:"Backwards",start:5,end:2}])])', true).kind).toBe('invalid');
     expect(parseUiBlock('root = Stack([BarChart(["a", "b"], [Series("s", [10])])])', true).kind).toBe('invalid');
     expect(parseUiBlock('root = Stack([BarChart(["a", "b"], [Series("s", [10, 20])])])', true).kind).toBe('ready');
   });
@@ -230,6 +232,22 @@ describe('parseUiBlock', () => {
       { name: 'sessions', label: 'sessions', initial: '9' },
       { name: 'share', label: 'share', initial: '50' },
     ]);
+  });
+
+  test('a prefilled Choice starts on the options it names and an Input on its text; unknown labels drop out', () => {
+    const parsed = parseUiBlock([
+      'root = Stack([one, many, ghost, mixed, text, blank, old])',
+      'one = Choice("one", ["A", {label: "B", description: "the second"}], "", false, "B")',
+      'many = Choice("many", ["A", "B", "C"], "", true, ["C", "X", "A", "C"])',
+      'ghost = Choice("ghost", ["A"], "", false, "Z")',
+      'mixed = Choice("mixed", ["A", "B"], "", true, "B")',
+      'text = Input("text", "", "", false, "draft reply")',
+      'blank = Input("blank", "", "", false, "")',
+      'old = Input("old", "Old", "hint", true)',
+    ].join('\n'), true);
+    if (parsed.kind !== 'ready') throw new Error(`expected ready, got ${JSON.stringify(parsed)}`);
+    expect(startingValues(blockFields(parsed.root))).toEqual({ one: 'B', many: ['C', 'A'], mixed: ['B'], text: 'draft reply' });
+    expect(parseUiBlock('root = Stack([Choice("n", ["A"], "", false, 3)])', true).kind).toBe('invalid');
   });
 
   test('a node whose child slot is not a list is invalid, not a crash', () => {
@@ -444,6 +462,7 @@ describe('noteSlot', () => {
 
 describe('extension blocks', () => {
   const extensions = collectExtensionBlocks([{ guestId: 'desk', name: 'DeskChart', description: 'A chart', args: ['title', 'values'], entry: 'b.html' }]);
+  const diagram = collectExtensionBlocks([{ guestId: 'viz', name: 'DeskDiagram', description: 'A diagram', args: ['spec', 'title'], jsonArgs: ['spec'], entry: 'd.html' }]);
 
   test('a call parses with its arguments under their names', () => {
     const parsed = parseUiBlock('root = Stack([chart])\nchart = DeskChart("Builds", "3,5,8")', true, false, extensions);
@@ -451,6 +470,46 @@ describe('extension blocks', () => {
     const [chart] = childrenOf(parsed.root);
     expect(chart.typeName).toBe('DeskChart');
     expect(chart.props).toMatchObject({ title: 'Builds', values: '3,5,8' });
+  });
+
+  test('a declared JSON argument parses alongside a string argument', () => {
+    const spec = { direction: 'row', nodes: [{ id: 'a', label: 'A' }], edges: [] };
+    const parsed = parseUiBlock(`root = Stack([DeskDiagram(${JSON.stringify(spec)}, "Draft")])`, true, false, diagram);
+    if (parsed.kind !== 'ready') throw new Error(`expected ready, got ${JSON.stringify(parsed)}`);
+    const [chart] = childrenOf(parsed.root);
+    expect(chart?.props).toEqual({ spec, title: 'Draft' });
+  });
+
+  test('a legacy CSV argument rejects arrays, including when salvaging the reply', () => {
+    const source = 'root = Stack([DeskChart("Builds", [3, 5, 8]), DeskChart("Sales", "2,4")])';
+    const page = parseUiBlock(source, true, false, extensions);
+    if (page.kind !== 'invalid') throw new Error(`expected invalid, got ${page.kind}`);
+    expect(page.errors.join('\n')).toContain('DeskChart /values: field "/values" expects string but got array');
+    const reply = parseUiBlock(source, true, true, extensions);
+    if (reply.kind !== 'ready') throw new Error(`expected ready, got ${reply.kind}`);
+    expect(childrenOf(reply.root).map((child) => child.props)).toEqual([{ title: 'Sales', values: '2,4' }]);
+  });
+
+  test('a JSON declaration does not accept objects in a different argument', () => {
+    const source = 'root = Stack([DeskDiagram({nodes: []}, {text: "Draft"})])';
+    expect(parseUiBlock(source, true, false, diagram).kind).toBe('invalid');
+  });
+
+  test('a salvaged reply keeps an extension call whose argument is JSON', () => {
+    const parsed = parseUiBlock('root = Stack([bad, chart])\nbad = Text(1)\nchart = DeskDiagram({"nodes": [{"id": "a", "label": "A"}]})', true, true, diagram);
+    if (parsed.kind !== 'ready') throw new Error(`expected ready, got ${JSON.stringify(parsed)}`);
+    expect(childrenOf(parsed.root).map((child) => child.typeName)).toEqual(['DeskDiagram']);
+  });
+
+  test('a JSON workflow does not allow salvage when the block also has an expression', () => {
+    const source = 'root = Stack([Text(1), DeskDiagram({steps: []}), Stat("Total", 2 * 100)])';
+    expect(parseUiBlock(source, true, true, diagram).kind).toBe('invalid');
+  });
+
+  test('a wrong value on a catalog component still names its type', () => {
+    const parsed = parseUiBlock('root = Stack([Text(1)])', true, false, extensions);
+    if (parsed.kind !== 'invalid') throw new Error(`expected invalid, got ${parsed.kind}`);
+    expect(parsed.errors.join('\n')).toContain('expects string');
   });
 
   test('it sits inside a card like any other item', () => {

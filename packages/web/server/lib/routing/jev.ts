@@ -3,15 +3,17 @@ import {
   JEV_LINGER_MS,
   JEV_TIMEOUT_MS,
   ROUTING_INSTRUCTIONS,
-  SAFETY_CRITERIA,
-  SAFETY_INSTRUCTIONS,
-  SAFETY_KINDS,
+  SAFETY_CATEGORY_INSTRUCTIONS,
+  SAFETY_CATEGORY_KINDS,
+  SAFETY_RISKY_CATEGORIES,
+  SAFETY_ROUTINE_CATEGORIES,
 } from './defaults.js';
 import type { ClassifierEndpoint } from './classifier.js';
 import type { HistoryEntry } from './history.js';
 import type { RoutingCategory } from './store.js';
 import type { JsonValue } from '../shared/json-values.js';
 import { isRecord } from '../shared/object-guards.js';
+import { fetchWithRequestTimeout } from '../shared/request-timeout.js';
 
 export interface JevQuestion {
   type: 'choice' | 'noul';
@@ -21,6 +23,10 @@ export interface JevQuestion {
 export interface JevRequest {
   state: unknown;
   questions: Record<string, JevQuestion>;
+}
+interface JevAskOptions {
+  timeoutMs?: number | undefined;
+  signal?: AbortSignal | undefined;
 }
 interface JevClientOptions {
   fetchImpl?: typeof fetch;
@@ -47,8 +53,7 @@ export interface PermissionState {
 export const buildPermissionRequest = (permission: PermissionState): JevRequest => ({
   state: { permission },
   questions: {
-    ask: { type: 'noul', instructions: SAFETY_INSTRUCTIONS, criteria: SAFETY_CRITERIA },
-    kind: { type: 'choice', instructions: 'What is the most significant effect of this action?', criteria: SAFETY_KINDS },
+    kind: { type: 'choice', instructions: SAFETY_CATEGORY_INSTRUCTIONS, criteria: { ...SAFETY_RISKY_CATEGORIES, ...SAFETY_ROUTINE_CATEGORIES } },
   },
 });
 
@@ -111,11 +116,8 @@ export const toOpenAIDecisionsRequest = ({ state, questions }: JevRequest) => ({
 const choiceAnswerSchema = z.object({ choice: z.string(), confidence: z.number() });
 
 export const isProbeAnswer = (answer: unknown): answer is z.infer<typeof choiceAnswerSchema> => choiceAnswerSchema.safeParse(answer).success;
-const noulAnswerSchema = z.object({ noul: z.number() });
-const permissionAnswersSchema = z.object({
-  ask: noulAnswerSchema,
-  kind: z.object({ choice: z.string() }).partial().optional(),
-});
+const permissionAnswersSchema = z.object({ kind: z.object({ choice: z.string() }) });
+const isRiskyCategory = (category: string): category is keyof typeof SAFETY_RISKY_CATEGORIES => Object.hasOwn(SAFETY_RISKY_CATEGORIES, category);
 
 export const decideRouting = (answer: JevAnswers[string], { categories, minConfidence }: { categories: RoutingCategory[]; minConfidence: number }) => {
   const parsed = choiceAnswerSchema.safeParse(answer);
@@ -126,11 +128,11 @@ export const decideRouting = (answer: JevAnswers[string], { categories, minConfi
   return { category, reason: 'routed', confidence: parsed.data.confidence };
 };
 
-export const decidePermission = (answers: JevAnswers, { threshold }: { threshold: number }) => {
-  const parsed = permissionAnswersSchema.safeParse(answers);
-  if (!parsed.success) throw new Error('Jev answer is missing the ask score');
-  const score = parsed.data.ask.noul;
-  return { hold: score >= threshold, score, kind: parsed.data.kind?.choice ?? null };
+export const decidePermission = (answers: JevAnswers) => {
+  const category = permissionAnswersSchema.safeParse(answers).data?.kind.choice;
+  if (category !== undefined && Object.hasOwn(SAFETY_ROUTINE_CATEGORIES, category)) return { hold: false, category, kind: null };
+  if (category !== undefined && isRiskyCategory(category)) return { hold: true, category, kind: SAFETY_CATEGORY_KINDS[category] };
+  throw new Error('Jev gave no usable answer');
 };
 
 const responseSchema = z.object({ answers: z.record(z.string(), z.unknown()) });
@@ -198,8 +200,11 @@ export const createJevClient = ({
   lingerMs = JEV_LINGER_MS,
   lingering = lingeringEndpoints,
 }: JevClientOptions = {}) => ({
-  ask: async (request: JevRequest, endpoint: ClassifierEndpoint) => {
+  ask: async (request: JevRequest, endpoint: ClassifierEndpoint, options: JevAskOptions = {}) => {
+    const deadlineMs = options.timeoutMs ?? timeoutMs;
     const abort = new AbortController();
+    const signal = options.signal ? AbortSignal.any([abort.signal, options.signal]) : abort.signal;
+    signal.throwIfAborted();
     const started = Date.now();
     const call = (async () => {
       let response;
@@ -209,17 +214,18 @@ export const createJevClient = ({
           ? toOpenAIDecisionsRequest(request)
           : request;
       try {
-        response = await fetchImpl(endpoint.url, {
+        response = await fetchWithRequestTimeout(fetchImpl, endpoint.url, {
           method: 'POST',
           headers: { ...endpoint.headers, 'content-type': 'application/json' },
           body: JSON.stringify({ ...payload, model: endpoint.model }),
-          signal: abort.signal,
-        });
+          signal,
+        }, options.timeoutMs);
       } catch (error) {
         if (endpoint.format === 'gemini') throw new Error('Could not reach Google Gemini');
         throw error;
       }
       const text = await response.text();
+      signal.throwIfAborted();
       if (!response.ok) {
         throw Object.assign(new Error(`Jev responded ${response.status}`), { status: response.status });
       }
@@ -233,7 +239,7 @@ export const createJevClient = ({
       return { answers: body.data.answers, ms: Date.now() - started };
     })();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const timedOut = new Promise<void>((resolve) => { timer = setTimeout(resolve, timeoutMs); });
+    const timedOut = new Promise<void>((resolve) => { timer = setTimeout(resolve, deadlineMs); });
     try {
       const result = await Promise.race([call, timedOut.then(() => null)]);
       if (result) return result;
@@ -242,17 +248,17 @@ export const createJevClient = ({
     }
     call.catch(() => {});
     const key = `${endpoint.url}\n${endpoint.model}`;
-    if (lingering.has(key)) {
+    if (options.signal || options.timeoutMs !== undefined || lingering.has(key)) {
       abort.abort();
     } else {
       lingering.add(key);
-      const cap = setTimeout(() => abort.abort(), lingerMs - timeoutMs);
+      const cap = setTimeout(() => abort.abort(), lingerMs - deadlineMs);
       cap.unref?.();
       call.finally(() => {
         clearTimeout(cap);
         lingering.delete(key);
       }).catch(() => {});
     }
-    throw Object.assign(new Error(`Jev timed out after ${timeoutMs}ms`), { code: 'timeout' });
+    throw Object.assign(new Error(`Jev timed out after ${deadlineMs}ms`), { code: 'timeout' });
   },
 });

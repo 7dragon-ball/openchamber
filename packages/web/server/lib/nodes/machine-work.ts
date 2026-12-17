@@ -7,9 +7,9 @@ import type { ControlInput } from '../openchamber-control/contracts.js';
 import type { MachineAnswer } from '../openchamber-control/remote-children.js';
 import type { JsonObject } from '../event-stream/contracts.js';
 import type { SlotReservation } from '../node-self/slots.js';
-import { autoCandidates, passedOverText } from './auto.js';
+import { autoCandidates, passedOverText, refusesAgentsOf } from './auto.js';
 import type { AutoLive, AutoSources } from './auto.js';
-import { MachineCallError, RESULT_NOT_SCHEDULED, RESULT_PENDING_NOTE, parseWorkTarget } from './delegation.js';
+import { MachineCallError, RESULT_NOT_SCHEDULED, agentsOff, RESULT_PENDING_NOTE, parseWorkTarget } from './delegation.js';
 import type { Delegation, ResolvedTarget } from './delegation.js';
 import type { Delegations } from './delegations.js';
 import { nodeKeyOf, parseNodeKey } from './paths.js';
@@ -109,10 +109,10 @@ export function createMachineWork(dependencies: MachineWorkDependencies) {
     refuseWhenBlocked();
     const identity = await delegation.callerIdentity(contextDirectory);
     const local = await dependencies.autoSources.local();
-    const nodes = await host.known();
+    const [nodes, hub] = await Promise.all([host.known(), dependencies.autoSources.agentsOf?.()]);
     return {
       thisComputer: { name: dependencies.localName(), slots: { total: local.total, free: local.free }, auto: local.included },
-      machines: nodes.map((node) => {
+      machines: nodes.filter((node) => node.agents).map((node) => {
         const live = host.liveOf(node.id);
         const folders = identity ? (live.projects ?? []).filter((project) => project.identity === identity) : [];
         return {
@@ -120,6 +120,7 @@ export function createMachineWork(dependencies: MachineWorkDependencies) {
           name: node.name,
           reach: live.reach === 'checking' ? 'unreachable' : live.reach,
           route: live.route,
+          ...(refusesAgentsOf(live.status, hub) && { refusesAgents: "Its owner turned off agents from this computer, so nothing you send there is accepted" }),
           slots: live.status?.slots ?? null,
           capabilities: sanitizedCapabilities(live.status?.capabilities ?? lastReportedStatus(node)?.capabilities),
           auto: node.auto,
@@ -162,7 +163,7 @@ export function createMachineWork(dependencies: MachineWorkDependencies) {
     refuseWhenBlocked();
     const identity = await delegation.callerIdentity(textOf(input.directory) ?? context.contextDirectory);
     const model = textOf(input.model);
-    const { candidates, passed } = await autoCandidates({ ...dependencies.autoSources, nodes: host.known, liveOf: host.liveOf }, { identity, model, localName: dependencies.localName() });
+    const { candidates, passed } = await autoCandidates({ ...dependencies.autoSources, nodes: host.known, liveOf: host.liveOf }, { identity, model, localName: dependencies.localName(), caller: 'agent' });
     for (const candidate of candidates) {
       if (candidate.kind === 'local') {
         const reservation = await dependencies.reserveLocalSlot().catch((error: Error) => {
@@ -190,7 +191,7 @@ export function createMachineWork(dependencies: MachineWorkDependencies) {
     if (target === null || target.kind === 'local') return target === null ? here() : createLocally(here, input, null);
     if (target.kind === 'auto') return createAuto(input, context, here);
     refuseWhenBlocked();
-    return createOn(await delegation.resolveNode(target.node), 'caller', withoutFields(input, ['target']), context, false);
+    return createOn(await delegation.resolveNodeForAgents(target.node), 'caller', withoutFields(input, ['target']), context, false);
   };
 
   const modelsSearch = async <Answer,>(input: ControlInput, here: Here<Answer>) => {
@@ -198,7 +199,7 @@ export function createMachineWork(dependencies: MachineWorkDependencies) {
     if (target === null || target.kind === 'local') return target === null ? here() : here(withoutFields(input, ['target']));
     if (target.kind === 'auto') throw new OpenChamberControlError('models.search reads one catalog: target this computer or a machine, not auto', 400);
     refuseWhenBlocked();
-    const node = await delegation.resolveNode(target.node);
+    const node = await delegation.resolveNodeForAgents(target.node);
     const forwarded = withoutFields(input, ['target', 'directory', 'projectId']);
     const named = textOf(input.directory);
     const key = named ? parseNodeKey(named) : null;
@@ -262,7 +263,7 @@ export function createMachineWork(dependencies: MachineWorkDependencies) {
     const remote = await Promise.all(owned.map(async (record) => {
       const owner = nodes.get(record.nodeId);
       const capabilities = host.liveOf(record.nodeId).status?.capabilities ?? owner?.last?.capabilities;
-      const answer = !capabilities?.includes(NODE_AGENT_TOOLS_CAPABILITY) ? null : await delegation.control(record.nodeId, 'session.status', { sessionId: record.sessionId }, STATUS_TIMEOUT_MS)
+      const answer = owner && !owner.agents ? agentsOff(owner) : !capabilities?.includes(NODE_AGENT_TOOLS_CAPABILITY) ? null : await delegation.control(record.nodeId, 'session.status', { sessionId: record.sessionId }, STATUS_TIMEOUT_MS)
         .then((result) => statusSchema.safeParse(result).data ?? null, (error: Error) => {
           if (error instanceof MachineCallError) return error;
           return null;
@@ -278,11 +279,12 @@ export function createMachineWork(dependencies: MachineWorkDependencies) {
       const rawDirectory = session?.directory ?? live?.directory;
       const keyedDirectory = rawDirectory ? nodeKeyOf(record.nodeId, rawDirectory) : undefined;
       const title = session?.title ?? record.title ?? null;
-      const status = live?.sessionStatus ?? { type: failedStatus };
-      if (input.busy === true && status.type !== 'busy' && status.type !== 'waiting') return [];
+      const refusal = answer instanceof MachineCallError && answer.statusCode === 403 ? { type: 'refused', reason: answer.message } : null;
+      const status = live?.sessionStatus ?? refusal ?? { type: failedStatus };
+      if (input.busy === true && !refusal && status.type !== 'busy' && status.type !== 'waiting') return [];
       if (input.all !== true && session?.archived) return [];
-      if (input.leads === true && session?.lead !== true) return [];
-      if (input.inWork === true && session?.inWork !== true) return [];
+      if (input.leads === true && !refusal && session?.lead !== true) return [];
+      if (input.inWork === true && !refusal && session?.inWork !== true) return [];
       if (directory && directory !== keyedDirectory) return [];
       if (!terms.every((term) => title?.toLowerCase().includes(term))) return [];
       return [{ ...session, id: record.sessionId, title, directory: keyedDirectory, machine: owner ? { id: owner.id, name: owner.name } : null, status }];
@@ -298,7 +300,7 @@ export function createMachineWork(dependencies: MachineWorkDependencies) {
     if (target.kind === 'local') return here(forwarded);
     if (target.kind === 'auto') throw new OpenChamberControlError(`${action} needs one machine; target local or node`, 400);
     refuseWhenBlocked();
-    const node = await delegation.resolveNode(target.node);
+    const node = await delegation.resolveNodeForAgents(target.node);
     requireAgentTools(node, action);
     if (input.directory != null || (SCHEDULER_ACTIONS.has(action) && input.projectId == null)) {
       if (input.projectId != null) throw new OpenChamberControlError('Provide only one of projectId or directory', 400);
@@ -339,7 +341,8 @@ export function createMachineWork(dependencies: MachineWorkDependencies) {
       const nodeId = BY_ID_ACTIONS.has(action) && sessionId ? await holderOf(sessionId) ?? delegations.nodeOf(sessionId) : null;
       if (nodeId) {
         refuseWhenBlocked();
-        if (HOLDER_AGENT_ACTIONS.has(action)) requireAgentTools(await delegation.resolveNode(nodeId), action);
+        const node = await delegation.resolveNodeForAgents(nodeId);
+        if (HOLDER_AGENT_ACTIONS.has(action)) requireAgentTools(node, action);
         return await bySessionOn(nodeId, action, { ...input, sessionId }, context);
       }
       return await here();

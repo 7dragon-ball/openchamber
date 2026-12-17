@@ -144,7 +144,9 @@ stores own durable state and shared caches.
   same status key without flashing through a remote-less loading state.
 - Branch-scope coercion waits for confirmed unavailability. Null status before
   the first request is unknown even if its loading flag is false; metadata retry
-  exhaustion and settled missing bases end resolution without an endless spinner.
+  exhaustion ends resolution. On a checked-out branch, an explicit Branch
+  selection stays open when a usable base can be chosen, since falling back
+  would hide the base picker.
 - Bounded metadata retries advance only on external request-state transitions.
   Attempt counters and inline starter functions cannot retrigger the effect;
   changing directories resets exhaustion in the first render.
@@ -460,8 +462,15 @@ one at a time while the bar is open, but on the local scopes the first one asks
 answer while their revision holds; a failed batch, a path it leaves out, or a
 runtime without `getGitDiffs` (VS Code) falls back to the file's own read. The
 batch reader forgets a rejected request so the next read can retry it. The
-range and turn scopes already hold their diffs and read nothing new. While
-files are still being read the total reads `12+`. The active match is followed by what it
+range and turn scopes already hold their diffs and read nothing new.
+
+Find keeps the fetched context when ignoring whitespace in an expanded file.
+It searches whitespace-only pairs as context, using each side's own line and
+character positions. A file revision or context-mode change removes stale
+matches immediately, and a read invalidated by that change cannot publish
+results even if the same context mode is selected again.
+
+While files are still being read the total reads `12+`. The active match is followed by what it
 points at, so a file landing or re-read ahead of it does not move the view. A read that fails is counted in the bar
 and read again the next time the bar opens, so one unreadable file never turns
 into a silent zero. A file Git no longer has, or a folder it keeps as one row,
@@ -1044,8 +1053,8 @@ joined, not repeated: a session's subsessions come back one by one, and each
 would start it. Deleting an archive for good deletes only its sessions still in
 the archive that no other archive of the project holds.
 
-A right-click on a desktop row opens a menu of three items named as in the
-sidebar: Copy session ID, Restore where the row offers it, and Delete. The
+A right-click on a desktop row opens a menu named as in the sidebar: Copy
+session ID, Copy session link, Restore where the row offers it, and Delete. The
 session ID is otherwise reachable only by opening the session.
 
 The phone shows the same page in one column: the groups are a row of chips

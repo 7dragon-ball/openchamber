@@ -8,7 +8,6 @@ import {
   toGeminiDecisionsRequest,
   toOpenAIDecisionsRequest,
 } from './jev.js';
-import { SAFETY_CRITERIA, SAFETY_INSTRUCTIONS } from './defaults.js';
 import { classifierEndpoint } from './classifier.js';
 import { buildTurnEndRequest } from '../session-work/questions.js';
 import { buildJevAuditRequest } from '../session-goal/audit.js';
@@ -94,6 +93,37 @@ describe('jev client timeout', () => {
     expect(calls.map((call) => call.signal.aborted)).toEqual([false, false]);
   });
 
+  it('accepts a response at 330 seconds with a 360-second deadline', async () => {
+    vi.useFakeTimers();
+    const { calls, fetchImpl } = pendingFetch();
+    const pending = client(fetchImpl).ask({}, ENDPOINT, { timeoutMs: 360_000 });
+    await vi.advanceTimersByTimeAsync(330_000);
+    expect(calls[0].signal.aborted).toBe(false);
+    calls[0].respond();
+    await expect(pending).resolves.toMatchObject({ answers: ANSWER.answers });
+  });
+
+  it('applies a per-call deadline instead of the client default', async () => {
+    vi.useFakeTimers();
+    const { calls, fetchImpl } = pendingFetch();
+    const pending = client(fetchImpl).ask({}, ENDPOINT, { timeoutMs: 30_000 });
+    const failed = expect(pending).rejects.toMatchObject({ code: 'timeout', message: expect.stringContaining('30000ms') });
+    await vi.advanceTimersByTimeAsync(29_000);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await failed;
+    expect(calls[0].signal.aborted).toBe(true);
+  });
+
+  it.each([undefined, 360_000])('aborts the request when the caller cancels with deadline %s', async (timeoutMs) => {
+    const { calls, fetchImpl } = pendingFetch();
+    const cancel = new AbortController();
+    const pending = client(fetchImpl).ask({}, ENDPOINT, { timeoutMs, signal: cancel.signal });
+    const failed = expect(pending).rejects.toThrow();
+    cancel.abort();
+    await failed;
+    expect(calls[0].signal.aborted).toBe(true);
+  });
+
   it('reports an HTTP error before the timeout as it is', async () => {
     const fetchImpl = async () => ({ ok: false, status: 401, text: async () => '' });
     await expect(client(fetchImpl).ask({}, ENDPOINT)).rejects.toMatchObject({ status: 401 });
@@ -126,17 +156,16 @@ describe('Google Decisions requests', () => {
     expect(body.questions.category).toEqual(request.questions.category);
   });
 
-  it('maps the safety net yes/no criteria to true_description and false_description, keeping the choice', () => {
+  it('sends the safety net one choice, the kind of action, with routine work listed last', () => {
     const request = buildPermissionRequest({ type: 'bash', metadata: { command: 'rm -rf build' } });
+    expect(Object.keys(request.questions)).toEqual(['kind']);
+    expect(request.questions.kind.type).toBe('choice');
+    expect(Object.keys(request.questions.kind.criteria).slice(-2)).toEqual(['own_pull_request', 'routine']);
+    expect(Object.keys(request.questions.kind.criteria)).toHaveLength(15);
     const body = toGeminiDecisionsRequest(request);
     expectGoogleRequest(body);
     expect(JSON.parse(body.input)).toEqual(request.state);
-    expect(body.questions.ask).toEqual({
-      type: 'noul',
-      instructions: SAFETY_INSTRUCTIONS,
-      criteria: { true_description: SAFETY_CRITERIA.true, false_description: SAFETY_CRITERIA.false },
-    });
-    expect(body.questions.kind).toEqual(request.questions.kind);
+    expect(body.questions).toEqual(request.questions);
   });
 
   it('joins list instructions a line per item for the session-work and goal checks', () => {
@@ -207,12 +236,11 @@ describe('OpenAI Decisions requests', () => {
         text: async () => JSON.stringify({
           model: 'openai/gpt-5-mini',
           answers: [
-            { type: 'predicate', name: 'ask', probability: 0.84 },
             {
               type: 'choice',
               name: 'kind',
-              choice: 'git_history',
-              probabilities: [{ value: 'git_history', probability: 0.91 }],
+              choice: 'discard_uncommitted',
+              probabilities: [{ value: 'discard_uncommitted', probability: 0.91 }],
               confidence: 0.91,
             },
           ],
@@ -230,11 +258,6 @@ describe('OpenAI Decisions requests', () => {
       input: [{ role: 'user', content: [{ type: 'input_json', data: request.state }] }],
       questions: [
         {
-          name: 'ask',
-          type: 'predicate',
-          instructions: `${SAFETY_INSTRUCTIONS}\n\nTrue means: ${SAFETY_CRITERIA.true}\nFalse means: ${SAFETY_CRITERIA.false}`,
-        },
-        {
           name: 'kind',
           type: 'choice',
           instructions: request.questions.kind.instructions,
@@ -243,8 +266,7 @@ describe('OpenAI Decisions requests', () => {
       ],
     });
     expect(result.answers).toEqual({
-      ask: { noul: 0.84 },
-      kind: { choice: 'git_history', confidence: 0.91 },
+      kind: { choice: 'discard_uncommitted', confidence: 0.91 },
     });
   });
 

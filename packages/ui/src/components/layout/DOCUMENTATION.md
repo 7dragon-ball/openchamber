@@ -224,7 +224,11 @@ so it survives the sidebar closing and reopening. A folder change remounts the t
   moving edge, a centered column slid past its place and jumped back when the
   pin released. When the text column is at its maximum width at the start and
   the chat stays at least that wide, the text cannot re-wrap, so nothing is
-  pinned and the centered column glides with the chat. A width drag clears the
+  pinned and the centered column glides with the chat. The Full chat width has
+  no maximum for the transcript, so every animation pins it; the composer keeps
+  the Wider cap inside the same pinned wrapper and lands on its final center in
+  the same frame the transcript re-wraps. Skipping the pin for Full left the
+  transcript re-wrapping on every animation frame. A width drag clears the
   pin until the layout settles.
 - Rail items are memoized and each `SortableContext` gets an id array that
   keeps its identity until the surfaces change. dnd-kit hands a new context to
@@ -304,8 +308,11 @@ so it survives the sidebar closing and reopening. A folder change remounts the t
   It waits for staggered servers, opens a sole candidate and offers multiple
   candidates. While offering multiple candidates it keeps listening so late
   servers remain selectable; opening a sole candidate ends collection.
-- Extension frames derive identity from the mounted guest and current
-  contentWindow. Payloads cannot choose another guest, overlay entry or directory;
+- The host talks to a sandboxed shell that confines its child with `frame-src`
+  to the entry URL or, for relay documents, no network frame at all. The shell
+  accepts one hello and stops forwarding on a second child load. A sandboxed
+  frame's origin and contentWindow alone cannot distinguish a remote successor.
+  Payloads cannot choose another guest, overlay entry or directory;
   overlay children inherit their owner's actual directory. Paused or unapproved
   guests keep frames and effects down, including teardown toasts.
 - Only the rail panel consumes parked items and clears badges. Strict Mode's
@@ -319,7 +326,7 @@ so it survives the sidebar closing and reopening. A folder change remounts the t
   the mobile drawer does not pass `panelOpen` and keeps its item.
 - A new guest document retires the previous document's generation waiters.
   Answers arriving after a document leaves are retained for the next listening
-  frame. File delivery and command registration wait for hello or load; theme
+  frame. File delivery and command registration wait for hello; theme
   and session pushes cannot reload a file editor's contents.
 - Catalog reparse alone does not request a new account. Package changes reload
   ordinary frames, but file editors defer them until reopening to preserve

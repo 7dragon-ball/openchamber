@@ -1,3 +1,5 @@
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
+pinEnglishLocale();
 import React, { act } from 'react';
 import { expect, test } from 'bun:test';
 import { plugin } from 'bun';
@@ -82,6 +84,7 @@ test('WalkthroughStream folds steps and files, collapses reviewed files, and rev
     localStorage: dom.localStorage,
     Element: dom.Element,
     Document: dom.Document,
+    ShadowRoot: dom.ShadowRoot,
     HTMLElement: dom.HTMLElement,
     HTMLButtonElement: dom.HTMLButtonElement,
     HTMLDivElement: dom.HTMLDivElement,
