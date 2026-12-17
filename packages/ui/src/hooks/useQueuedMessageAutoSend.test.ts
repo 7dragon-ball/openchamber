@@ -518,7 +518,7 @@ describe('auto-send in VS Code editor panels, which share one stored queue', () 
     const element = React.createElement(
       SyncRuntimeContext.Provider,
       { value: runtime },
-      ...Array.from({ length: panels }, (_, index) => React.createElement(I18nProvider, { key: index }, React.createElement(AutoSend))),
+      ...Array.from({ length: panels }, (_, index) => React.createElement(I18nProvider, { key: index, children: React.createElement(AutoSend) })),
     );
     await act(async () => root.render(element));
     await settle();

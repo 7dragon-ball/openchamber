@@ -979,3 +979,41 @@ test('streamed growth mutates only the answer text and never reveals a shorter s
         observer?.disconnect();
     }
 });
+
+test('the first slice of a split assistant message carries the brand header', async () => {
+    const { react, native } = await draw({
+        ...assistant(),
+        slice: { index: 0, count: 2, to: { partId: 'text', offset: 1 } },
+    });
+    expect(markup(native)).toBe(markup(react));
+    expect(react.querySelector('img[src="/maduoduo-logo-mark.svg"]')).not.toBeNull();
+    expect(native.querySelector('img[src="/maduoduo-logo-mark.svg"]')).not.toBeNull();
+});
+
+test('later slices of a split assistant message omit the brand header', async () => {
+    const { react, native } = await draw({
+        ...assistant(),
+        slice: { index: 1, count: 2, from: { partId: 'text', offset: 1 } },
+    });
+    expect(markup(native)).toBe(markup(react));
+    expect(react.querySelector('img[src="/maduoduo-logo-mark.svg"]')).toBeNull();
+    expect(native.querySelector('img[src="/maduoduo-logo-mark.svg"]')).toBeNull();
+});
+
+test('the visible timestamp announces the localized message time', async () => {
+    const previousLocale = useI18nStore.getState().locale;
+    try {
+        await act(async () => {
+            useI18nStore.getState().setLocale('zh-CN');
+            await import('@/lib/i18n/messages/zh-CN');
+        });
+        const { react, native } = await draw(assistant());
+        expect(markup(native)).toBe(markup(react));
+        const reactLabel = react.querySelector('[data-message-footer] span[data-fact-priority="2"]')?.getAttribute('aria-label');
+        const nativeLabel = native.querySelector('[data-message-footer] span[data-fact-priority="2"]')?.getAttribute('aria-label');
+        expect(reactLabel?.startsWith('消息时间：')).toBe(true);
+        expect(nativeLabel).toBe(reactLabel);
+    } finally {
+        await act(async () => useI18nStore.getState().setLocale(previousLocale));
+    }
+});

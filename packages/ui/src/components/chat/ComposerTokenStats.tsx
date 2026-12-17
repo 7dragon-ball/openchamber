@@ -3,6 +3,7 @@ import React from 'react';
 import { useI18n } from '@/lib/i18n';
 import { useSessionMessageRecords } from '@/sync/sync-context';
 import { useConfigStore } from '@/stores/useConfigStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/icon/Icon';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -116,11 +117,17 @@ const ComposerTokenStatsInner: React.FC<ComposerTokenStatsProps> = ({ sessionId,
     const [activity, setActivity] = React.useState<SessionActivityStats | null>(null);
     const [usage, setUsage] = React.useState<SessionUsageStats | null>(null);
     const [context, setContext] = React.useState<ContextUsageStats | null>(null);
-    const [openPanel, setOpenPanel] = React.useState<'activity' | 'usage' | 'context' | null>(null);
+    const [openPanel, setOpenPanel] = React.useState<'activity' | 'usage' | null>(null);
 
     const activityTriggerRef = React.useRef<HTMLButtonElement | null>(null);
     const usageTriggerRef = React.useRef<HTMLButtonElement | null>(null);
-    const contextTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+    const openContextOverview = useUIStore((state) => state.openContextOverview);
+
+    const handleOpenContextOverview = React.useCallback(() => {
+        if (directory) {
+            openContextOverview(directory);
+        }
+    }, [directory, openContextOverview]);
 
     const lastAggregateAtRef = React.useRef(0);
     const aggregateTimerRef = React.useRef<number | null>(null);
@@ -239,8 +246,11 @@ const ComposerTokenStatsInner: React.FC<ComposerTokenStatsProps> = ({ sessionId,
     const showUsage = Boolean(usage && (compact ? usageCacheText : true));
 
     // —— 控件 ③：上下文占用（detailed / compact 相同）——
-    const contextLabel = context
-        ? t('chat.composerStats.context', { percent: context.percent })
+    const contextPercentText = context
+        ? (context.contextWindow ? (context.used / context.contextWindow) * 100 : 0).toFixed(1)
+        : null;
+    const contextLabel = contextPercentText !== null
+        ? t('chat.composerStats.context', { percent: contextPercentText })
         : null;
 
     const hasAnyWidget = Boolean(showActivity || showUsage || contextLabel);
@@ -325,17 +335,14 @@ const ComposerTokenStatsInner: React.FC<ComposerTokenStatsProps> = ({ sessionId,
         widgets.push(
             <button
                 key="context"
-                ref={contextTriggerRef}
                 type="button"
                 aria-label={contextLabel}
-                aria-haspopup="dialog"
-                aria-expanded={openPanel === 'context'}
-                onClick={() => setOpenPanel((prev) => (prev === 'context' ? null : 'context'))}
-                className={cnStatTrigger(openPanel === 'context')}
+                onClick={handleOpenContextOverview}
+                className={cnStatTrigger(false)}
             >
                 <span className="inline-flex items-center gap-x-1">
                     <ContextRing percent={context.percent} />
-                    {t('chat.composerStats.context', { percent: context.percent })}
+                    {contextLabel}
                 </span>
             </button>,
         );
@@ -422,39 +429,6 @@ const ComposerTokenStatsInner: React.FC<ComposerTokenStatsProps> = ({ sessionId,
                             {usage.buckets.output > 0 ? (
                                 <StatRow label={t('chat.composerStats.panel.output')} value={formatThousands(usage.buckets.output)} />
                             ) : null}
-                        </div>
-                    </div>
-                ) : null}
-            </StatsPopover>
-
-            {/* —— 控件 ③ 详情面板：上下文占用 —— */}
-            <StatsPopover
-                anchorRef={contextTriggerRef}
-                open={openPanel === 'context'}
-                onClose={() => setOpenPanel(null)}
-                label={contextLabel ?? ''}
-            >
-                {context ? (
-                    <div className="p-3">
-                        <div className="flex items-baseline justify-between gap-3">
-                            <span className="typography-ui-label text-foreground">
-                                {t('chat.composerStats.panel.contextTitle', { percent: context.percent })}
-                            </span>
-                            <span className="typography-meta text-muted-foreground tabular-nums">
-                                {context.contextWindow
-                                    ? t('chat.composerStats.panel.ofTokens', {
-                                        used: formatCompactTokens(context.used),
-                                        window: formatCompactTokens(context.contextWindow),
-                                    })
-                                    : `~${formatCompactTokens(context.used)}`}
-                            </span>
-                        </div>
-                        {/* 构成（系统提示/工具定义/对话消息）后端不下发——退化为单段整体占比，图例隐藏 */}
-                        <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[var(--interactive-border)]">
-                            <div
-                                className="h-full rounded-full bg-[var(--primary-base)]"
-                                style={{ width: `${Math.min(100, Math.max(0, context.percent))}%` }}
-                            />
                         </div>
                     </div>
                 ) : null}

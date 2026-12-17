@@ -21,6 +21,7 @@ export function createAssistantFacts(root: HTMLElement) {
     const effort = el('span', '-ms-0.5 shrink-0 opacity-60', { 'data-fact-priority': '0' });
     const agent = el('span', 'message-footer__fact', { 'data-fact-priority': '1' });
     const duration = el('span', 'message-footer__fact tabular-nums', { 'data-slot': 'tooltip-trigger' });
+    const timestamp = el('span', 'message-footer__fact tabular-nums', { 'data-fact-priority': '2' });
     const separator = () => {
         const dot = el('span', 'opacity-60', { 'aria-hidden': 'true' });
         dot.textContent = '·';
@@ -28,7 +29,11 @@ export function createAssistantFacts(root: HTMLElement) {
     };
     const agentText = document.createTextNode('');
     const durationText = document.createTextNode('');
+    const timestampText = document.createTextNode('');
+    const timestampLabel = el('span', 'message-footer__label');
+    timestampLabel.append(timestampText);
     const durationDot = separator();
+    timestamp.append(iconElement('time', 'h-3.5 w-3.5'), timestampLabel);
     agent.append(separator(), agentText);
     let release: (() => void) | undefined;
     let logoIsland: IslandHandle | undefined;
@@ -133,7 +138,16 @@ export function createAssistantFacts(root: HTMLElement) {
                 syncChildren(duration, info.modelName || info.agentName ? [durationDot, durationText] : [durationText]);
                 syncAttribute(duration, 'data-row-tooltip', info.timestamp ?? undefined);
             }
-            const nodes = [info.modelName ? model : null, info.agentName ? agent : null, info.duration ? duration : null];
+            if (info.timestamp) {
+                syncText(timestampText, info.timestamp);
+                syncAttribute(timestamp, 'aria-label', context.i18n.t('contextTooltips.chat.messageTime', { time: info.timestamp }));
+            }
+            const nodes = [
+                info.modelName ? model : null,
+                info.agentName ? agent : null,
+                info.duration ? duration : null,
+                info.timestamp ? timestamp : null,
+            ];
             syncChildren(root, nodes.filter((node) => node !== null));
             if (!release) {
                 release = observeFactsResizes(root);

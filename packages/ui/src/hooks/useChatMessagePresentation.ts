@@ -1,5 +1,4 @@
 import React from 'react';
-import type { StreamPhase } from '@/components/chat/message/types';
 import { readExpandedToolsCache, writeExpandedToolsCache } from '@/components/chat/message/expandedToolsCache';
 
 export function useStickyDisplayValue<T>(value: T | null | undefined): T | null | undefined {
@@ -31,17 +30,6 @@ export function useConsumeUserAnimation(messageId: string, enabled: boolean, con
     React.useEffect(() => {
         if (enabled) consume?.(messageId);
     }, [messageId, enabled, consume]);
-}
-
-export function useStartedStreamingHeader(messageId: string, isHeader: boolean, phase: StreamPhase): boolean {
-    const [started, setStarted] = React.useState(false);
-    React.useEffect(() => {
-        setStarted(false);
-    }, [messageId]);
-    React.useEffect(() => {
-        if (messageId && isHeader && (phase === 'streaming' || phase === 'cooldown')) setStarted(true);
-    }, [isHeader, messageId, phase]);
-    return started;
 }
 
 export function useHasEverStreamedMessage(messageId: string, isStreaming: boolean): boolean {
