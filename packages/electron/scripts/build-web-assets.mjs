@@ -137,7 +137,10 @@ try {
 
 await fs.writeFile(
   path.join(resourcesWebDistDir, 'build-profile.json'),
-  `${JSON.stringify(buildProfile, null, 2)}\n`,
+  `${JSON.stringify({
+    ...buildProfile,
+    updateFeedBase: (process.env.MADUODUO_UPDATE_FEED_BASE || '').trim(),
+  }, null, 2)}\n`,
   'utf8',
 );
 

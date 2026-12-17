@@ -1,31 +1,4 @@
-import fs from 'node:fs';
-
-export const PRODUCTION_UPDATER_FEED = Object.freeze({
-  provider: 'github',
-  owner: 'openchamber',
-  repo: 'openchamber',
-});
-
-export const CANARY_UPDATER_FEED = Object.freeze({
-  provider: 'generic',
-  url: 'https://github.com/openchamber/openchamber/releases/download/canary/',
-});
-
-export const STABLE_MIRROR_UPDATER_FEED = Object.freeze({
-  provider: 'generic',
-  url: 'https://downloads.openchamber.dev/desktop/stable/',
-});
-
-export const CANARY_MIRROR_UPDATER_FEED = Object.freeze({
-  provider: 'generic',
-  url: 'https://downloads.openchamber.dev/desktop/canary/',
-});
-
-export const MIRROR_FAILURE_BACKOFF_MS = 60 * 60 * 1000;
-
-export const pickUpdaterSource = ({ mirrorFailedAt = null, now = Date.now() } = {}) => (
-  mirrorFailedAt === null || now - mirrorFailedAt >= MIRROR_FAILURE_BACKOFF_MS ? 'mirror' : 'github'
-);
+import { isMaduoduoBuildProfileId } from './maduoduo-build-profile.mjs';
 
 export const isUpdateChannel = (value) => value === 'stable' || value === 'canary';
 
@@ -62,21 +35,43 @@ export const parseLoopbackUpdaterUrl = (value) => {
   }
 };
 
+const assertHttpsFeedBase = (feedBase) => {
+  let url;
+  try {
+    url = new URL(feedBase);
+  } catch {
+    throw new Error(`Invalid updater feed base "${feedBase}"; refusing to guess the feed`);
+  }
+  if (url.protocol !== 'https:'
+    || url.username
+    || url.password
+    || url.search
+    || url.hash) {
+    throw new Error(`Invalid updater feed base "${feedBase}"; refusing to guess the feed`);
+  }
+  return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}/`;
+};
+
+export const maduoduoUpdaterFeed = (flavor, feedBase) => {
+  if (!isMaduoduoBuildProfileId(flavor)) {
+    throw new Error(`Unknown updater feed flavor "${String(flavor)}" (expected internal/customer/channel)`);
+  }
+  return { provider: 'generic', url: `${assertHttpsFeedBase(feedBase)}${flavor}/` };
+};
+
 export const resolveUpdaterFeed = ({
   environment = process.env,
   testBuild = false,
-  channel = 'stable',
-  source = 'github',
+  profile,
 } = {}) => {
-  const productionFeed = channel === 'canary'
-    ? (source === 'mirror' ? CANARY_MIRROR_UPDATER_FEED : CANARY_UPDATER_FEED)
-    : (source === 'mirror' ? STABLE_MIRROR_UPDATER_FEED : PRODUCTION_UPDATER_FEED);
-  if (environment.OPENCHAMBER_E2E !== '1'
-    || testBuild !== true) {
-    return productionFeed;
+  if (environment.OPENCHAMBER_E2E === '1' && testBuild === true) {
+    const url = parseLoopbackUpdaterUrl(environment.OPENCHAMBER_UPDATER_E2E_URL);
+    if (url) return { provider: 'generic', url };
   }
-
-  const url = parseLoopbackUpdaterUrl(environment.OPENCHAMBER_UPDATER_E2E_URL);
-  if (!url) return productionFeed;
-  return { provider: 'generic', url };
+  const id = profile?.id;
+  const feedBase = String(profile?.updateFeedBase ?? '').trim();
+  if (!isMaduoduoBuildProfileId(id) || !feedBase) {
+    throw new Error('The packaged profile carries no usable update feed base; refusing to guess the feed');
+  }
+  return maduoduoUpdaterFeed(id, feedBase);
 };

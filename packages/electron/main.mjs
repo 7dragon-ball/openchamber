@@ -114,7 +114,6 @@ import { relaunchAfterExit } from './linux-relaunch.mjs';
 import { installLinuxPackage } from './linux-package-install.mjs';
 import { checkForDesktopUpdate, markDesktopUpdateDownloaded } from './updater-check.mjs';
 import { createSystemShutdownTracker, downloadDesktopUpdateWithProgress, handleDesktopUpdatePreferenceCommand, isAutoUpdateSupported, readAutoUpdateEnabled, startBackgroundDesktopUpdateDownload, tryInstallUpdateOnQuit } from './auto-update.mjs';
-import { resolveUpdaterChannel } from './updater-channel.mjs';
 import { convertShortcutComboToAccelerator, MINI_CHAT_GLOBAL_SHORTCUT_SETTING_KEY, normalizeStoredShortcutCombo, selectMiniChatGlobalShortcutAction } from './mini-chat-global-shortcut.mjs';
 import {
   computeQuakeBounds,
@@ -132,15 +131,11 @@ import { menuAccelerator, normalizeMenuShortcuts } from './menu-shortcuts.mjs';
 import { contextMenuItems, createCopyLinkMenuHook } from './context-menu-clipboard.mjs';
 import { cancelInterruptedDownloads } from './download-interrupt.mjs';
 import { createCopyMenuAction } from './menu-copy-action.mjs';
+import { DEFAULT_MADUODUO_BUILD_PROFILE_ID, readMaduoduoPackagedProfile } from './maduoduo-build-profile.mjs';
 import {
-  CANARY_MIRROR_UPDATER_FEED,
-  CANARY_UPDATER_FEED,
-  PRODUCTION_UPDATER_FEED,
-  STABLE_MIRROR_UPDATER_FEED,
   isCanaryVersion,
   isUpdateChannel,
   normalizeUpdateChannel,
-  pickUpdaterSource,
   resolveUpdaterFeed,
 } from './updater-feed.mjs';
 import {
@@ -321,8 +316,6 @@ const state = {
   updateInstallPending: false,
   pendingUpdate: null,
   updaterChannel: null,
-  updaterSource: null,
-  updaterMirrorFailedAt: null,
   updateCheck: null,
   updateDownloadPromise: null,
   updateDownloadVersion: null,
@@ -3047,29 +3040,39 @@ const maybeDownloadUpdateInBackground = () => {
   });
 };
 
-const applyUpdaterChannel = (channel, source = pickUpdaterSource({ mirrorFailedAt: state.updaterMirrorFailedAt })) => {
-  if (state.updaterChannel === channel && state.updaterSource === source) return;
+let updaterProfileCache = null;
+let updaterProfileError = null;
+const resolveUpdaterProfile = () => {
+  if (updaterProfileError) throw updaterProfileError;
+  if (updaterProfileCache === null) {
+    try {
+      updaterProfileCache = app.isPackaged
+        ? readMaduoduoPackagedProfile({ webDistDir: resolveWebDistDir() })
+        : { id: DEFAULT_MADUODUO_BUILD_PROFILE_ID, updateFeedBase: '' };
+    } catch (error) {
+      updaterProfileError = new Error(`Unable to determine the update feed: ${error.message}`, { cause: error });
+      throw updaterProfileError;
+    }
+  }
+  return updaterProfileCache;
+};
+
+const applyUpdaterChannel = (channel) => {
+  const profile = resolveUpdaterProfile();
+  const feed = resolveUpdaterFeed({ testBuild: UPDATER_E2E_BUILD, profile });
   if (state.updaterChannel !== null && state.updaterChannel !== channel) {
     state.pendingUpdate = null;
     void idleUpdateController.noteRelease(null);
   }
-  const feed = resolveUpdaterFeed({ testBuild: UPDATER_E2E_BUILD, channel, source });
-  const updaterChannel = [PRODUCTION_UPDATER_FEED, CANARY_UPDATER_FEED, STABLE_MIRROR_UPDATER_FEED, CANARY_MIRROR_UPDATER_FEED].includes(feed)
-    ? resolveUpdaterChannel({ platform: process.platform, architecture: process.arch })
-    : null;
-  if (updaterChannel) {
-    autoUpdater.channel = updaterChannel;
-  }
-  autoUpdater.setFeedURL(feed);
   autoUpdater.allowDowngrade = channel === 'stable' && isCanaryVersion(APP_VERSION);
+  autoUpdater.setFeedURL(feed);
   state.updaterChannel = channel;
-  state.updaterSource = source;
   log.info('[electron] updater feed configured', {
     channel,
-    source,
+    flavor: profile.id,
     provider: feed.provider,
-    target: feed.provider === 'github' ? `${feed.owner}/${feed.repo}` : feed.url,
-    manifest: updaterChannel || 'latest',
+    target: feed.url,
+    manifest: 'latest',
     allowDowngrade: autoUpdater.allowDowngrade,
   });
 };
@@ -3083,7 +3086,11 @@ const setupAutoUpdater = () => {
   autoUpdater.fullChangelog = true;
   autoUpdater.disableWebInstaller = false;
   autoUpdater.logger = log;
-  applyUpdaterChannel(readUpdateChannel());
+  try {
+    applyUpdaterChannel(readUpdateChannel());
+  } catch (error) {
+    log.warn('[electron] updater feed unavailable at startup; update checks will fail with this reason', error instanceof Error ? error.message : String(error));
+  }
 
   autoUpdater.on('download-progress', (progress) => {
     const total = Number(progress.total || 0);
@@ -4357,25 +4364,13 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       }
       const channel = readUpdateChannel();
       applyUpdaterChannel(channel);
-      const startedOn = state.updaterSource;
       const currentVersion = APP_VERSION;
-      const runCheck = () => checkForDesktopUpdate({
+      const check = checkForDesktopUpdate({
         autoUpdater,
         currentVersion,
         pendingUpdate: state.pendingUpdate,
-        missingFeedIsError: state.updaterSource === 'mirror',
+        missingFeedIsError: true,
       });
-      const check = (async () => {
-        try {
-          return await runCheck();
-        } catch (error) {
-          if (startedOn !== 'mirror') throw error;
-          log.warn('[electron] update mirror failed, checking GitHub', error instanceof Error ? error.message : String(error));
-          state.updaterMirrorFailedAt = Date.now();
-          applyUpdaterChannel(channel, 'github');
-          return runCheck();
-        }
-      })();
       state.updateCheck = check;
       let result;
       try {
