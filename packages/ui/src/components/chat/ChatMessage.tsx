@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { useChatSurfaceMode } from './useChatSurfaceMode';
 
 import MessageBody, { type MessageExtraAction } from './message/MessageBody';
+import { AssistantMessageHeader } from '@maduoduo/ui/components/chat/AssistantMessageHeader';
 import { GuestIcon } from '@/components/layout/GuestRailIcon';
 import { useGuestActions } from '@/hooks/useGuestSurfaces';
 import { buildGuestMessageItem, guestMessageActionsFor } from '@/lib/guests/actions';
@@ -611,6 +612,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
                         )
                     ) : (
                         <div className="relative">
+                            {shouldShowHeader ? <AssistantMessageHeader className="mb-2" /> : null}
                             <MessageBody
                                 sessionId={message.info.sessionID}
                                 messageId={message.info.id}

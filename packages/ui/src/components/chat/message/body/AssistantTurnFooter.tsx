@@ -86,6 +86,16 @@ export const AssistantTurnFooter = ({
                 {footerTimestamp ? <TooltipContent sideOffset={6}>{footerTimestamp}</TooltipContent> : null}
             </Tooltip>
         ) : null}
+        {footerTimestamp ? (
+            <span
+                data-fact-priority="2"
+                className="message-footer__fact tabular-nums"
+                aria-label={`Message time: ${footerTimestamp}`}
+            >
+                <Icon name="time" className="h-3.5 w-3.5" />
+                <span className="message-footer__label">{footerTimestamp}</span>
+            </span>
+        ) : null}
     </>;
     const touchActions = alwaysShowMessageActions || isTouchContext;
     const actions = touchActions ? (

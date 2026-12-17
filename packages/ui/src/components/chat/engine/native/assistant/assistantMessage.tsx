@@ -15,7 +15,8 @@ import { deriveMessageRole } from '../../../message/messageRole';
 import { filterVisibleParts, isEmptyTextPart } from '../../../message/partUtils';
 import type { StreamPhase } from '../../../message/types';
 import { messageSelectionKey } from '@/stores/useMessageSelectionStore';
-import { el, syncAttribute, syncClass } from '../dom';
+import { el, syncAttribute, syncClass, syncText } from '../dom';
+import { maduoduoBrandName } from '@maduoduo/ui/brand';
 import type { NativeContext, NativeView } from '../types';
 import type { IslandSink } from '../islandHub';
 import { createMessagePopup } from '../messagePopup';
@@ -85,6 +86,14 @@ export function createNativeAssistantMessage(initial: AssistantMessageInput, ini
     const element = el('div');
     const column = el('div', 'chat-message-column relative');
     const position = el('div', 'relative');
+    const header = el('div', 'flex items-center gap-2 mb-2');
+    const headerLogo = el('img', 'size-6 shrink-0 rounded-full border border-[var(--interactive-border)]', {
+        src: '/maduoduo-logo-mark.svg',
+        alt: '',
+        'aria-hidden': 'true',
+    });
+    const headerName = el('span', 'typography-ui-header font-semibold text-foreground');
+    header.append(headerLogo, headerName);
     const body = el('div', 'relative w-full group/message', { 'data-message-text-export-root': 'true', 'data-chat-quote-root': 'true' });
     body.style.contain = 'layout';
     const inner = el('div');
@@ -93,7 +102,7 @@ export function createNativeAssistantMessage(initial: AssistantMessageInput, ini
     content.append(partsEnd);
     inner.append(content);
     body.append(inner);
-    position.append(body);
+    position.append(header, body);
     column.append(position);
     element.append(column);
 
@@ -179,6 +188,12 @@ export function createNativeAssistantMessage(initial: AssistantMessageInput, ini
         const finish = assistant?.finish;
         const stop = finish === 'stop';
         const streamPhase = completed || !input.isInActiveTurn ? 'completed' : input.activeStreamingPhase ?? 'streaming';
+        const headerMessageId = input.assistantHeaderMessageId ?? turn?.headerMessageId;
+        const showHeader = headerMessageId
+            ? id === headerMessageId && (completed || input.isInActiveTurn || streamPhase === 'streaming' || streamPhase === 'cooldown')
+            : true;
+        syncClass(header, showHeader ? 'flex items-center gap-2 mb-2' : 'hidden');
+        syncText(headerName, maduoduoBrandName(nextContext.i18n.locale));
         const followed = turn ? !turn.isLastAssistantInTurn : nextMessage && deriveMessageRole(nextMessage.info).role === 'assistant';
         const sliceName = slice?.from ? `${slice.from.partId}:${slice.from.offset}` : undefined;
         const isSliceEnd = !slice?.to;

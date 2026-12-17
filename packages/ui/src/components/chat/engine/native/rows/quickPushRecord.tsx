@@ -14,18 +14,15 @@ export class QuickPushRecordIslandView {
     readonly element: HTMLElement;
     private island: IslandHandle | null = null;
     private input: QuickPushRecordInput;
-    private context: NativeContext;
 
     constructor(input: QuickPushRecordInput, context: NativeContext) {
         this.element = el('div', 'relative w-full');
         this.input = input;
-        this.context = context;
         this.island = context.islands.mount(this.element, this.renderIsland());
     }
 
-    update(input: QuickPushRecordInput, context: NativeContext): void {
+    update(input: QuickPushRecordInput, _context: NativeContext): void {
         this.input = input;
-        this.context = context;
         this.island?.update(this.renderIsland());
     }
 

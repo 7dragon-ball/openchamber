@@ -213,7 +213,9 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
     });
     return (
         <>
-            <GitQuickPushPanel sessionId={quickPush.sessionKey} directory={quickPush.directory} />
+            <div className="chat-input-column relative">
+                <GitQuickPushPanel sessionId={quickPush.sessionKey} directory={quickPush.directory} />
+            </div>
             {renderComposerForm({
                 historySearchState, largePasteState, column, autocompleteState, dropState, i18n,
                 editorState, draftText, mobilePanels, sessionScope, sessionLifecycle, draftHistory,

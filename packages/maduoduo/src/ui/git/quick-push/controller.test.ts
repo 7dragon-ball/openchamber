@@ -280,12 +280,8 @@ describe('quick push controller', () => {
   });
 
   test('enters reconciling when the sync fetch result is unknown', async () => {
-    let call = 0;
     const api = createApi({
-      preflight: async () => {
-        call += 1;
-        return ready({ tracking: 'origin/main' });
-      },
+      preflight: async () => ready({ tracking: 'origin/main' }),
       sync: async () => ({ kind: 'reconcile', state: 'outcome-unknown', operationId: 'git_fetch' }),
     });
 

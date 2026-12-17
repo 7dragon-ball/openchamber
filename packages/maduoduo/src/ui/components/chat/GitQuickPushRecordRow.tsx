@@ -5,6 +5,7 @@ import { formatTimestampForDisplay } from '@/components/chat/message/timeFormat'
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/stores/useUIStore';
+import { AssistantMessageHeader } from '@maduoduo/ui/components/chat/AssistantMessageHeader';
 import type { GitQuickPushRecord, GitQuickPushStepStatus } from '@maduoduo/ui/stores/useGitQuickPushStore';
 
 const STEP_LABEL_KEYS = {
@@ -34,8 +35,8 @@ export const GitQuickPushRecordRow = React.memo(function GitQuickPushRecordRow({
   const recordError = record.errorKey ? t(record.errorKey, record.errorParams) : record.error;
 
   return (
-    <div className={cn('chat-message-column relative', isLastInFlow ? 'pb-8' : 'pb-3')} data-git-quick-push-record="true">
-      <div className="flex flex-col gap-2">
+    <div className={cn('chat-message-column relative', isLastInFlow ? 'pb-8' : 'pb-3')}>
+      <div className="flex flex-col gap-2" data-git-quick-push-record="true">
         <div className="flex justify-end">
           <div
             className="max-w-[85%] rounded-2xl px-3 py-1.5 typography-ui-label text-foreground"
@@ -44,17 +45,7 @@ export const GitQuickPushRecordRow = React.memo(function GitQuickPushRecordRow({
             {t('gitView.quickPush.userMessage')}
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <img
-            src="/maduoduo-logo-mark.svg"
-            alt=""
-            aria-hidden="true"
-            className="size-6 shrink-0 rounded-full border border-[var(--interactive-border)]"
-          />
-          <span className="typography-ui-header font-semibold text-foreground">
-            {t('gitView.quickPush.assistantName')}
-          </span>
-        </div>
+        <AssistantMessageHeader />
         <article
           className="rounded-xl border border-[var(--interactive-border)] bg-[var(--surface-elevated)] px-3 py-2.5"
           aria-live="polite"
@@ -69,15 +60,18 @@ export const GitQuickPushRecordRow = React.memo(function GitQuickPushRecordRow({
             ) : (
               <Icon name="information" className="size-4 shrink-0 text-muted-foreground" />
             )}
-            <p className="min-w-0 truncate typography-meta text-muted-foreground">
-              {t(record.statusKey, record.statusParams)}
-            </p>
+            <h3 className="min-w-0 truncate typography-ui-label font-medium text-foreground">
+              {t('gitView.quickPush.title')}
+            </h3>
             {record.stage === 'cancelled' ? (
               <span className="shrink-0 rounded-full border border-[var(--interactive-border)] px-1.5 py-0.5 typography-micro text-muted-foreground">
                 {t('gitView.quickPush.status.cancelled')}
               </span>
             ) : null}
           </div>
+          <p className="mt-1 typography-meta text-muted-foreground">
+            {t(record.statusKey, record.statusParams)}
+          </p>
           {record.stage === 'cancelled' && record.steps && record.steps.length > 0 ? (
             <ul className="mt-1.5 flex flex-col gap-1">
               {record.steps.map((step) => (
