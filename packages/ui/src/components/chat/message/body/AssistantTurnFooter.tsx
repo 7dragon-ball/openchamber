@@ -90,7 +90,7 @@ export const AssistantTurnFooter = ({
             <span
                 data-fact-priority="2"
                 className="message-footer__fact tabular-nums"
-                aria-label={`Message time: ${footerTimestamp}`}
+                aria-label={t('contextTooltips.chat.messageTime', { time: footerTimestamp })}
             >
                 <Icon name="time" className="h-3.5 w-3.5" />
                 <span className="message-footer__label">{footerTimestamp}</span>

@@ -999,3 +999,21 @@ test('later slices of a split assistant message omit the brand header', async ()
     expect(react.querySelector('img[src="/maduoduo-logo-mark.svg"]')).toBeNull();
     expect(native.querySelector('img[src="/maduoduo-logo-mark.svg"]')).toBeNull();
 });
+
+test('the visible timestamp announces the localized message time', async () => {
+    const previousLocale = useI18nStore.getState().locale;
+    try {
+        await act(async () => {
+            useI18nStore.getState().setLocale('zh-CN');
+            await import('@/lib/i18n/messages/zh-CN');
+        });
+        const { react, native } = await draw(assistant());
+        expect(markup(native)).toBe(markup(react));
+        const reactLabel = react.querySelector('[data-message-footer] span[data-fact-priority="2"]')?.getAttribute('aria-label');
+        const nativeLabel = native.querySelector('[data-message-footer] span[data-fact-priority="2"]')?.getAttribute('aria-label');
+        expect(reactLabel?.startsWith('消息时间：')).toBe(true);
+        expect(nativeLabel).toBe(reactLabel);
+    } finally {
+        await act(async () => useI18nStore.getState().setLocale(previousLocale));
+    }
+});

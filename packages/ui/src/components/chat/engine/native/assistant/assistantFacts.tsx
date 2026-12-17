@@ -140,7 +140,7 @@ export function createAssistantFacts(root: HTMLElement) {
             }
             if (info.timestamp) {
                 syncText(timestampText, info.timestamp);
-                syncAttribute(timestamp, 'aria-label', `Message time: ${info.timestamp}`);
+                syncAttribute(timestamp, 'aria-label', context.i18n.t('contextTooltips.chat.messageTime', { time: info.timestamp }));
             }
             const nodes = [
                 info.modelName ? model : null,
