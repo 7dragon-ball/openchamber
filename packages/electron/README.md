@@ -430,6 +430,14 @@ Windows voice-model installation uses the native decoder from `7zip-bin`, a runt
 
 macOS builds produce `dmg` and `zip` artifacts. Windows builds produce an NSIS installer. Linux builds produce an AppImage, a `.deb` and an `.rpm` for the native x64 or arm64 host; the `.rpm` needs `rpmbuild` on the build host.
 
+On Apple Silicon, a Windows x64 installer can also be cross-built from macOS by setting the target platform and architecture explicitly (the release script does this for `--platform win`):
+
+```bash
+OPENCHAMBER_TARGET_PLATFORM=win32 OPENCHAMBER_TARGET_ARCH=x64 bun run electron:build
+```
+
+That path requires Rust with the `x86_64-pc-windows-gnu` target, `x86_64-w64-mingw32-gcc` (`brew install mingw-w64`) for the Windows notifier, and electron-builder's cached Wine for NSIS. Target staging selects Windows binaries for ripgrep, OpenCode server/CLI, the licensor client and the notifier; host tools remain macOS. The resulting installer is unsigned.
+
 ### Why the macOS executable gets its own UUID
 
 macOS Local Network privacy identifies an app by its main executable's Mach-O `LC_UUID` (Apple TN3179). Electron ships one prebuilt executable per version and architecture, so every app on the same Electron release shares that UUID, and macOS applies the Local Network answer of whichever of those apps it met first. OpenChamber then never gets its own prompt: its terminals and the managed OpenCode get `No route to host` for LAN addresses when the other app was denied or never asked, and the prompt, when one shows, names the other app. The `afterPack` hook (`scripts/macos-executable-uuid.cjs`) writes a UUID derived from the `appId` before electron-builder signs, so it stays the same across releases and the user's answer survives updates; the first update to such a build asks once. The hook then signs the executable ad hoc, so a build that skips signing still launches on arm64. Only the small launcher changes; `Electron Framework.framework` and the helper apps keep Electron's binaries. A thin executable is required, so a `--universal` build fails here.

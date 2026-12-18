@@ -9,6 +9,7 @@ import { OPENCODE_SERVER_ENTRY, readPinnedOpenCodeServerVersion, verifyOpenCodeS
 import { readAppIdentity } from './artifact-name.mjs';
 import { readBinaryArchitecture } from './binary-architecture.mjs';
 import { resolveTargetArchitecture } from './target-architecture.mjs';
+import { resolveTargetPlatform } from './target-platform.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const electronRoot = path.resolve(__dirname, '..');
@@ -40,8 +41,8 @@ const packagedExecutable = (serverDir) => {
   return fs.existsSync(candidate) ? candidate : null;
 };
 
-const runtimeFor = (serverDir, arch) => {
-  if (process.platform === 'linux') return process.execPath;
+const runtimeFor = (serverDir, arch, targetPlatform) => {
+  if (targetPlatform !== process.platform || process.platform === 'linux') return process.execPath;
   const executable = packagedExecutable(serverDir);
   if (executable && arch === process.arch && readBinaryArchitecture(executable, process.platform) === process.arch) return executable;
   return process.execPath;
@@ -101,13 +102,13 @@ const main = async () => {
     process.exit(2);
   }
   const version = readPinnedOpenCodeServerVersion();
-  const platform = process.platform;
+  const platform = process.env.OPENCHAMBER_OPENCODE_SERVER_PLATFORM || resolveTargetPlatform();
   const arch = resolveTargetArchitecture().node;
 
   const dirs = mode === '--staged' ? [path.join(electronRoot, 'resources', 'opencode-server')] : findPackagedServers();
   if (dirs.length === 0) throw new Error('No packaged OpenCode server found under packages/electron/dist');
   for (const dir of dirs) {
-    const runtime = mode === '--staged' ? process.execPath : runtimeFor(dir, arch);
+    const runtime = mode === '--staged' ? process.execPath : runtimeFor(dir, arch, platform);
     verifyOpenCodeServer(dir, { platform, arch, version, runtime });
     if (platform === 'darwin' && process.arch === arch) await verifyMacOSProcessProbe(dir, runtime);
     console.log(`[electron] verified bundled OpenCode server ${version} for ${platform}-${arch} (ran on ${path.basename(runtime)}): ${dir}`);

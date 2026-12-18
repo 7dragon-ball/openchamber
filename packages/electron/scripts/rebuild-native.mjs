@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { rebuild } from '@electron/rebuild';
 import { resolveTargetArchitecture } from './target-architecture.mjs';
+import { resolveTargetPlatform } from './target-platform.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,6 +19,7 @@ const require = createRequire(import.meta.url);
 const electronPkg = require('electron/package.json');
 const electronVersion = electronPkg.version;
 const targetArchitecture = resolveTargetArchitecture();
+const targetPlatform = resolveTargetPlatform();
 
 const copyDirectory = async (src, dst) => {
   await fsp.mkdir(dst, { recursive: true });
@@ -132,6 +134,17 @@ const ensureWindowsNodeAddonApiForNodePty = async (rebuildRootPath) => {
 };
 
 console.log(`[electron] rebuilding native modules against Electron ${electronVersion}...`);
+
+if (targetPlatform !== process.platform) {
+  const nodePtyRoot = path.dirname(require.resolve('node-pty/package.json'));
+  const prebuild = path.join(nodePtyRoot, 'prebuilds', `${targetPlatform}-${targetArchitecture.node}`, targetPlatform === 'win32' ? 'conpty.node' : 'pty.node');
+  if (!existsSync(prebuild)) {
+    throw new Error(`Cross-platform native rebuild requires the target prebuild: ${prebuild}`);
+  }
+  await fsp.rm(path.join(nodePtyRoot, 'build'), { recursive: true, force: true });
+  console.log(`[electron] cross-platform target ${targetPlatform}-${targetArchitecture.node}; using node-pty prebuild instead of host rebuild`);
+  process.exit(0);
+}
 
 const rebuildPath = createWindowsRebuildPath(repoRoot);
 let cleanupNodeAddonApi = async () => {};

@@ -4,8 +4,8 @@
 #
 # 在一台 macOS 机器上完成：
 #   1. 构建 mac 安装包（dmg + zip，本机原生签名）
-#   2. 校验/发布 Windows 安装包（Windows 包须在 Windows 环境或 CI 构建，本脚本不交叉构建）
-#   3. 校验产物（文件存在、版本号一致、签名身份、hdiutil、包内档位真值）
+#   2. 构建 Windows 安装包（本机跨平台，未签名）
+#   3. 校验产物（文件存在、版本号一致、签名身份、hdiutil、Windows PE 架构、包内档位真值）
 #   4. 可选：上传阿里云 OSS（固定下载 / 更新 feed / 版本归档）
 #   5. 回读线上链接确认（固定下载 200、feed 版本与说明、归档大小一致）
 #
@@ -28,9 +28,8 @@
 #
 # 选项：
 #   -v, --version <x.y.z>    发布版本号（必填，须与 packages/electron/package.json 一致）
-#   -p, --platform <s>       mac | win | all（默认 mac；构建只支持 mac，win/all
-#                            仅配合 --skip-build 校验与发布——Windows 包须在
-#                            Windows 环境或 CI 构建后放入 packages/electron/dist）
+#   -p, --platform <s>       mac | win | all（默认 mac；Windows 包在本机交叉构建，
+#                            未签名；mac 轮需本机签名证书）
 #       --flavor <f>         customer | channel | internal（默认 customer，等价于 MADUODUO_BUILD_CONFIG）
 #       --publish            上传 OSS，覆盖固定下载链接（download/<flavor>/）
 #       --publish-feed       生成并上传更新 feed（desktop/stable/<flavor>/）
@@ -245,12 +244,10 @@ preflight() {
   [[ "$(uname -s)" == "Darwin" ]] || die "本脚本只能在 macOS 上运行（dmg 打包与签名依赖 macOS 工具链）"
   [[ "$(uname -m)" == "arm64" ]] || die "本脚本只支持 Apple Silicon（产物路径固定为 mac-arm64），当前架构：$(uname -m)"
 
-  # Windows 包不能在 macOS 上交叉构建：ripgrep / 通知器 / server 原生依赖
-  # 都按宿主平台 staging（prepare-ripgrep、build-notifier 读 process.platform，
-  # rebuild:native 非 win32 宿主直接跳过），本机构建出的 win 包内嵌 darwin
-  # 产物，Windows 端 server 无法启动。必须在 Windows 环境或 CI 构建。
   if $BUILD_WIN && ! $SKIP_BUILD; then
-    die "Windows 包不支持本机交叉构建（ripgrep/通知器/server 原生依赖按宿主平台 staging）：请在 Windows 环境或 CI 以 MADUODUO_BUILD_CONFIG 与 MADUODUO_UPDATE_FEED_BASE 运行 bun run --cwd packages/electron package，再把 dist 整目录（安装包、blockmap、win-unpacked）复制到 $DIST_DIR，用 --skip-build --platform win 走校验与发布（默认 --platform mac 只构建 mac）"
+    command -v rustup >/dev/null 2>&1 || FLAGS+=("缺少 rustup（Windows 通知器交叉编译需要，https://rustup.rs）")
+    command -v cargo  >/dev/null 2>&1 || FLAGS+=("缺少 cargo（Windows 通知器交叉编译需要，https://rustup.rs）")
+    command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1 || FLAGS+=("缺少 x86_64-w64-mingw32-gcc（Windows 通知器交叉链接需要：brew install mingw-w64）")
   fi
 
   command -v bun  >/dev/null 2>&1 || FLAGS+=("缺少 bun（构建工具链）")
@@ -276,10 +273,20 @@ preflight() {
   fi
 
   # 授权客户端与 1.0 技能包（customer/channel 档构建必需；--skip-build 只验包内产物）
-  if $BUILD_MAC; then
+  if ($BUILD_MAC || $BUILD_WIN) && ! $SKIP_BUILD; then
+    if [[ ! -f "$ELECTRON_DIR/resources/dev-skills/README.md" ]]; then
+      FLAGS+=("dev-skills 子模块未初始化：$ELECTRON_DIR/resources/dev-skills")
+      FLAGS+=("    → 运行 git submodule update --init packages/electron/resources/dev-skills")
+    fi
     if [[ "$FLAVOR_ARG" != "internal" && "${BUILD_PROFILE}" != *internal.json ]]; then
-      check_file "$LICENSOR_DIR/licensor-client" "授权客户端 (licensor-client)" \
-        "放到 ${LICENSOR_DIR}，或用 MADUODUO_LICENSOR_CLIENT_DIR 指定目录"
+      if $BUILD_MAC; then
+        check_file "$LICENSOR_DIR/licensor-client" "授权客户端 (licensor-client)" \
+          "放到 ${LICENSOR_DIR}，或用 MADUODUO_LICENSOR_CLIENT_DIR 指定目录"
+      fi
+      if $BUILD_WIN; then
+        check_file "$LICENSOR_DIR/licensor-client.exe" "Windows 授权客户端 (licensor-client.exe)" \
+          "放到 ${LICENSOR_DIR}，或用 MADUODUO_LICENSOR_CLIENT_DIR 指定目录"
+      fi
       check_file "$V1_PACKAGE" "Maduoduo 1.0 技能包" \
         "放到 ${V1_PACKAGE}，或用 MADUODUO_V1_PACKAGE 指定 tgz/zip"
     else
@@ -302,7 +309,7 @@ preflight() {
   fi
 
   # 客户端更新 feed 基址：构建期注入包内 build-profile.json
-  if $BUILD_MAC && ! $SKIP_BUILD; then
+  if ($BUILD_MAC || $BUILD_WIN) && ! $SKIP_BUILD; then
     [[ -n "${MADUODUO_UPDATE_FEED_BASE:-}" ]] || FLAGS+=("缺少 MADUODUO_UPDATE_FEED_BASE（客户端更新 feed 基址，打包期注入；地址见内部环境文档）")
   fi
 
@@ -358,6 +365,21 @@ build_mac() {
     "MADUODUO_V1_PACKAGE=$V1_PACKAGE" \
     -- bun run electron:build
   ok "macOS 构建完成"
+}
+
+build_win() {
+  step "构建 Windows 安装包（本机交叉构建）"
+  # 目标平台显式传 win32/x64：ripgrep、OpenCode server/CLI、licensor-client、
+  # 通知器与 package.mjs 均按目标平台 staging；清空 macOS 签名变量避免签 exe。
+  run "$REPO_ROOT" \
+    "CSC_LINK=" "CSC_KEY_PASSWORD=" "CSC_NAME=" "CSC_KEYCHAIN=" \
+    "OPENCHAMBER_TARGET_PLATFORM=win32" "OPENCHAMBER_TARGET_ARCH=x64" \
+    "MADUODUO_BUILD_CONFIG=$BUILD_PROFILE" \
+    "MADUODUO_LICENSOR_CLIENT_DIR=$LICENSOR_DIR" \
+    "MADUODUO_V1_PACKAGE=$V1_PACKAGE" \
+    "MADUODUO_UPDATE_FEED_BASE=${MADUODUO_UPDATE_FEED_BASE:-}" \
+    -- bun run electron:build -- --publish=never
+  ok "Windows 构建完成"
 }
 
 # ── 3. 校验 ─────────────────────────────────────────────────────────────────
@@ -438,9 +460,48 @@ verify_win() {
   local unpacked="$DIST_DIR/win-unpacked"
   require_file "$unpacked/$PRODUCT.exe" "Windows 主程序"
   require_file "$unpacked/resources/opencode-cli/opencode.exe" "Windows OpenCode"
+  require_file "$unpacked/resources/opencode-server/assets/manifest.json" "Windows OpenCode server manifest"
+  require_file "$unpacked/resources/opencode-cli/manifest.json" "Windows OpenCode CLI manifest"
+  require_file "$unpacked/resources/ripgrep/rg.exe" "Windows ripgrep"
+  require_file "$unpacked/resources/notifier/openchamber-notifier.exe" "Windows 通知器"
+
+  local pe
+  for pe in \
+    "$unpacked/$PRODUCT.exe" \
+    "$unpacked/resources/opencode-cli/opencode.exe" \
+    "$unpacked/resources/ripgrep/rg.exe" \
+    "$unpacked/resources/notifier/openchamber-notifier.exe"; do
+    file "$pe" | grep -q 'PE32+ executable.*x86-64' \
+      || die "不是 x64 Windows PE 可执行文件：$pe（$(file "$pe")）"
+  done
+
+  node -e "
+    const fs = require('fs');
+    const assertTarget = (file, label) => {
+      const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (manifest.platform !== 'win32' || manifest.arch !== 'x64') {
+        console.error(label + ': got ' + manifest.platform + '-' + manifest.arch);
+        process.exit(1);
+      }
+    };
+    assertTarget(process.argv[1], 'opencode-server');
+    assertTarget(process.argv[2], 'opencode-cli');
+  " "$unpacked/resources/opencode-server/assets/manifest.json" "$unpacked/resources/opencode-cli/manifest.json" \
+    || die "Windows 包内 OpenCode server/CLI 不是 win32-x64 产物"
+
   verify_flavor_truth "$unpacked/resources/web-dist/build-profile.json"
+  if ! $SKIP_BUILD; then
+    OPENCHAMBER_TARGET_PLATFORM=win32 OPENCHAMBER_TARGET_ARCH=x64 \
+      node "$ELECTRON_DIR/scripts/verify-opencode-server.mjs" --staged \
+      || die "Windows OpenCode server staged 校验失败"
+    OPENCHAMBER_OPENCODE_CLI_PLATFORM=win32 OPENCHAMBER_TARGET_ARCH=x64 \
+      node "$ELECTRON_DIR/scripts/verify-opencode-cli.mjs" --staged \
+      || die "Windows OpenCode CLI staged 校验失败"
+  fi
   if [[ "$FLAVOR" != "internal" ]]; then
     require_file "$unpacked/resources/maduoduo-runtime/licensor-client.exe" "Windows 授权客户端"
+    file "$unpacked/resources/maduoduo-runtime/licensor-client.exe" | grep -q 'PE32+ executable.*x86-64' \
+      || die "Windows 授权客户端不是 x64 PE：$unpacked/resources/maduoduo-runtime/licensor-client.exe"
     ok "授权客户端    : 已打包"
   fi
   ok "Windows 安装包: $(basename "$WIN_EXE")"
@@ -690,6 +751,7 @@ preflight
 
 if ! $SKIP_BUILD; then
   $BUILD_MAC && build_mac
+  $BUILD_WIN && build_win
 else
   info "跳过构建（--skip-build），直接使用 $DIST_DIR 现有产物"
 fi

@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveTargetArchitecture } from './target-architecture.mjs';
+import { resolveTargetPlatform } from './target-platform.mjs';
+import { readBinaryArchitecture } from './binary-architecture.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const crate = path.join(root, 'native', 'notifier');
@@ -13,6 +15,13 @@ const RUST_TARGETS = {
   linux: { x64: 'x86_64-unknown-linux-gnu', arm64: 'aarch64-unknown-linux-gnu' },
 };
 
+const CROSS_RUST_TARGETS = {
+  win32: { x64: 'x86_64-pc-windows-gnu' },
+};
+
+const targetPlatform = resolveTargetPlatform();
+const targetArch = resolveTargetArchitecture().node;
+
 const macSources = path.join(root, 'native', 'notifier-macos', 'Sources', 'main.swift');
 const macStaged = path.join(root, 'resources', 'notifier-macos');
 export const MAC_NOTIFIER_APP = 'OpenChamber Notifications.app';
@@ -22,7 +31,7 @@ fs.rmSync(staged, { recursive: true, force: true });
 fs.mkdirSync(staged, { recursive: true });
 
 const buildMacNotifier = () => {
-  const target = MAC_SWIFT_TARGETS[resolveTargetArchitecture().node];
+  const target = MAC_SWIFT_TARGETS[targetArch];
   const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const contents = path.join(macStaged, MAC_NOTIFIER_APP, 'Contents');
   fs.rmSync(macStaged, { recursive: true, force: true });
@@ -55,22 +64,55 @@ const buildMacNotifier = () => {
   console.log(`[notifier] staged resources/notifier-macos/${MAC_NOTIFIER_APP} for ${target}`);
 };
 
-if (process.platform === 'darwin') {
+if (targetPlatform === 'darwin') {
+  if (process.platform !== 'darwin') {
+    console.error('[notifier] the macOS notifier can only be built on macOS');
+    process.exit(1);
+  }
   buildMacNotifier();
   process.exit(0);
 }
 
-const target = RUST_TARGETS[process.platform]?.[resolveTargetArchitecture().node];
+const isCross = targetPlatform !== process.platform;
+const target = (isCross ? CROSS_RUST_TARGETS : RUST_TARGETS)[targetPlatform]?.[targetArch];
 if (!target) {
-  console.error(`[notifier] no Rust target for ${process.platform}`);
+  console.error(`[notifier] no Rust target for ${isCross ? 'cross ' : ''}${targetPlatform}-${targetArch}`);
   process.exit(1);
 }
-const binary = process.platform === 'win32' ? 'openchamber-notifier.exe' : 'openchamber-notifier';
-spawnSync('rustup', ['target', 'add', target], { stdio: 'inherit' });
-const build = spawnSync('cargo', ['build', '--release', '--locked', '--target', target, '--manifest-path', path.join(crate, 'Cargo.toml')], { stdio: 'inherit' });
+const binary = targetPlatform === 'win32' ? 'openchamber-notifier.exe' : 'openchamber-notifier';
+const cargoEnv = { ...process.env };
+
+if (isCross && targetPlatform === 'win32') {
+  const linker = 'x86_64-w64-mingw32-gcc';
+  const linkerCheck = spawnSync('which', [linker], { encoding: 'utf8' });
+  if (linkerCheck.status !== 0) {
+    console.error(`[notifier] cross-building the Windows notifier requires ${linker} (install mingw-w64)`);
+    process.exit(1);
+  }
+  cargoEnv[`CARGO_TARGET_${target.toUpperCase().replace(/-/g, '_')}_LINKER`] = linker;
+}
+
+const rustupAdd = spawnSync('rustup', ['target', 'add', target], { stdio: 'inherit' });
+if (rustupAdd.error || rustupAdd.status !== 0) {
+  console.error(`[notifier] rustup target add ${target} failed${rustupAdd.error ? `: ${rustupAdd.error.message}` : ''}; install Rust (https://rustup.rs) to package the desktop app`);
+  process.exit(1);
+}
+const build = spawnSync('cargo', ['build', '--release', '--locked', '--target', target, '--manifest-path', path.join(crate, 'Cargo.toml')], { stdio: 'inherit', env: cargoEnv });
 if (build.error || build.status !== 0) {
   console.error(`[notifier] cargo build for ${target} failed${build.error ? `: ${build.error.message}` : ''}; install Rust (https://rustup.rs) to package the desktop app`);
   process.exit(1);
 }
-fs.copyFileSync(path.join(crate, 'target', target, 'release', binary), path.join(staged, binary));
+const source = path.join(crate, 'target', target, 'release', binary);
+if (!fs.existsSync(source)) {
+  console.error(`[notifier] cargo build produced no ${binary} for ${target}: ${source}`);
+  process.exit(1);
+}
+if (targetPlatform === 'win32') {
+  const actual = readBinaryArchitecture(source, targetPlatform);
+  if (actual !== targetArch) {
+    console.error(`[notifier] built Windows notifier is ${actual}, expected ${targetArch}: ${source}`);
+    process.exit(1);
+  }
+}
+fs.copyFileSync(source, path.join(staged, binary));
 console.log(`[notifier] staged resources/notifier/${binary} for ${target}`);

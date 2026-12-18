@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { fetchPackage } from '../../web/scripts/prepare-opencode-server.mjs';
 import { readPinnedOpenCodeServerVersion } from './opencode-server-staging.mjs';
 import { resolveTargetArchitecture } from './target-architecture.mjs';
+import { resolveTargetPlatform } from './target-platform.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const electronRoot = path.resolve(__dirname, '..');
@@ -34,7 +35,7 @@ const cliPackageName = (platform, arch) => {
 };
 
 const main = async () => {
-  const platform = process.env.OPENCHAMBER_OPENCODE_CLI_PLATFORM || process.platform;
+  const platform = process.env.OPENCHAMBER_OPENCODE_CLI_PLATFORM || resolveTargetPlatform();
   const arch = resolveTargetArchitecture().node;
   const version = readPinnedOpenCodeServerVersion();
   const name = cliPackageName(platform, arch);
