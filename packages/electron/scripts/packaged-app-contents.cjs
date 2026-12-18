@@ -28,7 +28,6 @@ const REQUIRED_FILES = [
 ];
 
 const RIPGREP_PLATFORM_PACKAGE = /(?:^|\/)node_modules\/@vscode\/ripgrep-[^/]+\//;
-const RIPGREP_BINARY = process.platform === 'win32' ? 'rg.exe' : 'rg';
 
 const REQUIRED_UNPACKED_FILES = [
   `${WEB_PACKAGE}/build/server/lib/git/credential-helper.js`,
@@ -120,6 +119,7 @@ const notifierPath = (resourcesPath, { platform = process.platform } = {}) => {
 };
 
 const verifyPackagedAppContents = (resourcesPath, target, readBinaryArchitecture) => {
+  const { platform, arch } = packageTarget(target);
   const asarPath = path.join(resourcesPath, 'app.asar');
   const problems = findPackagedAppContentProblems(readAsarFiles(asarPath), target);
   for (const required of requiredUnpackedFiles(target)) {
@@ -127,14 +127,13 @@ const verifyPackagedAppContents = (resourcesPath, target, readBinaryArchitecture
       problems.push(`${required} is missing from app.asar.unpacked`);
     }
   }
-  const { platform, arch } = packageTarget(target);
   for (const addon of speechAddonPaths({ platform, arch })) {
     const addonPath = path.join(`${asarPath}.unpacked`, addon);
     if (!fs.existsSync(addonPath)) continue;
     const actual = readBinaryArchitecture(addonPath, platform);
     if (actual !== arch) problems.push(`${addon} is ${actual}, expected ${arch}`);
   }
-  const ripgrep = path.join(resourcesPath, 'ripgrep', RIPGREP_BINARY);
+  const ripgrep = path.join(resourcesPath, 'ripgrep', platform === 'win32' ? 'rg.exe' : 'rg');
   if (!fs.existsSync(ripgrep)) {
     problems.push(`${ripgrep} is missing; run prepare:ripgrep before packaging`);
   }

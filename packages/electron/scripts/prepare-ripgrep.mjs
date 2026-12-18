@@ -4,6 +4,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveTargetArchitecture } from './target-architecture.mjs';
+import { resolveTargetPlatform } from './target-platform.mjs';
+import { readBinaryArchitecture } from './binary-architecture.mjs';
 import lockedArchive from './locked-npm-archive.cjs';
 
 const { fetchLockedArchive, extractArchive } = lockedArchive;
@@ -21,7 +23,7 @@ const readPackagedVersion = () => {
   return manifest.version;
 };
 
-const binaryName = process.platform === 'win32' ? 'rg.exe' : 'rg';
+const binaryName = (platform) => (platform === 'win32' ? 'rg.exe' : 'rg');
 
 const readRipgrepVersion = (binaryPath) => {
   const result = spawnSync(binaryPath, ['--version'], {
@@ -36,19 +38,20 @@ const readRipgrepVersion = (binaryPath) => {
 
 const main = async () => {
   const version = readPackagedVersion();
+  const platform = resolveTargetPlatform();
   const targetArchitecture = resolveTargetArchitecture();
-  const packageName = `ripgrep-${process.platform}-${targetArchitecture.node}`;
+  const packageName = `ripgrep-${platform}-${targetArchitecture.node}`;
 
-  const cacheDir = path.join(cacheRoot, version, `${process.platform}-${targetArchitecture.node}`);
+  const cacheDir = path.join(cacheRoot, version, `${platform}-${targetArchitecture.node}`);
   const archivePath = path.join(cacheDir, `${packageName}-${version}.tgz`);
   const { cached } = await fetchLockedArchive({ name: `@vscode/${packageName}`, version, archivePath });
   console.log(`[electron] ${cached ? 'using cached' : 'downloaded'} ripgrep archive: @vscode/${packageName}@${version}`);
 
   const extractDir = path.join(cacheDir, 'extract');
   extractArchive(archivePath, extractDir);
-  const extractedBinary = path.join(extractDir, 'package', 'bin', binaryName);
+  const extractedBinary = path.join(extractDir, 'package', 'bin', binaryName(platform));
   if (!fs.existsSync(extractedBinary)) {
-    throw new Error(`Archive ${archivePath} did not contain bin/${binaryName}`);
+    throw new Error(`Archive ${archivePath} did not contain bin/${binaryName(platform)}`);
   }
 
   fs.mkdirSync(outputDir, { recursive: true });
@@ -56,14 +59,18 @@ const main = async () => {
     if (entry === '.gitkeep') continue;
     fs.rmSync(path.join(outputDir, entry), { recursive: true, force: true });
   }
-  const outputBinary = path.join(outputDir, binaryName);
+  const outputBinary = path.join(outputDir, binaryName(platform));
   fs.copyFileSync(extractedBinary, outputBinary);
-  if (process.platform !== 'win32') {
+  if (platform !== 'win32') {
     fs.chmodSync(outputBinary, 0o755);
   }
+  const actualArchitecture = readBinaryArchitecture(outputBinary, platform);
+  if (actualArchitecture !== targetArchitecture.node) {
+    throw new Error(`Prepared ripgrep is ${actualArchitecture}, expected ${targetArchitecture.node}: ${outputBinary}`);
+  }
 
-  if (process.platform === 'win32' && targetArchitecture.node !== process.arch) {
-    console.log(`[electron] prepared ripgrep (@vscode/${packageName}@${version}, not run on this ${process.arch} host): ${outputBinary}`);
+  if (platform !== process.platform || (platform === 'win32' && targetArchitecture.node !== process.arch)) {
+    console.log(`[electron] prepared ripgrep (@vscode/${packageName}@${version}, ${platform}-${targetArchitecture.node}, not run on this ${process.platform}-${process.arch} host): ${outputBinary}`);
     return;
   }
   const ripgrepVersion = readRipgrepVersion(outputBinary);

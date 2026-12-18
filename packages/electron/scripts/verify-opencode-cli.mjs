@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPinnedOpenCodeServerVersion } from './opencode-server-staging.mjs';
 import { resolveTargetArchitecture } from './target-architecture.mjs';
+import { resolveTargetPlatform } from './target-platform.mjs';
+import { readBinaryArchitecture } from './binary-architecture.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const electronRoot = path.resolve(__dirname, '..');
@@ -53,7 +55,13 @@ const verifyCliDir = (dir, { version, platform, arch }) => {
   const stat = fs.statSync(binaryPath, { throwIfNoEntry: false });
   if (!stat?.isFile()) throw new Error(`OpenCode CLI binary not found: ${binaryPath}`);
   if (platform !== 'win32' && (stat.mode & 0o111) === 0) throw new Error(`OpenCode CLI is not executable: ${binaryPath}`);
+  const actual = readBinaryArchitecture(binaryPath, platform);
+  if (actual !== arch) throw new Error(`OpenCode CLI binary is ${actual}, expected ${arch}: ${binaryPath}`);
 
+  if (platform !== process.platform) {
+    console.log(`[electron] skipped running cross-platform OpenCode CLI ${platform}-${arch} on ${process.platform}-${process.arch}: ${binaryPath}`);
+    return binaryPath;
+  }
   const reported = readReportedVersion(binaryPath);
   if (reported !== version) throw new Error(`OpenCode CLI reports ${reported || '(nothing)'}, expected ${version}`);
   return binaryPath;
@@ -68,7 +76,7 @@ const main = () => {
 
   const expected = {
     version: readPinnedOpenCodeServerVersion(),
-    platform: process.platform,
+    platform: process.env.OPENCHAMBER_OPENCODE_CLI_PLATFORM || resolveTargetPlatform(),
     arch: resolveTargetArchitecture().node,
   };
   const dirs = mode === '--staged' ? [path.join(electronRoot, 'resources', 'opencode-cli')] : findPackagedClis();

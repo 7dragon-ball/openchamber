@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isMaduoduoBuildProfileId } from '../maduoduo-build-profile.mjs';
+import { resolveTargetPlatform } from './target-platform.mjs';
 
 import { compactWebServer } from './compact-web-server.mjs';
 
@@ -34,7 +35,8 @@ const runtimeResourceDir = path.join(resourcesDir, 'maduoduo-runtime');
 await fs.rm(runtimeResourceDir, { recursive: true, force: true });
 await fs.mkdir(runtimeResourceDir, { recursive: true });
 if (buildProfile.id === 'customer' || buildProfile.id === 'channel') {
-  const binary = process.platform === 'win32' ? 'licensor-client.exe' : 'licensor-client';
+  const targetPlatform = resolveTargetPlatform();
+  const binary = targetPlatform === 'win32' ? 'licensor-client.exe' : 'licensor-client';
   const source = path.join(licensorClientDir, binary);
   const stat = await fs.stat(source).catch(() => null);
   if (!stat?.isFile()) {
@@ -42,7 +44,7 @@ if (buildProfile.id === 'customer' || buildProfile.id === 'channel') {
   }
   const target = path.join(runtimeResourceDir, binary);
   await fs.copyFile(source, target);
-  if (process.platform !== 'win32') {
+  if (targetPlatform !== 'win32') {
     await fs.chmod(target, 0o755);
   }
   console.log(`[electron] staged licensor-client: ${target}`);

@@ -6,11 +6,13 @@ import { canaryBuildConfig } from './canary-build-config.mjs';
 import { resolveBuildFlavor } from './build-flavor.mjs';
 import { readBrandProfile } from '../brand.mjs';
 import { resolveTargetArchitecture } from './target-architecture.mjs';
+import { resolveTargetPlatform } from './target-platform.mjs';
 
 const env = { ...process.env };
 const builderArgs = process.argv.slice(2);
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const packageDir = path.resolve(scriptsDir, '..');
+const targetPlatform = resolveTargetPlatform({ environment: env, builderArgs });
 
 env.MADUODUO_BUILD_FLAVOR = resolveBuildFlavor({ env, packageDir });
 const brand = readBrandProfile(env);
@@ -44,12 +46,12 @@ console.log(`[electron] Packaging ${brand.productName} (${env.MADUODUO_BUILD_FLA
 // afterPack copies the compiled macOS icon catalog from resources; it only
 // exists when this runs on a machine with Xcode, so compile it here instead of
 // leaving the step to whoever packages by hand.
-if (process.platform === 'darwin' && env.OPENCHAMBER_DESKTOP_CHANNEL !== 'canary') {
+if (targetPlatform === 'darwin' && env.OPENCHAMBER_DESKTOP_CHANNEL !== 'canary') {
   execFileSync(process.execPath, [path.join(scriptsDir, 'generate-macos-icon-assets.cjs')], { env, stdio: 'inherit' });
 }
 const targetArchitecture = resolveTargetArchitecture({ environment: env, builderArgs });
 
-if (process.platform === 'win32' && !env.CSC_LINK && !env.WINDOWS_CSC_LINK) {
+if (targetPlatform === 'win32' && !env.CSC_LINK && !env.WINDOWS_CSC_LINK) {
   env.CSC_IDENTITY_AUTO_DISCOVERY = 'false';
   console.log('[electron] Windows code signing disabled; building unsigned installer.');
 }
@@ -67,9 +69,22 @@ const bunBinary = bunBinaryCandidates.find((candidate) => {
   return false;
 }) || (process.platform === 'win32' ? 'bun.exe' : 'bun');
 
-if (process.platform === 'linux' && !builderArgs.some((argument) => (
-  argument === '--x64' || argument === '--arm64' || argument === '--arch' || argument.startsWith('--arch=')
+if (targetPlatform !== process.platform && !builderArgs.some((argument) => (
+  argument === '--mac' || argument === '--win' || argument === '--linux'
 ))) {
+  builderArgs.push({ darwin: '--mac', win32: '--win', linux: '--linux' }[targetPlatform]);
+}
+
+const hasArchArgument = builderArgs.some((argument) => (
+  argument === '--x64' || argument === '--arm64' || argument === '--arch' || argument.startsWith('--arch=')
+));
+if (!hasArchArgument && (
+  process.platform === 'linux'
+  || targetPlatform !== process.platform
+  || targetArchitecture.electronBuilder !== process.arch
+  || env.OPENCHAMBER_TARGET_ARCH
+  || env.ELECTRON_BUILDER_ARCH
+)) {
   builderArgs.push(`--${targetArchitecture.electronBuilder}`);
 }
 
