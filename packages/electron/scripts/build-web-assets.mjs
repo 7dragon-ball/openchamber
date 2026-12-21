@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isMaduoduoBuildProfileId } from '../maduoduo-build-profile.mjs';
 import { resolveTargetPlatform } from './target-platform.mjs';
+import { resolveTargetArchitecture } from './target-architecture.mjs';
 
 import { compactWebServer } from './compact-web-server.mjs';
 
@@ -36,13 +37,19 @@ await fs.rm(runtimeResourceDir, { recursive: true, force: true });
 await fs.mkdir(runtimeResourceDir, { recursive: true });
 if (buildProfile.id === 'customer' || buildProfile.id === 'channel') {
   const targetPlatform = resolveTargetPlatform();
-  const binary = targetPlatform === 'win32' ? 'licensor-client.exe' : 'licensor-client';
+  const targetArch = resolveTargetArchitecture().node;
+  const binary = targetPlatform === 'win32'
+    ? 'licensor-client.exe'
+    : targetPlatform === 'linux'
+      ? `licensor-client-linux-${targetArch}`
+      : 'licensor-client';
+  const packagedName = targetPlatform === 'win32' ? 'licensor-client.exe' : 'licensor-client';
   const source = path.join(licensorClientDir, binary);
   const stat = await fs.stat(source).catch(() => null);
   if (!stat?.isFile()) {
     throw new Error(`[electron] Missing ${binary} for customer build: ${source}. Set MADUODUO_LICENSOR_CLIENT_DIR to the compatible native client directory.`);
   }
-  const target = path.join(runtimeResourceDir, binary);
+  const target = path.join(runtimeResourceDir, packagedName);
   await fs.copyFile(source, target);
   if (targetPlatform !== 'win32') {
     await fs.chmod(target, 0o755);

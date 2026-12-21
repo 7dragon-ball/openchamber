@@ -41,14 +41,25 @@ const REQUIRED_UNPACKED_FILES = [
 ];
 
 const SPEECH_PLATFORM_PACKAGE = /(?:^|\/)node_modules\/((?:sherpa-onnx|piper-phonemize)-(?:darwin|linux|win)-[^/]+)\//;
+const NODE_PTY_PREBUILD = /(?:^|\/)node_modules\/node-pty\/prebuilds\/([^/]+)\//;
 
 const packageTarget = ({ platform = process.platform, arch = process.arch } = {}) => ({ platform, arch });
+
+const nodePtyPrebuilds = (platform, arch) => (
+  platform === 'win32'
+    ? [
+      `node_modules/node-pty/prebuilds/win32-${arch}/conpty.node`,
+      `node_modules/node-pty/prebuilds/win32-${arch}/conpty_console_list.node`,
+    ]
+    : [`node_modules/node-pty/prebuilds/${platform}-${arch}/pty.node`]
+);
 
 const requiredUnpackedFiles = (target) => {
   const { platform, arch } = packageTarget(target);
   return [
     ...REQUIRED_UNPACKED_FILES,
     ...speechAddonPaths({ platform, arch }),
+    ...nodePtyPrebuilds(platform, arch),
     ...(platform === 'win32' ? [`node_modules/7zip-bin/win/${arch}/7za.exe`] : []),
   ];
 };
@@ -101,6 +112,14 @@ const findPackagedAppContentProblems = (files, target) => {
     .filter((name) => name && !targetSpeechPackages.has(name)));
   for (const name of foreignSpeechPackages) {
     problems.push(`${name} must not be packaged; the speech worker loads only the target's addons`);
+  }
+  const { platform, arch } = packageTarget(target);
+  const targetPtyPrebuild = `${platform}-${arch}`;
+  const foreignPtyPrebuilds = new Set(files
+    .map((file) => NODE_PTY_PREBUILD.exec(file.path)?.[1])
+    .filter((name) => name && name !== targetPtyPrebuild));
+  for (const name of foreignPtyPrebuilds) {
+    problems.push(`node-pty prebuild ${name} must not be packaged; only ${targetPtyPrebuild} is used`);
   }
   for (const required of REQUIRED_FILES) {
     if (!byPath.has(required)) problems.push(`${required} is missing`);
