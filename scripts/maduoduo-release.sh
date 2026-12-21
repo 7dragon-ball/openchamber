@@ -549,12 +549,18 @@ verify_win() {
 
 verify_linux() {
   step "校验 Linux 产物（${LINUX_ARCH}）"
-  local artifact_base="$LINUX_DIST/$PRODUCT-$VERSION-$FLAVOR-linux-$LINUX_ARCH"
+  local deb_arch="$LINUX_ARCH"
+  local appimage_arch="$LINUX_ARCH"
   local rpm_arch="$LINUX_ARCH"
-  [[ "$LINUX_ARCH" == "arm64" ]] && rpm_arch="aarch64"
-  [[ "$LINUX_ARCH" == "x64" ]] && rpm_arch="x86_64"
-  LINUX_DEB="$artifact_base.deb"
-  LINUX_APPIMAGE="$artifact_base.AppImage"
+  if [[ "$LINUX_ARCH" == "x64" ]]; then
+    deb_arch="amd64"
+    appimage_arch="x86_64"
+    rpm_arch="x86_64"
+  elif [[ "$LINUX_ARCH" == "arm64" ]]; then
+    rpm_arch="aarch64"
+  fi
+  LINUX_DEB="$LINUX_DIST/$PRODUCT-$VERSION-$FLAVOR-linux-$deb_arch.deb"
+  LINUX_APPIMAGE="$LINUX_DIST/$PRODUCT-$VERSION-$FLAVOR-linux-$appimage_arch.AppImage"
   LINUX_RPM="$LINUX_DIST/$PRODUCT-$VERSION-$FLAVOR-linux-$rpm_arch.rpm"
   local unpacked="$LINUX_DIST/linux-unpacked"
   [[ "$LINUX_ARCH" == "x64" ]] || unpacked="$LINUX_DIST/linux-$LINUX_ARCH-unpacked"
