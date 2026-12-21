@@ -37,6 +37,15 @@ console.log(`[electron] Packaging ${brand.productName} (${env.MADUODUO_BUILD_FLA
   config.linux.desktop.entry.Comment = `Desktop runtime for ${brand.productName}`;
   const brandResource = path.relative(packageDir, brand.file).split(path.sep).join('/');
   config.extraResources.push({ from: brandResource, to: 'brand.json' });
+  const speechPlatform = { darwin: 'darwin', win32: 'win', linux: 'linux' }[targetPlatform];
+  if (speechPlatform) {
+    for (const prefix of ['sherpa-onnx', 'piper-phonemize']) {
+      for (const platformName of ['darwin', 'linux', 'win'].filter((name) => name !== speechPlatform)) {
+        config.files.push(`!**/node_modules/${prefix}-${platformName}-*{,/**}`);
+      }
+    }
+  }
+  config.files = config.files.map((pattern) => pattern.replaceAll('${platform}', targetPlatform));
   const configPath = path.join(packageDir, '.cache', 'maduoduo-builder-config.json');
   fs.mkdirSync(path.dirname(configPath), { recursive: true });
   fs.writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);

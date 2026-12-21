@@ -428,7 +428,7 @@ server and CLI trees, duplicate web UI output and unexpected app files.
 
 Windows voice-model installation uses the native decoder from `7zip-bin`, a runtime dependency of the web backend. Its executable stays in `app.asar.unpacked` so the server can spawn it directly with a hidden window. Windows packaging keeps only the target decoder architecture; macOS and Linux packaging exclude all decoder binaries. The `afterPack` check requires the target Windows decoder in both the ASAR header and the unpacked directory, including ARM64 builds on x64 hosts. Extraction and staging remain owned by the [dictation module](../web/server/lib/dictation/DOCUMENTATION.md).
 
-macOS builds produce `dmg` and `zip` artifacts. Windows builds produce an NSIS installer. Linux builds produce an AppImage, a `.deb` and an `.rpm` for the native x64 or arm64 host; the `.rpm` needs `rpmbuild` on the build host.
+macOS builds produce `dmg` and `zip` artifacts. Windows builds produce an NSIS installer. Linux builds produce an AppImage, a `.deb` and an `.rpm` for the native x64 or arm64 host, or a cross-built target; the `.rpm` needs `rpmbuild` on the build host.
 
 On Apple Silicon, a Windows x64 installer can also be cross-built from macOS by setting the target platform and architecture explicitly (the release script does this for `--platform win`):
 
@@ -437,6 +437,14 @@ OPENCHAMBER_TARGET_PLATFORM=win32 OPENCHAMBER_TARGET_ARCH=x64 bun run electron:b
 ```
 
 That path requires Rust with the `x86_64-pc-windows-gnu` target, `x86_64-w64-mingw32-gcc` (`brew install mingw-w64`) for the Windows notifier, and electron-builder's cached Wine for NSIS. Target staging selects Windows binaries for ripgrep, OpenCode server/CLI, the licensor client and the notifier; host tools remain macOS. The resulting installer is unsigned.
+
+A Linux arm64 (or x64) installer can also be cross-built from macOS the same way (the release script does this for `--platform linux`):
+
+```bash
+OPENCHAMBER_TARGET_PLATFORM=linux OPENCHAMBER_TARGET_ARCH=arm64 bun run electron:build
+```
+
+The Linux notifier is cross-compiled as a static musl binary using Rust's bundled `rust-lld`, so no external Linux C toolchain is needed; `rustup target add aarch64-unknown-linux-musl` (or the x64 target) runs during the build. `deb` and `rpm` use electron-builder's macOS `fpm`; `deb` needs GNU `gar` (`brew install binutils`, with `/opt/homebrew/opt/binutils/bin` on `PATH`) and `rpm` needs `rpmbuild` (`brew install rpm`). Target staging selects Linux binaries for ripgrep, OpenCode server/CLI, the licensor client (`licensor-client-linux-<arch>` in `MADUODUO_LICENSOR_CLIENT_DIR`) and the notifier; host tools remain macOS. The resulting packages are unsigned. Verification checks ELF architecture and manifests; `verify:linux-appimage` still needs a Linux host to extract and run the AppImage.
 
 ### Why the macOS executable gets its own UUID
 
@@ -480,7 +488,7 @@ macOS packaging needs Xcode/build tools for notarized builds and icon asset comp
 
 Windows packaging needs NSIS support through `electron-builder`. If no Windows signing env is set, `package.mjs` disables code signing and builds an unsigned installer. `build.nsis.include` adds `resources/installer.nsh`, which declares the installer and uninstaller DPI-aware; without it Windows scales their windows as a bitmap and they look blurred at a display scale above 100% (#5010). Windows updates use `latest.yml` for x64 and the `latest-arm64.yml` channel for ARM64 so each installation resolves an architecture-matching installer.
 
-Linux packages must be built natively. Set `OPENCHAMBER_TARGET_ARCH=x64` or `OPENCHAMBER_TARGET_ARCH=arm64` when packaging; the build rejects a target that does not match the Linux host. The same target selects the bundled OpenCode server's native files, native Electron rebuild, and Electron Builder architecture. Linux identity is stable across architectures: executable `openchamber`, desktop file `openchamber.desktop`, icon `openchamber`, and `StartupWMClass=openchamber`.
+Linux packages default to a native build; set `OPENCHAMBER_TARGET_ARCH=x64` or `OPENCHAMBER_TARGET_ARCH=arm64` when packaging, or cross-build from macOS with `OPENCHAMBER_TARGET_PLATFORM=linux`. A native build rejects a target architecture that does not match the Linux host. The same target selects the bundled OpenCode server's native files, native Electron rebuild, and Electron Builder architecture. Linux identity is stable across architectures: executable `openchamber`, desktop file `openchamber.desktop`, icon `openchamber`, and `StartupWMClass=openchamber`.
 
 The Linux icon is the 512×512 `resources/icons/app-icon.png`, which the AppImage carries at `usr/share/icons/hicolor/512x512/apps/openchamber.png`. Keep it a PNG of at most 512×512: electron-builder's default AppImage path puts an SVG at `hicolor/scalable/` without the `apps/` directory, and the hicolor theme declares no size above 512, so in both cases launchers cannot resolve `Icon=openchamber` (#4766, #2934).
 
@@ -488,7 +496,7 @@ GNOME 46+ shows a window's icon only through a `.desktop` file that matches its 
 
 The `.deb` and `.rpm` install to `/opt/OpenChamber` and use their own `resources/linux/after-install.tpl` and `after-remove.tpl`: electron-builder's scripts minus the `/usr/bin/openchamber` link, because `openchamber` on `PATH` is the CLI of `@openchamber/web` and the link would replace it. The menu entry starts `/opt/OpenChamber/openchamber`. The package `Maintainer` and `Homepage` come from `linux.maintainer` and `homepage` in `package.json`; `fpm` refuses to build a `.deb` without them.
 
-After packaging, run `bun run --cwd packages/electron verify:linux-appimage`. The verifier extracts the final AppImage and checks its ELF architecture, desktop identity, theme icon and `.DirIcon`, Electron executable, the bundled OpenCode server (pinned version and the architecture of its native files), and all packaged native `.node` modules.
+After packaging, run `bun run --cwd packages/electron verify:linux-appimage` on a Linux host. The verifier extracts the final AppImage and checks its ELF architecture, desktop identity, theme icon and `.DirIcon`, Electron executable, the bundled OpenCode server (pinned version and the architecture of its native files), and all packaged native `.node` modules. A macOS cross-build cannot execute this check; `maduoduo-release.sh --platform linux` instead verifies the unpacked app's ELF architecture, manifests and staged server/CLI there.
 
 Running a packaged Linux AppImage requires FUSE (`libfuse.so.2`, typically `libfuse2` / `libfuse2t64` on Debian/Ubuntu). Without FUSE, start with `APPIMAGE_EXTRACT_AND_RUN=1`. Keep the AppImage on a writable path so in-app updates can replace it.
 
@@ -778,7 +786,7 @@ The stored `desktopUpdateChannel` pick (`Settings → About → Updates`) no lon
 
 `scripts/maduoduo-release.sh` packages, verifies and publishes one flavor: versioned installers and blockmaps upload first with `immutable` caching, and the `latest*.yml` manifests upload last with `no-store` — they are the release switch, and a missing manifest on the feed is an error (`missingFeedIsError`), never a quiet "no update". `packages/electron/scripts/prepare-update-feed.mjs` cuts electron-builder's manifests to the per-platform update artifacts (macOS ZIP, Windows EXE, one architecture per platform manifest) and accumulates release notes from `packages/electron/release-notes/` (one `<version>.md` per release, newest-first accumulation between `MADUODUO_RELEASE_NOTES_FROM` and the target version; `MADUODUO_RELEASE_NOTES` / `MADUODUO_RELEASE_NOTES_FILE` override verbatim, and a `CHANGELOG.md` section is the fallback). It infers the flavor from the built artifact names — artifact names without a flavor token refuse to stage — and refuses a mismatch with the requested profile, so one flavor's build can never be staged into another flavor's feed. Direct invocations can redirect the inputs with `MADUODUO_DIST_DIR_WIN` / `MADUODUO_DIST_DIR_MAC` and the staging root with `MADUODUO_FEED_DIR`; `MADUODUO_UPDATE_FEED_BASE` and `MADUODUO_OSS_PREFIX` are required — the release endpoints are injected by the build environment and never hard-coded (the release script likewise reads `MADUODUO_OSS_BUCKET` / `MADUODUO_OSS_PUBLIC_BASE` / `MADUODUO_OSS_REGION`, where the region defaults to cn-beijing).
 
-Windows installers are built on a Windows machine or CI, not cross-built on macOS (`bun run --cwd packages/electron package` with `MADUODUO_BUILD_CONFIG` and `MADUODUO_UPDATE_FEED_BASE` set; customer and channel builds also need `MADUODUO_LICENSOR_CLIENT_DIR` and `MADUODUO_V1_PACKAGE`, and the `dev-skills` submodule must be checked out — ripgrep, the notifier and the server's native dependencies stage for the host platform). `maduoduo-release.sh --skip-build --platform win` then verifies and publishes them; the copied `dist` must include `win-unpacked` (main executable, opencode-cli, web-dist, maduoduo-runtime), which is what the flavor and license checks read.
+Windows and Linux installers can be built on a matching native machine or CI, or cross-built from an Apple Silicon Mac with the target platform/arch env (`maduoduo-release.sh --platform win|linux` does this; customer and channel builds also need `MADUODUO_LICENSOR_CLIENT_DIR` and `MADUODUO_V1_PACKAGE`, and the `dev-skills` submodule must be checked out). The copied `dist` must include `win-unpacked` (or `linux-<arch>-unpacked`) with the main executable, opencode-cli, web-dist, maduoduo-runtime and notifier, which is what the flavor and license checks read. `maduoduo-release.sh --skip-build --platform win|linux` verifies existing outputs; Linux OSS publishing and update feeds are not wired yet.
 
 ## Logs And Data
 

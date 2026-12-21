@@ -17,6 +17,21 @@ const RUST_TARGETS = {
 
 const CROSS_RUST_TARGETS = {
   win32: { x64: 'x86_64-pc-windows-gnu' },
+  linux: { x64: 'x86_64-unknown-linux-musl', arm64: 'aarch64-unknown-linux-musl' },
+};
+
+const CROSS_LINKERS = {
+  'x86_64-pc-windows-gnu': { binary: 'x86_64-w64-mingw32-gcc', hint: 'brew install mingw-w64' },
+};
+
+const findRustLld = () => {
+  const sysroot = spawnSync('rustc', ['--print', 'sysroot'], { encoding: 'utf8' });
+  const version = spawnSync('rustc', ['-vV'], { encoding: 'utf8' });
+  if (sysroot.status !== 0 || version.status !== 0) return null;
+  const host = /^host: (.+)$/m.exec(version.stdout)?.[1];
+  if (!host) return null;
+  const candidate = path.join(sysroot.stdout.trim(), 'lib', 'rustlib', host, 'bin', 'rust-lld');
+  return fs.existsSync(candidate) ? candidate : null;
 };
 
 const targetPlatform = resolveTargetPlatform();
@@ -82,14 +97,29 @@ if (!target) {
 const binary = targetPlatform === 'win32' ? 'openchamber-notifier.exe' : 'openchamber-notifier';
 const cargoEnv = { ...process.env };
 
-if (isCross && targetPlatform === 'win32') {
-  const linker = 'x86_64-w64-mingw32-gcc';
-  const linkerCheck = spawnSync('which', [linker], { encoding: 'utf8' });
-  if (linkerCheck.status !== 0) {
-    console.error(`[notifier] cross-building the Windows notifier requires ${linker} (install mingw-w64)`);
-    process.exit(1);
+if (isCross) {
+  const targetKey = target.toUpperCase().replace(/-/g, '_');
+  if (targetPlatform === 'linux') {
+    const rustLld = findRustLld();
+    if (!rustLld) {
+      console.error('[notifier] cross-building the Linux notifier requires rust-lld from the Rust toolchain');
+      process.exit(1);
+    }
+    cargoEnv[`CARGO_TARGET_${targetKey}_LINKER`] = rustLld;
+    cargoEnv.RUSTFLAGS = [cargoEnv.RUSTFLAGS, '-C', 'link-self-contained=yes'].filter(Boolean).join(' ');
+  } else {
+    const linker = CROSS_LINKERS[target];
+    if (!linker) {
+      console.error(`[notifier] no cross linker configured for ${target}`);
+      process.exit(1);
+    }
+    const linkerCheck = spawnSync('which', [linker.binary], { encoding: 'utf8' });
+    if (linkerCheck.status !== 0) {
+      console.error(`[notifier] cross-building the notifier requires ${linker.binary} (${linker.hint})`);
+      process.exit(1);
+    }
+    cargoEnv[`CARGO_TARGET_${targetKey}_LINKER`] = linker.binary;
   }
-  cargoEnv[`CARGO_TARGET_${target.toUpperCase().replace(/-/g, '_')}_LINKER`] = linker;
 }
 
 const rustupAdd = spawnSync('rustup', ['target', 'add', target], { stdio: 'inherit' });
@@ -107,10 +137,10 @@ if (!fs.existsSync(source)) {
   console.error(`[notifier] cargo build produced no ${binary} for ${target}: ${source}`);
   process.exit(1);
 }
-if (targetPlatform === 'win32') {
+if (targetPlatform !== 'darwin') {
   const actual = readBinaryArchitecture(source, targetPlatform);
   if (actual !== targetArch) {
-    console.error(`[notifier] built Windows notifier is ${actual}, expected ${targetArch}: ${source}`);
+    console.error(`[notifier] built ${targetPlatform} notifier is ${actual}, expected ${targetArch}: ${source}`);
     process.exit(1);
   }
 }

@@ -5,9 +5,10 @@
 # 在一台 macOS 机器上完成：
 #   1. 构建 mac 安装包（dmg + zip，本机原生签名）
 #   2. 构建 Windows 安装包（本机跨平台，未签名）
-#   3. 校验产物（文件存在、版本号一致、签名身份、hdiutil、Windows PE 架构、包内档位真值）
-#   4. 可选：上传阿里云 OSS（固定下载 / 更新 feed / 版本归档）
-#   5. 回读线上链接确认（固定下载 200、feed 版本与说明、归档大小一致）
+#   3. 构建 Linux 安装包（本机跨平台，未签名，默认 arm64）
+#   4. 校验产物（文件存在、版本号一致、签名身份、hdiutil、Windows PE / Linux ELF 架构、包内档位真值）
+#   5. 可选：上传阿里云 OSS（固定下载 / 更新 feed / 版本归档）
+#   6. 回读线上链接确认（固定下载 200、feed 版本与说明、归档大小一致）
 #
 # 与 1.0 版脚本的差异：
 #   - 版本号不再由本脚本改写：--version 必须与 packages/electron/package.json
@@ -28,8 +29,9 @@
 #
 # 选项：
 #   -v, --version <x.y.z>    发布版本号（必填，须与 packages/electron/package.json 一致）
-#   -p, --platform <s>       mac | win | all（默认 mac；Windows 包在本机交叉构建，
-#                            未签名；mac 轮需本机签名证书）
+#   -p, --platform <s>       mac | win | linux | all（默认 mac；all = mac + win；
+#                            Windows/Linux 包在本机交叉构建，未签名；mac 轮需本机签名证书）
+#                            Linux 默认 arm64，可用 MADUODUO_LINUX_ARCH=x64|arm64 覆盖
 #       --flavor <f>         customer | channel | internal（默认 customer，等价于 MADUODUO_BUILD_CONFIG）
 #       --publish            上传 OSS，覆盖固定下载链接（download/<flavor>/）
 #       --publish-feed       生成并上传更新 feed（desktop/stable/<flavor>/）
@@ -57,6 +59,7 @@ ELECTRON_DIR="$REPO_ROOT/packages/electron"
 DIST_DIR="$ELECTRON_DIR/dist"
 MAC_DIST="$DIST_DIR"
 WIN_DIST="$DIST_DIR"
+LINUX_DIST="$DIST_DIR"
 
 # ── OSS 约定（地址一律环境注入，见内部环境文档；仓库不硬编码）──────────────
 OSS_BUCKET="${MADUODUO_OSS_BUCKET:-}"            # 如 oss://<bucket>/maduoduo
@@ -69,6 +72,7 @@ CACHE_NO_STORE="no-store"
 # ── 默认值 ──────────────────────────────────────────────────────────────────
 VERSION="${MADUODUO_VERSION:-}"
 PLATFORM="mac"
+LINUX_ARCH="${MADUODUO_LINUX_ARCH:-arm64}"
 DO_PUBLISH=false
 DO_PUBLISH_FEED=false
 DO_PUBLISH_ARCHIVE=false
@@ -113,7 +117,7 @@ step()  { $QUIET || { echo ""; echo -e "${C_BLUE}── $* ──${C_NC}"; }; }
 die()   { err "$*"; exit 1; }
 
 usage() {
-  sed -n '3,50p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '3,52p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit 0
 }
 
@@ -137,8 +141,12 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$PLATFORM" in
-  mac|win|all) ;;
-  *) die "--platform 只能是 mac / win / all，得到：$PLATFORM" ;;
+  mac|win|linux|all) ;;
+  *) die "--platform 只能是 mac / win / linux / all，得到：$PLATFORM" ;;
+esac
+case "$LINUX_ARCH" in
+  arm64|x64) ;;
+  *) die "MADUODUO_LINUX_ARCH 只能是 arm64 / x64，得到：$LINUX_ARCH" ;;
 esac
 
 # --flavor 覆盖构建 profile（等价于 MADUODUO_BUILD_CONFIG=<flavor>.json）
@@ -150,9 +158,10 @@ if [[ -n "$FLAVOR_ARG" ]]; then
   BUILD_PROFILE="packages/electron/build-profiles/$FLAVOR_ARG.json"
 fi
 
-BUILD_MAC=false; BUILD_WIN=false
+BUILD_MAC=false; BUILD_WIN=false; BUILD_LINUX=false
 [[ "$PLATFORM" == "mac" || "$PLATFORM" == "all" ]] && BUILD_MAC=true
 [[ "$PLATFORM" == "win" || "$PLATFORM" == "all" ]] && BUILD_WIN=true
+[[ "$PLATFORM" == "linux" ]] && BUILD_LINUX=true
 
 # ── 命令执行封装（支持 --dry-run）────────────────────────────────────────────
 run() {
@@ -250,6 +259,17 @@ preflight() {
     command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1 || FLAGS+=("缺少 x86_64-w64-mingw32-gcc（Windows 通知器交叉链接需要：brew install mingw-w64）")
   fi
 
+  if $BUILD_LINUX && ! $SKIP_BUILD; then
+    command -v rustup >/dev/null 2>&1 || FLAGS+=("缺少 rustup（Linux 通知器交叉编译需要，https://rustup.rs）")
+    command -v cargo  >/dev/null 2>&1 || FLAGS+=("缺少 cargo（Linux 通知器交叉编译需要，https://rustup.rs）")
+    command -v gar >/dev/null 2>&1 || FLAGS+=("缺少 gar（Linux deb 打包需要 GNU binutils：brew install binutils 并将 /opt/homebrew/opt/binutils/bin 加入 PATH）")
+    command -v rpmbuild >/dev/null 2>&1 || FLAGS+=("缺少 rpmbuild（Linux rpm 打包需要：brew install rpm）")
+  fi
+
+  if $BUILD_LINUX && ($DO_PUBLISH || $DO_PUBLISH_FEED || $DO_PUBLISH_ARCHIVE); then
+    FLAGS+=("Linux 包暂未接入 OSS 发布与更新 feed；本次只支持构建与校验")
+  fi
+
   command -v bun  >/dev/null 2>&1 || FLAGS+=("缺少 bun（构建工具链）")
   command -v node >/dev/null 2>&1 || FLAGS+=("缺少 node（构建脚本运行时）")
 
@@ -273,7 +293,7 @@ preflight() {
   fi
 
   # 授权客户端与 1.0 技能包（customer/channel 档构建必需；--skip-build 只验包内产物）
-  if ($BUILD_MAC || $BUILD_WIN) && ! $SKIP_BUILD; then
+  if ($BUILD_MAC || $BUILD_WIN || $BUILD_LINUX) && ! $SKIP_BUILD; then
     if [[ ! -f "$ELECTRON_DIR/resources/dev-skills/README.md" ]]; then
       FLAGS+=("dev-skills 子模块未初始化：$ELECTRON_DIR/resources/dev-skills")
       FLAGS+=("    → 运行 git submodule update --init packages/electron/resources/dev-skills")
@@ -285,6 +305,10 @@ preflight() {
       fi
       if $BUILD_WIN; then
         check_file "$LICENSOR_DIR/licensor-client.exe" "Windows 授权客户端 (licensor-client.exe)" \
+          "放到 ${LICENSOR_DIR}，或用 MADUODUO_LICENSOR_CLIENT_DIR 指定目录"
+      fi
+      if $BUILD_LINUX; then
+        check_file "$LICENSOR_DIR/licensor-client-linux-$LINUX_ARCH" "Linux 授权客户端 (licensor-client-linux-$LINUX_ARCH)" \
           "放到 ${LICENSOR_DIR}，或用 MADUODUO_LICENSOR_CLIENT_DIR 指定目录"
       fi
       check_file "$V1_PACKAGE" "Maduoduo 1.0 技能包" \
@@ -309,7 +333,7 @@ preflight() {
   fi
 
   # 客户端更新 feed 基址：构建期注入包内 build-profile.json
-  if ($BUILD_MAC || $BUILD_WIN) && ! $SKIP_BUILD; then
+  if ($BUILD_MAC || $BUILD_WIN || $BUILD_LINUX) && ! $SKIP_BUILD; then
     [[ -n "${MADUODUO_UPDATE_FEED_BASE:-}" ]] || FLAGS+=("缺少 MADUODUO_UPDATE_FEED_BASE（客户端更新 feed 基址，打包期注入；地址见内部环境文档）")
   fi
 
@@ -382,8 +406,24 @@ build_win() {
   ok "Windows 构建完成"
 }
 
+build_linux() {
+  step "构建 Linux 安装包（本机交叉构建，${LINUX_ARCH}）"
+  # 目标平台显式传 linux/<arch>：ripgrep、OpenCode server/CLI、licensor-client、
+  # 通知器与 package.mjs 均按目标平台 staging；清空 macOS 签名变量避免误签。
+  run "$REPO_ROOT" \
+    "CSC_LINK=" "CSC_KEY_PASSWORD=" "CSC_NAME=" "CSC_KEYCHAIN=" \
+    "OPENCHAMBER_TARGET_PLATFORM=linux" "OPENCHAMBER_TARGET_ARCH=$LINUX_ARCH" \
+    "MADUODUO_BUILD_CONFIG=$BUILD_PROFILE" \
+    "MADUODUO_LICENSOR_CLIENT_DIR=$LICENSOR_DIR" \
+    "MADUODUO_V1_PACKAGE=$V1_PACKAGE" \
+    "MADUODUO_UPDATE_FEED_BASE=${MADUODUO_UPDATE_FEED_BASE:-}" \
+    -- bun run electron:build -- --publish=never
+  ok "Linux 构建完成"
+}
+
 # ── 3. 校验 ─────────────────────────────────────────────────────────────────
 MAC_DMG=""; MAC_ZIP=""; WIN_EXE=""; WIN_BLOCKMAP=""
+LINUX_DEB=""; LINUX_APPIMAGE=""; LINUX_RPM=""
 
 require_file() { [[ -f "$1" ]] || die "$2 不存在：$1"; }
 
@@ -507,11 +547,104 @@ verify_win() {
   ok "Windows 安装包: $(basename "$WIN_EXE")"
 }
 
+verify_linux() {
+  step "校验 Linux 产物（${LINUX_ARCH}）"
+  local deb_arch="$LINUX_ARCH"
+  local appimage_arch="$LINUX_ARCH"
+  local rpm_arch="$LINUX_ARCH"
+  if [[ "$LINUX_ARCH" == "x64" ]]; then
+    deb_arch="amd64"
+    appimage_arch="x86_64"
+    rpm_arch="x86_64"
+  elif [[ "$LINUX_ARCH" == "arm64" ]]; then
+    rpm_arch="aarch64"
+  fi
+  LINUX_DEB="$LINUX_DIST/$PRODUCT-$VERSION-$FLAVOR-linux-$deb_arch.deb"
+  LINUX_APPIMAGE="$LINUX_DIST/$PRODUCT-$VERSION-$FLAVOR-linux-$appimage_arch.AppImage"
+  LINUX_RPM="$LINUX_DIST/$PRODUCT-$VERSION-$FLAVOR-linux-$rpm_arch.rpm"
+  local unpacked="$LINUX_DIST/linux-unpacked"
+  [[ "$LINUX_ARCH" == "x64" ]] || unpacked="$LINUX_DIST/linux-$LINUX_ARCH-unpacked"
+
+  if $DRY_RUN; then
+    info "(dry-run) 将校验 ${LINUX_DEB}、${LINUX_APPIMAGE}、${LINUX_RPM} 与 ${unpacked}"
+    return 0
+  fi
+
+  require_file "$LINUX_DEB" "Linux deb 安装包"
+  require_file "$LINUX_APPIMAGE" "Linux AppImage 安装包"
+  require_file "$LINUX_RPM" "Linux rpm 安装包"
+  [[ -s "$LINUX_DEB" ]] || die "Linux deb 安装包为空：$LINUX_DEB"
+  file "$LINUX_DEB" | grep -q 'Debian binary package' \
+    || die "不是有效的 Debian 安装包（缺 GNU gar？）：$LINUX_DEB（$(file "$LINUX_DEB")）"
+  require_file "$unpacked/openchamber" "Linux 主程序"
+  require_file "$unpacked/resources/opencode-cli/opencode" "Linux OpenCode"
+  require_file "$unpacked/resources/opencode-server/assets/manifest.json" "Linux OpenCode server manifest"
+  require_file "$unpacked/resources/opencode-cli/manifest.json" "Linux OpenCode CLI manifest"
+  require_file "$unpacked/resources/ripgrep/rg" "Linux ripgrep"
+  require_file "$unpacked/resources/notifier/openchamber-notifier" "Linux 通知器"
+
+  node --input-type=module -e "
+    import { readElfArchitecture } from '$ELECTRON_DIR/scripts/binary-architecture.mjs';
+    const expected = process.argv[1];
+    for (const file of process.argv.slice(2)) {
+      const actual = readElfArchitecture(file);
+      if (actual !== expected) {
+        console.error(file + ': got ' + actual + ', expected ' + expected);
+        process.exit(1);
+      }
+    }
+  " "$LINUX_ARCH" \
+    "$unpacked/openchamber" \
+    "$unpacked/resources/opencode-cli/opencode" \
+    "$unpacked/resources/ripgrep/rg" \
+    "$unpacked/resources/notifier/openchamber-notifier" \
+    "$LINUX_APPIMAGE" \
+    || die "Linux 包内可执行文件不是 ${LINUX_ARCH} ELF 产物"
+
+  node -e "
+    const fs = require('fs');
+    const assertTarget = (file, label) => {
+      const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (manifest.platform !== 'linux' || manifest.arch !== process.argv[3]) {
+        console.error(label + ': got ' + manifest.platform + '-' + manifest.arch);
+        process.exit(1);
+      }
+    };
+    assertTarget(process.argv[1], 'opencode-server');
+    assertTarget(process.argv[2], 'opencode-cli');
+  " "$unpacked/resources/opencode-server/assets/manifest.json" "$unpacked/resources/opencode-cli/manifest.json" "$LINUX_ARCH" \
+    || die "Linux 包内 OpenCode server/CLI 不是 linux-${LINUX_ARCH} 产物"
+
+  verify_flavor_truth "$unpacked/resources/web-dist/build-profile.json"
+  if ! $SKIP_BUILD; then
+    OPENCHAMBER_TARGET_PLATFORM=linux OPENCHAMBER_TARGET_ARCH="$LINUX_ARCH" \
+      node "$ELECTRON_DIR/scripts/verify-opencode-server.mjs" --staged \
+      || die "Linux OpenCode server staged 校验失败"
+    OPENCHAMBER_OPENCODE_CLI_PLATFORM=linux OPENCHAMBER_TARGET_ARCH="$LINUX_ARCH" \
+      node "$ELECTRON_DIR/scripts/verify-opencode-cli.mjs" --staged \
+      || die "Linux OpenCode CLI staged 校验失败"
+  fi
+  if [[ "$FLAVOR" != "internal" ]]; then
+    require_file "$unpacked/resources/maduoduo-runtime/licensor-client" "Linux 授权客户端"
+    node --input-type=module -e "
+      import { readElfArchitecture } from '$ELECTRON_DIR/scripts/binary-architecture.mjs';
+      const actual = readElfArchitecture(process.argv[1]);
+      if (actual !== process.argv[2]) {
+        console.error('licensor-client: got ' + actual + ', expected ' + process.argv[2]);
+        process.exit(1);
+      }
+    " "$unpacked/resources/maduoduo-runtime/licensor-client" "$LINUX_ARCH" \
+      || die "Linux 授权客户端不是 ${LINUX_ARCH} ELF"
+    ok "授权客户端    : 已打包"
+  fi
+  ok "Linux 安装包  : $(basename "$LINUX_DEB") / $(basename "$LINUX_APPIMAGE") / $(basename "$LINUX_RPM")"
+}
+
 print_hashes() {
   if $QUIET && ! $DRY_RUN; then return 0; fi
   step "产物摘要"
   local f
-  for f in "$MAC_DMG" "$MAC_ZIP" "$WIN_EXE" "$WIN_BLOCKMAP"; do
+  for f in "$MAC_DMG" "$MAC_ZIP" "$WIN_EXE" "$WIN_BLOCKMAP" "$LINUX_DEB" "$LINUX_APPIMAGE" "$LINUX_RPM"; do
     [[ -f "$f" ]] || continue
     if $DRY_RUN; then
       echo "    sha256  $(basename "$f")"
@@ -752,12 +885,14 @@ preflight
 if ! $SKIP_BUILD; then
   $BUILD_MAC && build_mac
   $BUILD_WIN && build_win
+  $BUILD_LINUX && build_linux
 else
   info "跳过构建（--skip-build），直接使用 $DIST_DIR 现有产物"
 fi
 
 $BUILD_MAC && verify_mac
 $BUILD_WIN && verify_win
+$BUILD_LINUX && verify_linux
 print_hashes
 
 $DO_PUBLISH        && publish

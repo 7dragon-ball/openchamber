@@ -17,6 +17,12 @@ const helpers = [
   'node_modules/piper-phonemize-node/espeak-ng-data/phontab',
 ];
 
+const nodePtyPrebuilds = ({ platform, arch }) => (
+  platform === 'win32'
+    ? [`node_modules/node-pty/prebuilds/win32-${arch}/conpty.node`, `node_modules/node-pty/prebuilds/win32-${arch}/conpty_console_list.node`]
+    : [`node_modules/node-pty/prebuilds/${platform}-${arch}/pty.node`]
+);
+
 const completeApp = (target = { platform: process.platform, arch: process.arch }) => [
   ...['dist-bundle/entry.mjs', 'dist-bundle/main.mjs', 'dist-bundle/early-startup.mjs', 'dist-bundle/service.mjs', 'dist-bundle/agent.mjs', 'dist-bundle/server-build.json', 'preload.cjs', 'browser-panel-preload.cjs', 'package.json'],
   `${web}/package.json`,
@@ -26,6 +32,7 @@ const completeApp = (target = { platform: process.platform, arch: process.arch }
 ].map((filePath) => ({ path: filePath, unpacked: false }))
   .concat(helpers.map((filePath) => ({ path: filePath, unpacked: true })))
   .concat(speechAddons(target).map((filePath) => ({ path: filePath, unpacked: true })))
+  .concat(nodePtyPrebuilds(target).map((filePath) => ({ path: filePath, unpacked: true })))
   .concat(target.platform === 'win32' ? [{ path: `node_modules/7zip-bin/win/${target.arch}/7za.exe`, unpacked: true }] : []);
 
 const speechAddons = ({ platform = process.platform, arch = process.arch } = {}) => {
@@ -57,6 +64,19 @@ test('Windows packages require an unpacked decoder for the target architecture',
     assert.deepEqual(findPackagedAppContentProblems(files, target), [`${decoder} is missing`]);
     assert.deepEqual(findPackagedAppContentProblems([...files, { path: decoder, unpacked: false }], target), [`${decoder} must be unpacked from the asar`]);
     assert.deepEqual(findPackagedAppContentProblems([...files, { path: decoder, unpacked: true }], target), []);
+  }
+});
+
+test('node-pty ships only the target prebuild', () => {
+  for (const target of [{ platform: 'linux', arch: 'arm64' }, { platform: 'win32', arch: 'x64' }]) {
+    const prebuilds = nodePtyPrebuilds(target);
+    const withoutPrebuilds = completeApp(target).filter((file) => !prebuilds.includes(file.path));
+    assert.deepEqual(findPackagedAppContentProblems(withoutPrebuilds, target), prebuilds.map((filePath) => `${filePath} is missing`));
+    const foreign = 'node_modules/node-pty/prebuilds/darwin-arm64/pty.node';
+    assert.deepEqual(
+      findPackagedAppContentProblems([...completeApp(target), { path: foreign, unpacked: true }], target),
+      [`node-pty prebuild darwin-arm64 must not be packaged; only ${target.platform}-${target.arch} is used`],
+    );
   }
 });
 
