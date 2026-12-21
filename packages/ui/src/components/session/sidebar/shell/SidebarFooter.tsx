@@ -50,7 +50,7 @@ export function SidebarFooter({
           <TooltipContent side="top" sideOffset={4}><TooltipLabelWithShortcut label={t('sessions.sidebar.footer.actions.settings')} shortcut={formatShortcutForDisplay(getEffectiveShortcutCombo('open_settings', shortcutOverrides), '')} /></TooltipContent>
         </Tooltip>
       ) : null}
-      {isCustomerModeBuild ? <LicenseStatusChip /> : null}
+      {isCustomerModeBuild ? <LicenseStatusChip onOpenSettings={onOpenSettings} /> : null}
       {showUpdateButton || showRuntimeButtons ? (
         <div className="ms-auto flex min-w-0 items-center gap-1.5">
           {showUpdateButton ? (
