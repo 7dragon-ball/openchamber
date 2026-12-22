@@ -19,6 +19,7 @@ import { htmlRenderI18n } from './html-render.i18n';
 // @maduoduo i18n modules do not have Galician variants yet; fall back to the English values.
 import { quickPushI18n } from '@maduoduo/assets/i18n/quick-push.i18n';
 import { customerModelsI18n } from '@maduoduo/assets/i18n/customer-models.i18n';
+import { feishuDdI18n } from '@maduoduo/assets/i18n/feishu-dd.i18n';
 import { conflictManagerI18n } from '@maduoduo/assets/i18n/conflict-manager.i18n';
 import { mcpAppsI18n } from './mcp-apps.i18n';
 import { browserAuthI18n } from './browser-auth.i18n';
@@ -262,6 +263,7 @@ export const dict: LocaleDictionary = {
   ...routingI18n.gl,
   ...quickPushI18n.en,
   ...customerModelsI18n.en,
+  ...feishuDdI18n.gl,
   ...conflictManagerI18n.en,
   ...pluginPanelI18n.gl,
   ...surfacePanelI18n.gl,

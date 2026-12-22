@@ -10,6 +10,7 @@ export type SettingsPageSlug =
   | 'remote-instances'
   | 'providers'
   | 'license'
+  | 'feishu-dd'
   | 'web-search'
   | 'usage'
   | 'agents'
@@ -111,6 +112,14 @@ export const SETTINGS_PAGE_METADATA: readonly SettingsPageMeta[] = [
     kind: 'single',
     keywords: ['license', 'authorization', 'fingerprint', 'trial', 'quota'],
     isAvailable: () => isCustomerModeBuild,
+  },
+  {
+    slug: 'feishu-dd',
+    title: 'Feishu & DD',
+    group: 'opencode',
+    kind: 'single',
+    keywords: ['feishu', 'lark', 'bot', 'dd', 'remote control', 'binding', 'app secret'],
+    isAvailable: (ctx) => !ctx.isVSCode,
   },
   {
     slug: 'web-search',
@@ -327,6 +336,8 @@ export function getSettingsNavIcon(slug: SettingsPageSlug): IconName | null {
       return 'cloud';
     case 'web-search':
       return 'global';
+    case 'feishu-dd':
+      return 'send-plane';
     case 'agents':
       return 'ai-agent';
     case 'behavior':
