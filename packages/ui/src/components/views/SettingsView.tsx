@@ -2,10 +2,7 @@ import { SETTINGS_DETAIL_HISTORY_KEY, getSettingsDetailHistoryEntry, getCurrentH
 import React from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { cn } from '@/lib/utils';
-import {
-  formatShortcutForDisplay,
-  getEffectiveShortcutCombo,
-} from '@/lib/shortcuts';
+import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
 import { useUIStore } from '@/stores/useUIStore';
 import { accountsAvailableIn, useOpenChamberAccountStore } from '@/stores/useOpenChamberAccountStore';
 import { useConfigStore } from '@/stores/useConfigStore';
@@ -45,6 +42,7 @@ import { RemoteInstancesPage } from '@/components/sections/remote-instances/Remo
 import { ProvidersPage } from '@/components/sections/providers/ProvidersPage';
 import { CustomerModelConfigPage } from '@maduoduo/ui/settings/customer-models/CustomerModelConfigPage';
 import { LicenseSettingsPage } from '@maduoduo/ui/settings/license/LicenseSettingsPage';
+import { FeishuDdSettingsPage } from '@maduoduo/ui/settings/feishu-dd/FeishuDdSettingsPage';
 import { isCustomerModeBuild } from '@maduoduo/ui/build-profile';
 import { UsageSidebar } from '@/components/sections/usage/UsageSidebar';
 import { UsagePage } from '@/components/sections/usage/UsagePage';
@@ -596,6 +594,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
         return isCustomerModeBuild ? <CustomerModelConfigPage /> : <ProvidersPage />;
       case 'license':
         return <LicenseSettingsPage />;
+      case 'feishu-dd':
+        return <FeishuDdSettingsPage />;
       case 'web-search':
         return <WebSearchPage />;
       case 'usage':

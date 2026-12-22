@@ -29,6 +29,7 @@ export interface FeishuRouteApp {
 
 export interface FeishuRouteOptions {
   feishuRuntime?: FeishuRuntime;
+  onConfigChange?: () => void | Promise<void>;
 }
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
@@ -42,7 +43,7 @@ const messageOf = (error: unknown): string => {
   return typeof message === 'string' ? message : '';
 };
 
-export const registerFeishuRoutes = (app: FeishuRouteApp, { feishuRuntime }: FeishuRouteOptions = {}): void => {
+export const registerFeishuRoutes = (app: FeishuRouteApp, { feishuRuntime, onConfigChange }: FeishuRouteOptions = {}): void => {
   if (!feishuRuntime) {
     console.warn('[feishu] runtime not provided; routes disabled');
     return;
@@ -68,7 +69,7 @@ export const registerFeishuRoutes = (app: FeishuRouteApp, { feishuRuntime }: Fei
     }
   });
 
-  app.put('/api/feishu/config', (req, res) => {
+  app.put('/api/feishu/config', async (req, res) => {
     try {
       // A masked appSecret means "keep the stored value" — the plaintext
       // secret never round-trips through the client. saveConfig already keeps
@@ -77,6 +78,7 @@ export const registerFeishuRoutes = (app: FeishuRouteApp, { feishuRuntime }: Fei
       const patch = { ...source };
       if (patch.appSecret === APP_SECRET_MASK) delete patch.appSecret;
       const config = feishuRuntime.saveConfig(patch);
+      await onConfigChange?.();
       res.json({
         ok: true,
         appId: config.appId,

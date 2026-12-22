@@ -9,6 +9,7 @@ import { linearPanelI18n } from './linear-panel.i18n';
 import { routingI18n } from './routing.i18n';
 import { quickPushI18n } from '@maduoduo/assets/i18n/quick-push.i18n';
 import { customerModelsI18n } from '@maduoduo/assets/i18n/customer-models.i18n';
+import { feishuDdI18n } from '@maduoduo/assets/i18n/feishu-dd.i18n';
 import { conflictManagerI18n } from '@maduoduo/assets/i18n/conflict-manager.i18n';
 import { pluginPanelI18n } from './plugin-panel.i18n';
 import { surfacePanelI18n } from './surface-panel.i18n';
@@ -190,6 +191,7 @@ export const dict = {
   ...routingI18n.tr,
   ...quickPushI18n.tr,
   ...customerModelsI18n.tr,
+  ...feishuDdI18n.tr,
   ...conflictManagerI18n.tr,
   ...pluginPanelI18n.tr,
   ...surfacePanelI18n.tr,
