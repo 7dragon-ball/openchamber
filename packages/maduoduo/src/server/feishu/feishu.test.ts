@@ -280,4 +280,16 @@ describe('feishu runtime', () => {
     const changed = runtime.saveConfig({ appId: 'b' });
     expect(changed.receive).toBeNull();
   });
+
+  it('stores the app secret without surrounding whitespace', () => {
+    const store = makeStore();
+    const runtime = createFeishuRuntime({
+      store,
+      client: asClient(createFakeClient()),
+      longConnection: asLongConnection(createFakeLongConnection()),
+    });
+
+    const saved = runtime.saveConfig({ appId: 'cli_x', appSecret: '  secret-2\n' });
+    expect(saved.appSecret).toBe('secret-2');
+  });
 });

@@ -12,8 +12,8 @@ import {
 const translate = (key: FeishuErrorKey): string => `t(${key})`;
 
 describe('feishu dd credentials', () => {
-  test('fingerprints the trimmed app id with the secret', () => {
-    expect(credentialsFingerprint(' cli_abc ', 'secret')).toBe('["cli_abc","secret"]');
+  test('fingerprints the trimmed app id and secret', () => {
+    expect(credentialsFingerprint(' cli_abc ', ' secret ')).toBe('["cli_abc","secret"]');
     expect(credentialsFingerprint('cli_abc', 'other')).not.toBe(credentialsFingerprint('cli_abc', 'secret'));
   });
 

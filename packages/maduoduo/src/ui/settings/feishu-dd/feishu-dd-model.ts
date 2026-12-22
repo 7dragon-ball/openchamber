@@ -16,7 +16,7 @@ const CONNECTION_ERROR_CODES = new Set([
 ]);
 
 export const credentialsFingerprint = (appId: string, appSecret: string): string =>
-  JSON.stringify([appId.trim(), appSecret]);
+  JSON.stringify([appId.trim(), appSecret.trim()]);
 
 export const canSaveCredentials = (appId: string, fingerprint: string, testedFingerprint: string | null): boolean =>
   Boolean(appId.trim()) && testedFingerprint === fingerprint;

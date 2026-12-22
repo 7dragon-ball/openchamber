@@ -260,7 +260,7 @@ export const createFeishuRuntime = ({
 
     if (typeof patchRecord.appId === 'string') next.appId = patchRecord.appId.trim();
     if (typeof patchRecord.appSecret === 'string' && patchRecord.appSecret.trim()) {
-      next.appSecret = patchRecord.appSecret;
+      next.appSecret = patchRecord.appSecret.trim();
     } else if (patchRecord.clearAppSecret === true) {
       next.appSecret = '';
     }

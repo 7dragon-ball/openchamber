@@ -168,7 +168,7 @@ export const FeishuDdSettingsPage: React.FC = () => {
     setBusy('test');
     try {
       const body: FeishuActionBody = { appId: appIdInput.trim() };
-      if (secretInput.trim()) body.appSecret = secretInput;
+      if (secretInput.trim()) body.appSecret = secretInput.trim();
       const response = await postJson('/api/feishu/test', body);
       if (!response.ok) {
         setTestedFingerprint(null);
@@ -193,7 +193,7 @@ export const FeishuDdSettingsPage: React.FC = () => {
     setBusy('save');
     try {
       const body: FeishuActionBody = { appId: appIdInput.trim() };
-      if (secretInput.trim()) body.appSecret = secretInput;
+      if (secretInput.trim()) body.appSecret = secretInput.trim();
       const response = await runtimeFetch('/api/feishu/config', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },

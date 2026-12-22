@@ -38,7 +38,7 @@ const idleStatus = (): FeishuLongConnectionStatus => ({
   lastConnectedAt: null,
 });
 
-const buildApp = () => {
+const buildApp = (options: { onConfigChange?: () => void | Promise<void> } = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-feishu-routes-'));
   tempDirs.push(dir);
   const store = createFeishuStore({ filePath: path.join(dir, 'feishu.json') });
@@ -72,7 +72,7 @@ const buildApp = () => {
     put: register('put'),
     post: register('post'),
   };
-  registerFeishuRoutes(app, { feishuRuntime: runtime });
+  registerFeishuRoutes(app, { feishuRuntime: runtime, onConfigChange: options.onConfigChange });
 
   const request = async <T = Record<string, unknown>>(
     method: Method,
@@ -165,6 +165,14 @@ describe('feishu routes', () => {
     const bind = await request<{ ok: boolean }>('post', '/api/feishu/bind', {});
     expect(bind.status).toBe(400);
     expect(bind.body.ok).toBe(false);
+  });
+
+  it('notifies the host after saving config so the persistent connection can start', async () => {
+    let changes = 0;
+    const { request } = buildApp({ onConfigChange: () => { changes += 1; } });
+    const saved = await request('put', '/api/feishu/config', { appId: 'cli_x', appSecret: '  secret  ' });
+    expect(saved.status).toBe(200);
+    expect(changes).toBe(1);
   });
 
   it('reconnects an already configured Feishu connection', async () => {

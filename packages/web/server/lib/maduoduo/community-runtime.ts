@@ -129,7 +129,7 @@ export const createCommunityRuntime = (options: CommunityRuntimeOptions): Commun
     feishu,
     registerRoutes: (app) => {
       registerDdRoutes(app, { ddRuntime: dd, onConfigChange: syncPersistent });
-      registerFeishuRoutes(app, { feishuRuntime: feishu });
+      registerFeishuRoutes(app, { feishuRuntime: feishu, onConfigChange: syncPersistent });
     },    handlePermissionAsked: (request, directory) => dd.handlePermissionAsked(request, directory),
     stop: () => longConnection.stop(),
   };
