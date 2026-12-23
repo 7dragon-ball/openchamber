@@ -92,6 +92,8 @@ export const FeishuDdSettingsPage: React.FC = () => {
   const [ddBusy, setDdBusy] = React.useState(false);
   const [appIdInput, setAppIdInput] = React.useState('');
   const [secretInput, setSecretInput] = React.useState('');
+  const [savedAppId, setSavedAppId] = React.useState('');
+  const [savedConfigured, setSavedConfigured] = React.useState(false);
   const [secretVisible, setSecretVisible] = React.useState(false);
   const [testedFingerprint, setTestedFingerprint] = React.useState<string | null>(null);
   const [failedFingerprint, setFailedFingerprint] = React.useState<string | null>(null);
@@ -110,6 +112,8 @@ export const FeishuDdSettingsPage: React.FC = () => {
 
     if (configResponse?.ok && configPayload) {
       setConfigError('');
+      setSavedAppId(configPayload.appId ?? '');
+      setSavedConfigured(configPayload.configured === true);
       if (!seededRef.current) {
         seededRef.current = true;
         setAppIdInput((current) => (current ? current : (configPayload.appId ?? '')));
@@ -318,13 +322,17 @@ export const FeishuDdSettingsPage: React.FC = () => {
   };
 
   const connectionLabel = t(`settings.feishu.status.${connectionState}`);
+  const credentialsDirty = appIdInput.trim() !== savedAppId || secretInput.trim() !== '';
+  const hasSavedCredentials = savedConfigured && !credentialsDirty;
   const credentialsStatus = failedFingerprint === fingerprint
     ? { text: t('settings.feishu.credentials.testFailed'), className: 'text-[var(--status-error)]' }
     : testedFingerprint === fingerprint
       ? { text: t('settings.feishu.credentials.testPassed'), className: 'text-[var(--status-success)]' }
-      : appIdInput.trim()
-        ? { text: t('settings.feishu.credentials.testRequired'), className: 'text-muted-foreground' }
-        : { text: '', className: 'text-muted-foreground' };
+      : hasSavedCredentials
+        ? { text: t('settings.feishu.credentials.savedHint'), className: 'text-muted-foreground' }
+        : appIdInput.trim()
+          ? { text: t('settings.feishu.credentials.testRequired'), className: 'text-muted-foreground' }
+          : { text: '', className: 'text-muted-foreground' };
   const bindingError = bindingErrorKey(status?.binding?.error);
   const bindingErrorText = bindingError ? t(bindingError) : '';
   const isBusy = busy !== null;
@@ -408,7 +416,9 @@ export const FeishuDdSettingsPage: React.FC = () => {
                 type={secretVisible ? 'text' : 'password'}
                 value={secretInput}
                 onChange={(event) => setSecretInput(event.target.value)}
-                placeholder={t('settings.feishu.credentials.appSecretPlaceholder')}
+                placeholder={t(savedConfigured && !secretInput.trim()
+                  ? 'settings.feishu.credentials.appSecretSavedPlaceholder'
+                  : 'settings.feishu.credentials.appSecretPlaceholder')}
                 className="h-8 rounded-md px-3 pe-10"
                 autoComplete="new-password"
                 autoCorrect="off"
@@ -434,7 +444,7 @@ export const FeishuDdSettingsPage: React.FC = () => {
               variant="default"
               size="sm"
               disabled={isBusy || !canSave}
-              title={canSave ? undefined : t('settings.feishu.credentials.testRequired')}
+              title={canSave || hasSavedCredentials ? undefined : t('settings.feishu.credentials.testRequired')}
               onClick={() => void saveCredentials()}
             >
               {busy === 'save' ? <Icon name="loader-4" className="size-4 animate-spin" /> : null}
