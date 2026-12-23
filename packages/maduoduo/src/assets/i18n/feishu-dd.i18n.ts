@@ -61,6 +61,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': 'No public URL is configured (tunnel or OPENCHAMBER_PUBLIC_URL), so the "Open session" button in the card is unavailable.',
     'settings.feishu.dd.loadFailed': 'Failed to load DD settings',
     'settings.feishu.actionFailed': 'The action failed. Try again.',
+    'settings.feishu.credentials.savedHint': 'Credentials saved (the App Secret is not shown; leave it empty to keep it)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': 'Saved — leave empty to keep',
   },
   uk: {
     'settings.page.feishuDd.title': 'Feishu та DD',
@@ -124,6 +126,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': 'Публічну URL-адресу не налаштовано (tunnel або OPENCHAMBER_PUBLIC_URL), тому кнопка «Відкрити сесію» в картці буде недоступною.',
     'settings.feishu.dd.loadFailed': 'Не вдалося завантажити налаштування DD',
     'settings.feishu.actionFailed': 'Дія не вдалася. Спробуйте ще раз.',
+    'settings.feishu.credentials.savedHint': 'Облікові дані збережено (App Secret не відображається; залиште порожнім, щоб не змінювати)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': 'Збережено — залиште порожнім',
   },
   fr: {
     'settings.page.feishuDd.title': 'Feishu et DD',
@@ -187,6 +191,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': 'Aucune URL publique n’est configurée (tunnel ou OPENCHAMBER_PUBLIC_URL) ; le bouton « Ouvrir la session » de la carte sera indisponible.',
     'settings.feishu.dd.loadFailed': 'Échec du chargement des paramètres DD',
     'settings.feishu.actionFailed': 'L’action a échoué. Réessayez.',
+    'settings.feishu.credentials.savedHint': 'Identifiants enregistrés (l’App Secret n’est pas affiché ; laissez vide pour le conserver)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': 'Enregistré — laisser vide pour conserver',
   },
   es: {
     'settings.page.feishuDd.title': 'Feishu y DD',
@@ -250,6 +256,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': 'No hay una URL pública configurada (tunnel u OPENCHAMBER_PUBLIC_URL), por lo que el botón "Abrir sesión" de la tarjeta no estará disponible.',
     'settings.feishu.dd.loadFailed': 'No se pudo cargar la configuración de DD',
     'settings.feishu.actionFailed': 'La acción falló. Inténtalo de nuevo.',
+    'settings.feishu.credentials.savedHint': 'Credenciales guardadas (el App Secret no se muestra; déjalo vacío para conservarlo)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': 'Guardado — déjalo vacío para conservar',
   },
   ja: {
     'settings.page.feishuDd.title': 'Feishu と DD',
@@ -313,6 +321,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': '公開 URL（tunnel または OPENCHAMBER_PUBLIC_URL）が未設定のため、カードの「セッションを開く」ボタンは利用できません。',
     'settings.feishu.dd.loadFailed': 'DD 設定を読み込めませんでした',
     'settings.feishu.actionFailed': '操作に失敗しました。もう一度お試しください。',
+    'settings.feishu.credentials.savedHint': '認証情報は保存済みです（App Secret は表示されません。空欄のままにすると保持されます）',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': '保存済み — 空欄なら保持',
   },
   ko: {
     'settings.page.feishuDd.title': 'Feishu 및 DD',
@@ -376,6 +386,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': '공용 URL(tunnel 또는 OPENCHAMBER_PUBLIC_URL)이 설정되지 않아 카드의 "세션 열기" 버튼을 사용할 수 없습니다.',
     'settings.feishu.dd.loadFailed': 'DD 구성을 불러오지 못했습니다',
     'settings.feishu.actionFailed': '작업에 실패했습니다. 다시 시도하세요.',
+    'settings.feishu.credentials.savedHint': '자격 증명이 저장되었습니다 (App Secret은 표시되지 않으며, 비워 두면 유지됩니다)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': '저장됨 — 비워 두면 유지',
   },
   pl: {
     'settings.page.feishuDd.title': 'Feishu i DD',
@@ -439,6 +451,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': 'Nie skonfigurowano publicznego adresu URL (tunnel lub OPENCHAMBER_PUBLIC_URL), więc przycisk „Otwórz sesję” na karcie będzie niedostępny.',
     'settings.feishu.dd.loadFailed': 'Nie udało się wczytać ustawień DD',
     'settings.feishu.actionFailed': 'Operacja nie powiodła się. Spróbuj ponownie.',
+    'settings.feishu.credentials.savedHint': 'Dane uwierzytelniające zapisane (App Secret nie jest wyświetlany; pozostaw puste, aby go zachować)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': 'Zapisano — pozostaw puste, aby zachować',
   },
   'pt-BR': {
     'settings.page.feishuDd.title': 'Feishu e DD',
@@ -502,6 +516,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': 'Nenhuma URL pública está configurada (tunnel ou OPENCHAMBER_PUBLIC_URL), então o botão "Abrir sessão" do cartão ficará indisponível.',
     'settings.feishu.dd.loadFailed': 'Falha ao carregar as configurações de DD',
     'settings.feishu.actionFailed': 'A ação falhou. Tente novamente.',
+    'settings.feishu.credentials.savedHint': 'Credenciais salvas (o App Secret não é exibido; deixe vazio para mantê-lo)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': 'Salvo — deixe vazio para manter',
   },
   'zh-CN': {
     'settings.page.feishuDd.title': '飞书与 DD',
@@ -565,6 +581,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': '当前未配置公网地址（tunnel 或 OPENCHAMBER_PUBLIC_URL），卡片中的“打开会话”按钮将不可用。',
     'settings.feishu.dd.loadFailed': '加载 DD 配置失败',
     'settings.feishu.actionFailed': '操作失败，请稍后重试',
+    'settings.feishu.credentials.savedHint': '凭据已保存（App Secret 不回显，留空保持不变）',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': '已保存，留空保持不变',
   },
   'zh-TW': {
     'settings.page.feishuDd.title': '飛書與 DD',
@@ -628,6 +646,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': '目前未設定公網位址（tunnel 或 OPENCHAMBER_PUBLIC_URL），卡片中的「開啟會話」按鈕將無法使用。',
     'settings.feishu.dd.loadFailed': '載入 DD 設定失敗',
     'settings.feishu.actionFailed': '操作失敗，請稍後重試',
+    'settings.feishu.credentials.savedHint': '憑證已儲存（App Secret 不回顯，留空保持不變）',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': '已儲存，留空保持不變',
   },
   nl: {
     'settings.page.feishuDd.title': 'Feishu & DD',
@@ -691,6 +711,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': 'Er is geen openbare URL geconfigureerd (tunnel of OPENCHAMBER_PUBLIC_URL), dus de knop "Sessie openen" op de kaart is niet beschikbaar.',
     'settings.feishu.dd.loadFailed': 'DD-instellingen laden mislukt',
     'settings.feishu.actionFailed': 'De actie is mislukt. Probeer het opnieuw.',
+    'settings.feishu.credentials.savedHint': 'Inloggegevens opgeslagen (de App Secret wordt niet getoond; laat leeg om te behouden)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': 'Opgeslagen — laat leeg om te behouden',
   },
   de: {
     'settings.page.feishuDd.title': 'Feishu & DD',
@@ -754,6 +776,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': 'Es ist keine öffentliche URL konfiguriert (Tunnel oder OPENCHAMBER_PUBLIC_URL), daher ist die Schaltfläche „Sitzung öffnen“ auf der Karte nicht verfügbar.',
     'settings.feishu.dd.loadFailed': 'Laden der DD-Einstellungen fehlgeschlagen',
     'settings.feishu.actionFailed': 'Die Aktion ist fehlgeschlagen. Versuche es erneut.',
+    'settings.feishu.credentials.savedHint': 'Anmeldedaten gespeichert (das App Secret wird nicht angezeigt; leer lassen, um es zu behalten)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': 'Gespeichert — leer lassen zum Behalten',
   },
   tr: {
     'settings.page.feishuDd.title': 'Feishu ve DD',
@@ -817,6 +841,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': 'Genel bir URL yapılandırılmadı (tunnel veya OPENCHAMBER_PUBLIC_URL), bu nedenle karttaki "Oturumu aç" düğmesi kullanılamıyor.',
     'settings.feishu.dd.loadFailed': 'DD ayarları yüklenemedi',
     'settings.feishu.actionFailed': 'İşlem başarısız oldu. Lütfen tekrar deneyin.',
+    'settings.feishu.credentials.savedHint': 'Kimlik bilgileri kaydedildi (App Secret gösterilmez; korumak için boş bırakın)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': 'Kaydedildi — korumak için boş bırakın',
   },
   ar: {
     'settings.page.feishuDd.title': 'Feishu و DD',
@@ -880,6 +906,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': 'لا يوجد عنوان URL عام مُعد (tunnel أو OPENCHAMBER_PUBLIC_URL)، لذا لن يكون زر "فتح الجلسة" في البطاقة متاحًا.',
     'settings.feishu.dd.loadFailed': 'تعذر تحميل إعدادات DD',
     'settings.feishu.actionFailed': 'فشل الإجراء. حاول مرة أخرى.',
+    'settings.feishu.credentials.savedHint': 'تم حفظ بيانات الاعتماد (لا يظهر App Secret؛ اتركه فارغًا للإبقاء عليه)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': 'محفوظ — اتركه فارغًا للإبقاء عليه',
   },
   he: {
     'settings.page.feishuDd.title': 'Feishu ו-DD',
@@ -943,6 +971,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': 'לא הוגדרה כתובת URL ציבורית (tunnel או OPENCHAMBER_PUBLIC_URL), ולכן הכפתור "פתח סשן" בכרטיס לא יהיה זמין.',
     'settings.feishu.dd.loadFailed': 'טעינת הגדרות DD נכשלה',
     'settings.feishu.actionFailed': 'הפעולה נכשלה. נסה שוב.',
+    'settings.feishu.credentials.savedHint': 'פרטי הגישה נשמרו (ה-App Secret אינו מוצג; השאר ריק כדי לשמור עליו)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': 'נשמר — השאר ריק כדי לשמור',
   },
   it: {
     'settings.page.feishuDd.title': 'Feishu e DD',
@@ -1006,6 +1036,8 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': 'Nessun URL pubblico configurato (tunnel o OPENCHAMBER_PUBLIC_URL), quindi il pulsante "Apri sessione" nella scheda non è disponibile.',
     'settings.feishu.dd.loadFailed': 'Caricamento delle impostazioni DD non riuscito',
     'settings.feishu.actionFailed': 'Operazione non riuscita. Riprova.',
+    'settings.feishu.credentials.savedHint': 'Credenziali salvate (l’App Secret non viene mostrato; lascia vuoto per mantenerlo)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': 'Salvato — lascia vuoto per mantenere',
   },
   gl: {
     'settings.page.feishuDd.title': 'Feishu e DD',
@@ -1069,5 +1101,7 @@ export const feishuDdI18n = {
     'settings.feishu.bind.noLinkHint': 'Non hai unha URL pública configurada (tunnel ou OPENCHAMBER_PUBLIC_URL), polo que o botón "Abrir sesión" da tarxeta non estará dispoñible.',
     'settings.feishu.dd.loadFailed': 'Non se puido cargar a configuración de DD',
     'settings.feishu.actionFailed': 'A acción fallou. Téntao de novo.',
+    'settings.feishu.credentials.savedHint': 'Credenciais gardadas (o App Secret non se amosa; deixa baleiro para conservalo)',
+    'settings.feishu.credentials.appSecretSavedPlaceholder': 'Gardado — déixao baleiro para conservar',
   },
 };
