@@ -90,8 +90,9 @@ export const FeishuReminderButton = React.memo(function FeishuReminderButton({
     };
   }, [loadStatus]);
 
+  const hasTarget = Boolean(sessionId) || draftOpen;
   const canSend = supported && configured === true && completionEnabled === true;
-  const show = supported && (enabled || canSend);
+  const show = supported && hasTarget && (enabled || canSend);
 
   const ariaLabel = enabled
     ? t('chat.chatInput.feishuReminder.disable')
@@ -103,16 +104,8 @@ export const FeishuReminderButton = React.memo(function FeishuReminderButton({
     : t('chat.chatInput.feishuReminder.off');
 
   const handleToggle = async () => {
-    if (pending) return;
+    if (pending || !hasTarget) return;
     const next = !enabled;
-    if (!sessionId) {
-      if (next && !canSend) {
-        toast.error(t('chat.chatInput.feishuReminder.completionDisabled'));
-        return;
-      }
-      setDraftReminder(draftId, next);
-      return;
-    }
     setPending(true);
     try {
       const status = await loadStatus();
@@ -121,6 +114,10 @@ export const FeishuReminderButton = React.memo(function FeishuReminderButton({
         && status?.notifyOnCompletion === true;
       if (next && !allowed) {
         toast.error(t('chat.chatInput.feishuReminder.completionDisabled'));
+        return;
+      }
+      if (!sessionId) {
+        setDraftReminder(draftId, next);
         return;
       }
       const targetDirectory = useSessionUIStore.getState().getDirectoryForSession(sessionId) || directory;
