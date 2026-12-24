@@ -1,0 +1,18 @@
+export const HIDDEN_SETTINGS_PAGES: ReadonlySet<string> = new Set([
+  'projects',
+  'remote-instances',
+  'usage',
+  'agents',
+  'commands',
+  'plugins',
+  'skills.catalog',
+  'git',
+  'chat',
+  'sessions',
+  'magic-prompts',
+  'snippets',
+  'notifications',
+  'about',
+  'voice',
+  'tunnel',
+]);

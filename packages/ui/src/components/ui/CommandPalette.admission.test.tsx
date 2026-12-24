@@ -159,6 +159,15 @@ test('recent sessions and name search exclude declined folders and react to admi
   expect(useGlobalSessionsStore.getState().activeSessions).toHaveLength(2);
 });
 
+test('settings entries omit the pages the product hides', async () => {
+  await renderPalette();
+  const itemValues = () => [...document.querySelectorAll('[cmdk-item]')].map((row) => row.getAttribute('data-value'));
+  await typeQuery('Magic prompts');
+  expect(itemValues()).not.toContain('settings:magic-prompts');
+  await typeQuery('MCP');
+  expect(itemValues()).toContain('settings:mcp');
+});
+
 const sessionRowTitles = () => [...document.querySelectorAll('[cmdk-item]')]
   .filter((row) => row.getAttribute('data-value')?.startsWith('session:'))
   .map((row) => row.textContent ?? '');
