@@ -648,7 +648,9 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
         if (activeVerdict?.kind === 'waitingOnYou' && settings.notifyOnWaitingOnYou === true) event = 'waitingOnYou';
         if (activeVerdict?.kind === 'workDone' && settings.notifyOnWorkDone === true) event = 'workDone';
         if (workDoneElapsed && event !== 'workDone') return;
-        if (event === 'completion' && settings.notifyOnCompletion === false) return;
+        const feishuCompletion = (await shouldSendFeishuCompletion?.(sessionId, notificationDirectory)) === true;
+        const nativeAllowed = (event !== 'completion' || settings.notifyOnCompletion !== false)
+          && (settings.notificationMode === 'always' || !getIsWindowFocused?.());
         if (wasHandled()) return;
 
         if (event === 'workDone' && !workDoneElapsed) {
@@ -659,7 +661,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
           return;
         }
 
-        if (settings.notificationMode !== 'always' && getIsWindowFocused?.()) {
+        if (!nativeAllowed && !feishuCompletion) {
           return;
         }
 
@@ -721,7 +723,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
         }
         if (claim && !isClaimCurrent(readyTag, claim)) return;
 
-        if (settings.nativeNotificationsEnabled && !isPushOnly(payload)) {
+        if (nativeAllowed && settings.nativeNotificationsEnabled && !isPushOnly(payload)) {
           const notificationPayload = {
             title,
             body,
@@ -735,7 +737,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
           showInOpenClients(notificationPayload);
         }
 
-        await turnDecisions.push(payload, sessionId, spaceId, (deadlineAt) => fanoutPush(
+        if (nativeAllowed) await turnDecisions.push(payload, sessionId, spaceId, (deadlineAt) => fanoutPush(
           {
             title,
             body,
@@ -753,9 +755,8 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
           },
           { requireNoSse: true, deadlineAt },
         ));
-        if (!isPushOnly(payload)) sendToChannels({ kind: 'ready', title, body, tag: `ready-${sessionId}`, sessionId, directory: notificationDirectory, sessionName }, settings);
+        if (nativeAllowed && !isPushOnly(payload)) sendToChannels({ kind: 'ready', title, body, tag: `ready-${sessionId}`, sessionId, directory: notificationDirectory, sessionName }, settings);
 
-        const feishuCompletion = (await shouldSendFeishuCompletion?.(sessionId, notificationDirectory)) === true;
         if (feishuCompletion && sendFeishuCompletion) {
           void Promise.resolve(sendFeishuCompletion({
             title,
@@ -773,16 +774,15 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
         }
 
         const settings = await readSettingsFromDisk();
-        if (settings.notifyOnError === false) return;
+        const feishuError = (await shouldSendFeishuError?.(sessionId, notificationDirectory)) === true;
+        const nativeAllowed = settings.notifyOnError !== false
+          && (settings.notificationMode === 'always' || !getIsWindowFocused?.());
+        if (!nativeAllowed && !feishuError) return;
 
         const now = Date.now();
         const lastAt = lastErrorNotificationAt.get(sessionId) ?? 0;
         if (!isPushOnly(payload) && now - lastAt < PUSH_READY_COOLDOWN_MS) return;
         if (!isPushOnly(payload)) lastErrorNotificationAt.set(sessionId, now);
-
-        if (settings.notificationMode !== 'always' && getIsWindowFocused?.()) {
-          return;
-        }
 
         const errorTag = `error-${sessionId}`;
         const claim = pushesHere(spaceId, payload) ? await claimPushTag(errorTag, { sessionId, spaceId }) : undefined;
@@ -826,7 +826,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
         const replyTarget = await resolveReplyTarget(info, () => readTargetMetadata(sessionId, notificationDirectory, spaceId));
         if (claim && !isClaimCurrent(errorTag, claim)) return;
 
-        if (settings.nativeNotificationsEnabled && !isPushOnly(payload)) {
+        if (nativeAllowed && settings.nativeNotificationsEnabled && !isPushOnly(payload)) {
           const notificationPayload = {
             title,
             body,
@@ -840,7 +840,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
           showInOpenClients(notificationPayload);
         }
 
-        await turnDecisions.push(payload, sessionId, spaceId, (deadlineAt) => fanoutPush(
+        if (nativeAllowed) await turnDecisions.push(payload, sessionId, spaceId, (deadlineAt) => fanoutPush(
           {
             title,
             body,
@@ -857,9 +857,8 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
           },
           { requireNoSse: true, deadlineAt },
         ));
-        if (!isPushOnly(payload)) sendToChannels({ kind: 'error', title, body, tag: `error-${sessionId}`, sessionId, directory: notificationDirectory, sessionName }, settings);
+        if (nativeAllowed && !isPushOnly(payload)) sendToChannels({ kind: 'error', title, body, tag: `error-${sessionId}`, sessionId, directory: notificationDirectory, sessionName }, settings);
 
-        const feishuError = (await shouldSendFeishuError?.(sessionId, notificationDirectory)) === true;
         if (feishuError && sendFeishuError) {
           void Promise.resolve(sendFeishuError({
             title,
