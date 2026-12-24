@@ -9,6 +9,7 @@ import {
 } from './render.js';
 import type { DdRendered, DdQuestionItem, FeishuCard } from './render.js';
 import { isImagePath } from './image-path.js';
+import { resolveDdSession } from './session-target.js';
 import type { DdState, DdStore } from './store.js';
 import type { DdEnv, DdExecution, DdLogger, DdSessionSummary } from './execution.js';
 
@@ -173,18 +174,6 @@ interface DdTargetSession {
 
 type DdSessionHandler = (session: DdTargetSession, scope: DdScope) => Promise<unknown> | unknown;
 
-interface DdResolvedSession {
-  ok: true;
-  sessionId: string;
-  name?: string;
-  workspace?: string;
-}
-
-interface DdResolveError {
-  ok: false;
-  error: 'snapshot_missing' | 'no_default';
-}
-
 interface DdPendingQuestion {
   requestId: string;
   sessionId: string;
@@ -337,17 +326,6 @@ export const createDdRuntime = ({
 
   const discover = () => execution.discoverSessions();
 
-  const resolveSession = (index: number | null, openId: string, chatId: string): DdResolvedSession | DdResolveError => {
-    if (index !== null && index !== undefined) {
-      const snapshot = ddStore.snapshots.resolveIndex(openId, chatId, index);
-      if (!snapshot?.sessionId) return { ok: false, error: 'snapshot_missing' };
-      return { ok: true, sessionId: snapshot.sessionId, name: snapshot.name, workspace: snapshot.workspace };
-    }
-    const defaultId = ddStore.getDefault(openId, chatId);
-    if (!defaultId) return { ok: false, error: 'no_default' };
-    return { ok: true, sessionId: defaultId };
-  };
-
   const replyNeedsSelection = (incoming: DdIncoming) => sendRendered(incoming, renderText(
     '码多多控制器',
     '请先选择要控制的码多多：\n/dd ls\n/dd 1',
@@ -378,7 +356,7 @@ export const createDdRuntime = ({
     { select = false }: { select?: boolean } = {},
   ): Promise<unknown> => {
     const { openId, chatId } = scopeOf(incoming);
-    const resolved = resolveSession(index, openId, chatId);
+    const resolved = await resolveDdSession(ddStore, getSession, index, openId, chatId);
     if (!resolved.ok) {
       if (resolved.error === 'no_default') {
         await replyNeedsSelection(incoming);

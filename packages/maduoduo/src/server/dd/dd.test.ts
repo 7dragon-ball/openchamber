@@ -531,6 +531,38 @@ describe('dd runtime', () => {
     expect(execution.runTask.mock.calls[0][0]).toMatchObject({ sessionId: 'ses_1', text: '做个任务' });
   });
 
+  it('runs a default-session task in the session directory so permission polling sees its requests', async () => {
+    const getSession = mock(async (id: string) => ({ id, location: { directory: '/tmp/project' } }));
+    const { runtime, execution, ddStore, sent } = buildRuntime({ getSession });
+    ddStore.setDefault('ou_1', 'oc_1', 'ses_1');
+    runtime.saveConfig({ cardActionsEnabled: true });
+    execution.listPermissions.mockResolvedValue([{ id: 'per_1', sessionID: 'ses_1', permission: 'shell', patterns: ['ls'] }]);
+    execution.runTask.mockImplementation(async (args: { sessionId: string; directory?: string; permissions: (sid: string, replied: Set<string>) => Promise<boolean> }) => {
+      await args.permissions(args.sessionId, new Set());
+      return { ok: true, status: 'ok', finalText: '完成' };
+    });
+
+    await runtime.handleIncoming(incoming('/dd 做个任务'));
+
+    expect(execution.runTask.mock.calls[0][0]).toMatchObject({ sessionId: 'ses_1', directory: '/tmp/project' });
+    expect(execution.listPermissions).toHaveBeenCalledWith('/tmp/project');
+    expect(sent.some((entry) => entry.card?.header?.title?.content === '码多多权限审批')).toBe(true);
+  });
+
+  it('takes the default-session directory from the list snapshot without querying the session', async () => {
+    const getSession = mock(async () => null);
+    const { runtime, execution, ddStore } = buildRuntime({ getSession });
+    ddStore.setDefault('ou_1', 'oc_1', 'ses_1');
+    ddStore.snapshots.set('ou_1', 'oc_1', {
+      sessions: [{ index: 1, sessionId: 'ses_1', name: '任务一', workspace: '/tmp/snapshot' }],
+    });
+
+    await runtime.handleIncoming(incoming('/dd 做个任务'));
+
+    expect(execution.runTask.mock.calls[0][0]).toMatchObject({ sessionId: 'ses_1', directory: '/tmp/snapshot' });
+    expect(getSession).not.toHaveBeenCalled();
+  });
+
   it('forwards an agent question to Feishu and routes the answer back', async () => {
     const { runtime, execution, sent } = buildRuntime({ defaultModel: 'oc/default' });
     execution.listQuestions = mock(async () => ([{
