@@ -563,6 +563,28 @@ describe('dd runtime', () => {
     expect(getSession).not.toHaveBeenCalled();
   });
 
+  it('runs default-session pause, retry and report_progress in the session directory', async () => {
+    const getSession = mock(async (id: string) => ({ id, location: { directory: '/tmp/project' } }));
+    const { runtime, execution, ddStore } = buildRuntime({ getSession });
+    ddStore.setDefault('ou_1', 'oc_1', 'ses_1');
+    execution.sessionModel.mockResolvedValue('p/session');
+
+    for (const [index, command] of ['/dd pause', '/dd retry', '/dd report_progress'].entries()) {
+      await runtime.handleIncoming(incoming(command, { messageId: `m_ctrl_${index}` }));
+    }
+
+    expect(execution.sessionModel.mock.calls).toEqual([
+      ['ses_1', '/tmp/project'],
+      ['ses_1', '/tmp/project'],
+      ['ses_1', '/tmp/project'],
+    ]);
+    expect(execution.runTask.mock.calls.map((call) => call[0].directory)).toEqual([
+      '/tmp/project',
+      '/tmp/project',
+      '/tmp/project',
+    ]);
+  });
+
   it('forwards an agent question to Feishu and routes the answer back', async () => {
     const { runtime, execution, sent } = buildRuntime({ defaultModel: 'oc/default' });
     execution.listQuestions = mock(async () => ([{

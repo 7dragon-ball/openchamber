@@ -1026,11 +1026,11 @@ export const createDdRuntime = ({
       case 'retry':
       case 'pause':
       case 'report_progress':
-        return withDefaultSession(incoming, intent.index, async ({ sessionId }) => {
+        return withDefaultSession(incoming, intent.index, async ({ sessionId, workspace }) => {
           const text = intent.action === 'pause' ? '暂停'
             : intent.action === 'retry' ? '重试上一步'
               : '汇报进展';
-          return runTaskReply(incoming, sessionId, undefined, text, getModelOverride(openId, chatId, sessionId));
+          return runTaskReply(incoming, sessionId, workspace, text, getModelOverride(openId, chatId, sessionId));
         }, { select: true });
       case 'send': {
         const index = intent.index;
