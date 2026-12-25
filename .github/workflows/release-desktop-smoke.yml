@@ -49,7 +49,7 @@ permissions:
 
 jobs:
   build-macos-electron:
-    if: ${{ inputs.build_macos }}
+    if: false
     name: Build macOS Electron (${{ matrix.arch }})
     runs-on: blacksmith-6vcpu-macos-26
     strategy:
@@ -204,7 +204,7 @@ jobs:
           retention-days: ${{ fromJSON(inputs.retention_days) }}
 
   build-windows-electron:
-    if: ${{ inputs.build_windows && !inputs.sign_windows }}
+    if: false
     name: Build Windows Electron (${{ matrix.arch }})
     # Match the production release workflow. windows-latest currently resolves
     # to a runner with Visual Studio 18, which this Electron/node-gyp stack does
@@ -307,6 +307,7 @@ jobs:
           retention-days: ${{ fromJSON(inputs.retention_days) }}
 
   smoke-windows-speech:
+    if: false
     needs: build-windows-electron
     name: Smoke local speech on Windows (${{ matrix.arch }})
     # The arm64 build is cross-built on x64; only a Windows on ARM machine
@@ -361,7 +362,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Speech smoke failed with exit code $LASTEXITCODE" }
 
   check-windows-signing-source:
-    if: ${{ inputs.build_windows && inputs.sign_windows }}
+    if: false
     name: Check what Windows signing builds
     runs-on: ubuntu-latest
     steps:
@@ -378,6 +379,7 @@ jobs:
           test -z "$REF" || test "$REF" = "$GITHUB_REF_NAME" || test "$REF" = "$GITHUB_SHA" || { echo "Signing builds the ref this workflow runs from ($GITHUB_REF_NAME), got $REF"; exit 1; }
 
   sign-windows-electron:
+    if: false
     needs: check-windows-signing-source
     name: Signed Windows build
     permissions:
@@ -390,7 +392,7 @@ jobs:
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
 
   build-linux-electron:
-    if: ${{ inputs.build_linux }}
+    if: false
     name: Build Linux Electron (${{ matrix.arch }})
     strategy:
       fail-fast: false

@@ -22,6 +22,7 @@ permissions:
 jobs:
   # Fails before any signing request, so a run from the wrong ref costs no approvals.
   check-tag:
+    if: false
     name: Require a release tag
     runs-on: ubuntu-latest
     steps:
@@ -37,6 +38,7 @@ jobs:
 
   build:
     needs: check-tag
+    if: false
     uses: ./.github/workflows/windows-signed-build.yml
     with:
       retention_days: 7

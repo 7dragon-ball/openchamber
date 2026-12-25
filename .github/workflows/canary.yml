@@ -35,6 +35,7 @@ env:
 
 jobs:
   prepare:
+    if: false
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.decide.outputs.build }}
@@ -87,7 +88,7 @@ jobs:
 
   shared-web:
     needs: prepare
-    if: ${{ needs.prepare.outputs.build == 'true' }}
+    if: false
     uses: ./.github/workflows/build-shared-web.yml
     with:
       ref: ${{ needs.prepare.outputs.sha }}
@@ -95,7 +96,7 @@ jobs:
 
   build-macos:
     needs: prepare
-    if: ${{ needs.prepare.outputs.build == 'true' }}
+    if: false
     name: Build macOS (${{ matrix.arch }})
     runs-on: blacksmith-6vcpu-macos-26
     strategy:
@@ -238,7 +239,7 @@ jobs:
 
   build-windows:
     needs: [prepare, shared-web]
-    if: ${{ needs.prepare.outputs.build == 'true' }}
+    if: false
     name: Build Windows (${{ matrix.arch }})
     # windows-latest resolves to a runner with Visual Studio 18, which this
     # Electron/node-gyp stack does not detect correctly.
@@ -356,7 +357,7 @@ jobs:
 
   build-linux:
     needs: [prepare, shared-web]
-    if: ${{ needs.prepare.outputs.build == 'true' }}
+    if: false
     name: Build Linux (${{ matrix.arch }})
     strategy:
       fail-fast: true
@@ -503,7 +504,7 @@ jobs:
   # Canary channel (Settings → About in its browser page) reads that dist-tag.
   publish-npm:
     needs: prepare
-    if: ${{ needs.prepare.outputs.build == 'true' }}
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -575,7 +576,7 @@ jobs:
   # iOS goes to TestFlight. Both report the Canary version to the update check.
   build-android:
     needs: [prepare, shared-web]
-    if: ${{ needs.prepare.outputs.build == 'true' }}
+    if: false
     permissions:
       contents: write
     uses: ./.github/workflows/mobile-release.yml
@@ -596,7 +597,7 @@ jobs:
   # back the desktop and Android builds.
   build-ios:
     needs: prepare
-    if: ${{ needs.prepare.outputs.build == 'true' }}
+    if: false
     # GitHub checks every job of the called workflow against these, the
     # skipped Android one included.
     permissions:
@@ -616,6 +617,7 @@ jobs:
   # compares main against, so a build that did not reach npm is retried.
   publish:
     needs: [prepare, build-macos, build-windows, build-linux, build-android, publish-npm]
+    if: false
     runs-on: ubuntu-latest
     permissions:
       contents: write

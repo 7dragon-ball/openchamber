@@ -35,6 +35,7 @@ env:
 
 jobs:
   build-app:
+    if: false
     name: Build Windows app for signing (${{ matrix.arch }})
     # windows-latest currently resolves to a runner with Visual Studio 18,
     # which this Electron/node-gyp stack does not detect correctly.
@@ -136,6 +137,7 @@ jobs:
           overwrite: true
 
   sign-app:
+    if: false
     needs: build-app
     name: Sign Windows app executables
     runs-on: ubuntu-latest
@@ -181,6 +183,7 @@ jobs:
           overwrite: true
 
   build-installer:
+    if: false
     needs: sign-app
     name: Build signed Windows installer (${{ matrix.arch }})
     runs-on: windows-2022
@@ -231,6 +234,7 @@ jobs:
           overwrite: true
 
   sign-installer:
+    if: false
     needs: [build-app, build-installer]
     name: Sign Windows installers
     runs-on: ubuntu-latest
