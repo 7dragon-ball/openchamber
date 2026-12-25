@@ -13,7 +13,7 @@ import { sealPushContent } from './push-seal.js';
  * agent and model from the start, a user abort announces nothing, and an
  * active goal (which lives in OpenChamber's own metadata) silences the push.
  */
-const makeRuntime = ({ metadata = {}, settings = {}, isInAutoReview, isAnyUiVisible, isAnyInteractiveClientVisible = () => true } = {}) => {
+const makeRuntime = ({ metadata = {}, settings = {}, isInAutoReview, isAnyUiVisible, isAnyInteractiveClientVisible = () => true, shouldSendFeishuCompletion, sendFeishuCompletion, shouldSendFeishuError, sendFeishuError } = {}) => {
   const emitDesktopNotification = vi.fn(() => true);
   const broadcastUiNotification = vi.fn();
   const sendApnsToAllUiSessions = vi.fn(async () => undefined);
@@ -35,6 +35,10 @@ const makeRuntime = ({ metadata = {}, settings = {}, isInAutoReview, isAnyUiVisi
     getOpenCodeAuthHeaders: () => ({}),
     readSessionMetadata: async () => metadata,
     isInAutoReview,
+    shouldSendFeishuCompletion,
+    sendFeishuCompletion,
+    shouldSendFeishuError,
+    sendFeishuError,
   });
   return { runtime, emitDesktopNotification, broadcastUiNotification, sendApnsToAllUiSessions };
 };
@@ -1496,4 +1500,46 @@ describe('clearing a pushed notification once its cause is handled', () => {
     await runtime.maybeSendPushForTrigger(turnEnded('ses_1'));
     vi.unstubAllGlobals();
   };
+});
+
+describe('feishu session reminders beside native notification toggles', () => {
+  it('delivers the completion card while desktop completion notifications are off', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const sendFeishuCompletion = vi.fn(async () => undefined);
+    const { runtime, emitDesktopNotification, sendApnsToAllUiSessions } = makeRuntime({
+      settings: { notifyOnCompletion: false, nativeNotificationsEnabled: false },
+      shouldSendFeishuCompletion: async () => true,
+      sendFeishuCompletion,
+    });
+
+    await runtime.maybeSendPushForTrigger(stepStarted('ses_feishu_1', 'msg_feishu_1'));
+    await runtime.maybeSendPushForTrigger(turnEnded('ses_feishu_1'));
+
+    expect(sendFeishuCompletion).toHaveBeenCalledTimes(1);
+    expect(sendFeishuCompletion.mock.calls[0][0]).toMatchObject({ sessionId: 'ses_feishu_1' });
+    expect(emitDesktopNotification).not.toHaveBeenCalled();
+    expect(sendApnsToAllUiSessions).not.toHaveBeenCalled();
+  });
+
+  it('delivers the error card while desktop error notifications are off', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const sendFeishuError = vi.fn(async () => undefined);
+    const { runtime, emitDesktopNotification } = makeRuntime({
+      settings: { notifyOnError: false, nativeNotificationsEnabled: false },
+      shouldSendFeishuError: async () => true,
+      sendFeishuError,
+    });
+    const failed = translateWireEvent({
+      type: 'session.step.failed',
+      id: 'evt_feishu_err',
+      created: 3,
+      data: { sessionID: 'ses_feishu_2', assistantMessageID: 'msg_feishu_2', error: { type: 'provider.transport', message: 'Timed out' } },
+    })[0];
+
+    await runtime.maybeSendPushForTrigger(failed);
+
+    expect(sendFeishuError).toHaveBeenCalledTimes(1);
+    expect(sendFeishuError.mock.calls[0][0]).toMatchObject({ sessionId: 'ses_feishu_2' });
+    expect(emitDesktopNotification).not.toHaveBeenCalled();
+  });
 });

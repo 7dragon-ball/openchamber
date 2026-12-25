@@ -6,6 +6,7 @@ type OpenChamberMetadata = {
   kind?: 'review';
   originalSessionID?: string;
   reviewSessionID?: string;
+  feishuReminder?: boolean;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -32,6 +33,23 @@ export const getOriginalSessionID = (session: Pick<Session, 'metadata'> | null |
 
 export const isReviewSession = (session: Pick<Session, 'metadata'> | null | undefined): boolean =>
   getOpenChamberMetadata(getSessionMetadata(session)).kind === 'review' && Boolean(getOriginalSessionID(session));
+
+export const getFeishuReminder = (session: Pick<Session, 'metadata'> | null | undefined): boolean =>
+  getOpenChamberMetadata(getSessionMetadata(session)).feishuReminder === true;
+
+export const withFeishuReminder = (
+  metadata: SessionMetadataRecord,
+  enabled: boolean,
+): SessionMetadataRecord => {
+  const current = getOpenChamberMetadata(metadata);
+  return {
+    ...metadata,
+    openchamber: {
+      ...current,
+      feishuReminder: enabled,
+    },
+  };
+};
 
 export const withReviewSessionLink = (
   metadata: SessionMetadataRecord,
