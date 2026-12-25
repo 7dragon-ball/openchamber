@@ -104,6 +104,8 @@ stores own durable state and shared caches.
   item instead of unmounting it, so Back returns to the item list where it was.
 - Settings links and search open the owning page before revealing an item. The
   reveal retries for a bounded number of frames because detail pages load late.
+- Settings navigation and Settings search omit the pages `isSettingsPageHidden`
+  names, and links that open a page by slug still reach it.
 - Tracker lookup accepts only the linked item. When issue and change-request
   numbers share a namespace, a missing issue can resolve as a change request;
   remembering the missing issue prevents background refreshes swapping the item.

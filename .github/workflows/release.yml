@@ -37,6 +37,7 @@ permissions:
 
 jobs:
   create-release:
+    if: false
     runs-on: ubuntu-latest
     outputs:
       release_id: ${{ steps.create_release.outputs.id }}
@@ -105,7 +106,7 @@ jobs:
 
   publish-npm:
     needs: create-release
-    if: ${{ github.event.inputs.finish_published_release != 'true' && github.event.inputs.skip_npm != 'true' }}
+    if: false
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -165,7 +166,7 @@ jobs:
 
   shared-web:
     needs: create-release
-    if: ${{ github.event.inputs.finish_published_release != 'true' }}
+    if: false
     permissions:
       contents: read
     uses: ./.github/workflows/build-shared-web.yml
@@ -174,6 +175,7 @@ jobs:
 
   build-desktop-electron-macos:
     needs: create-release
+    if: false
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -361,7 +363,7 @@ jobs:
 
   build-desktop-electron-windows:
     needs: [create-release, shared-web]
-    if: ${{ github.event.inputs.finish_published_release != 'true' }}
+    if: false
     # windows-latest currently resolves to a runner with Visual Studio 18,
     # which this electron/node-gyp stack does not detect correctly.
     runs-on: windows-2022
@@ -489,7 +491,7 @@ jobs:
 
   build-desktop-electron-linux:
     needs: [create-release, shared-web]
-    if: ${{ github.event.inputs.finish_published_release != 'true' }}
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -653,7 +655,7 @@ jobs:
 
   publish-electron-linux:
     needs: [create-release, build-desktop-electron-linux]
-    if: ${{ github.event.inputs.dry_run != 'true' }}
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -725,7 +727,7 @@ jobs:
 
   combine-electron-manifests:
     needs: [create-release, build-desktop-electron-macos, build-desktop-electron-windows]
-    if: ${{ !cancelled() && github.event.inputs.dry_run != 'true' && needs.create-release.result == 'success' }}
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -766,7 +768,7 @@ jobs:
   finalize-release:
     needs: [create-release, shared-web, build-desktop-electron-macos, build-desktop-electron-windows, build-desktop-electron-linux, publish-electron-linux, publish-npm, combine-electron-manifests]
     # Jobs a finishing run skips count as done; any failure still stops the release.
-    if: ${{ !cancelled() && !failure() && github.event.inputs.dry_run != 'true' }}
+    if: false
     runs-on: ubuntu-latest
     outputs:
       # The steps after publishing (Discord, website) can fail on their own;
@@ -994,7 +996,7 @@ jobs:
   # public. A failed image build does not hold back the release.
   build-container-image:
     needs: create-release
-    if: ${{ github.repository == 'openchamber/openchamber' && github.event.inputs.finish_published_release != 'true' }}
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -1068,7 +1070,7 @@ jobs:
   # a pre-release version never moves it.
   publish-container-image:
     needs: [create-release, build-container-image, finalize-release]
-    if: ${{ !cancelled() && github.repository == 'openchamber/openchamber' && github.event.inputs.dry_run != 'true' && needs.build-container-image.result == 'success' && needs.finalize-release.outputs.published == 'success' }}
+    if: false
     runs-on: ubuntu-latest
     permissions:
       contents: read

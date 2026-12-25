@@ -2,6 +2,7 @@ import type { SidebarSection } from '@/constants/sidebar';
 import type { IconName } from '@/components/icon/icons';
 import { isIsolatedSpacesPageVisible } from '@/lib/spaces/release';
 import { isCustomerModeBuild } from '@maduoduo/ui/build-profile';
+import { HIDDEN_SETTINGS_PAGES } from '@maduoduo/ui/settings/hidden-settings-pages';
 
 export type SettingsPageSlug =
   | 'home'
@@ -285,6 +286,10 @@ const LEGACY_SIDEBAR_SECTION_TO_SETTINGS_SLUG: Record<SidebarSection, SettingsPa
 export function getSettingsPageMeta(slug: string): SettingsPageMeta | null {
   const normalized = slug.trim().toLowerCase();
   return (SETTINGS_PAGE_METADATA as readonly SettingsPageMeta[]).find((page) => page.slug === normalized) ?? null;
+}
+
+export function isSettingsPageHidden(slug: SettingsPageSlug): boolean {
+  return HIDDEN_SETTINGS_PAGES.has(slug);
 }
 
 export function resolveSettingsSlug(value: string | null | undefined): SettingsPageSlug {

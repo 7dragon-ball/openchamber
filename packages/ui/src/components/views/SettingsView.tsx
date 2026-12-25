@@ -74,15 +74,13 @@ import { Icon } from "@/components/icon/Icon";
 import { McpIcon } from '@/components/icons/McpIcon';
 import { settingsPageTitleKey } from '@/lib/settings/pageTitle';
 import {
-  SETTINGS_PAGE_METADATA,
   getSettingsNavIcon,
   getSettingsPageMeta,
   resolveSettingsSlug,
   type SettingsPageSlug,
-  type SettingsRuntimeContext,
-  type SettingsPageMeta,
 } from '@/lib/settings/metadata';
 import { buildSettingsSearchResults, type SettingsSearchResult } from '@/lib/settings/search';
+import { filterVisibleSettingsPages, isSettingsPageAvailable } from './settingsVisiblePages';
 import { findSettingsSearchAnchor } from '@/lib/settings/search-notifications';
 import { useTrackerDescriptors } from '@/lib/trackers/registry';
 import { useSourceControlProviders } from '@/lib/source-control/providers/registry';
@@ -143,10 +141,6 @@ const pageOrder: SettingsPageSlug[] = [
 ];
 
 const NAV_GROUP_ORDER = ['general', 'projects', 'opencode', 'content'] as const;
-
-function isPageAvailable(page: SettingsPageMeta, ctx: SettingsRuntimeContext): boolean {
-  return page.isAvailable?.(ctx) ?? true;
-}
 
 function nextUniqueName(baseName: string, existingNames: Iterable<string>): string {
   const existing = new Set(existingNames);
@@ -212,15 +206,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
   const overviewFeatureAvailable = useUIStore((state) => state.overviewFeatureAvailable);
   const runtimeCtx = useSettingsRuntimeContext(isDesktopApp, isMobile);
 
-  const visiblePages = React.useMemo(() => {
-    const allowedPages = visiblePageSlugs ? new Set<SettingsPageSlug>(visiblePageSlugs) : null;
-    return SETTINGS_PAGE_METADATA
-      .filter((page) => page.slug !== 'home')
-      .filter((page) => !allowedPages || allowedPages.has(page.slug))
-      .filter((page) => isPageAvailable(page, runtimeCtx))
-      .filter((page) => !(runtimeCtx.isVSCode && page.slug === 'projects'))
-      .filter((page) => !(isMobile && page.slug === 'shortcuts'));
-  }, [runtimeCtx, isMobile, visiblePageSlugs]);
+  const visiblePages = React.useMemo(
+    () => filterVisibleSettingsPages({ runtimeCtx, isMobile, visiblePageSlugs }),
+    [runtimeCtx, isMobile, visiblePageSlugs],
+  );
 
   const sortedFilteredPages = React.useMemo(() => {
     const rank = new Map<SettingsPageSlug, number>(pageOrder.map((s, i) => [s, i]));
@@ -321,17 +310,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
 
   const trackers = useTrackerDescriptors();
   const sourceControlProviders = useSourceControlProviders();
+  const searchablePageSlugs = React.useMemo(() => visiblePages.map((page) => page.slug), [visiblePages]);
   const settingsSearchResults = React.useMemo(() => {
     return buildSettingsSearchResults({
       query: settingsSearchQuery,
       runtimeCtx: searchAvailabilityCtx,
-      visiblePageSlugs,
+      visiblePageSlugs: searchablePageSlugs,
       t,
       getPageTitle,
       trackers,
       sourceControlProviders,
     });
-  }, [getPageTitle, searchAvailabilityCtx, settingsSearchQuery, sourceControlProviders, t, trackers, visiblePageSlugs]);
+  }, [getPageTitle, searchAvailabilityCtx, searchablePageSlugs, settingsSearchQuery, sourceControlProviders, t, trackers]);
 
   const prepareSettingsSearchTarget = React.useCallback((result: SettingsSearchResult): string => {
     if (result.id.startsWith('agents.')) {
@@ -567,7 +557,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
 
   const renderPageContent = React.useCallback((slug: SettingsPageSlug) => {
     const meta = getSettingsPageMeta(slug);
-    if (meta && !isPageAvailable(meta, runtimeCtx)) {
+    if (meta && !isSettingsPageAvailable(meta, runtimeCtx)) {
       return renderUnavailable();
     }
 
