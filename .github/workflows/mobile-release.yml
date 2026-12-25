@@ -94,6 +94,7 @@ env:
 
 jobs:
   resolve-version:
+    if: false
     name: Resolve mobile version
     runs-on: ubuntu-latest
     outputs:
@@ -136,7 +137,7 @@ jobs:
 
   android-release:
     name: Android signed release
-    if: inputs.build_android
+    if: false
     runs-on: blacksmith-4vcpu-ubuntu-2404
     needs: resolve-version
     permissions:
@@ -241,7 +242,7 @@ jobs:
 
   ios-testflight:
     name: iOS TestFlight upload
-    if: inputs.build_ios
+    if: false
     # The macOS 27 image is the one with a final Xcode 27.1; the iPhone Duo
     # simulator needs iOS 27.1, and so does its full-screen support.
     runs-on: blacksmith-6vcpu-macos-27

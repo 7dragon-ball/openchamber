@@ -19,6 +19,7 @@ permissions:
 
 jobs:
   build:
+    if: false
     runs-on: ${{ github.repository == 'openchamber/openchamber' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     outputs:
       artifact_id: ${{ steps.upload.outputs.artifact-id }}

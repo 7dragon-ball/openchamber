@@ -9,6 +9,7 @@ concurrency:
 
 jobs:
   android-debug:
+    if: false
     name: Android debug APK
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
@@ -42,6 +43,7 @@ jobs:
           if-no-files-found: error
 
   ios-simulator:
+    if: false
     name: iOS simulator app
     runs-on: blacksmith-6vcpu-macos-15
     steps:
