@@ -1,3 +1,5 @@
+import { pinEnglishLocale } from '@/lib/i18n/test-support/englishLocale';
+pinEnglishLocale();
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';
@@ -31,19 +33,35 @@ for (const [folder, names] of [
 mock.module('@/components/sections/plugins', () => ({ PluginsPage: () => null }));
 
 import { I18nProvider } from '@/lib/i18n';
-import { useConfigStore } from '@/stores/useConfigStore';
 const { SettingsView } = await import('./SettingsView');
 
-describe('SettingsView voice search availability', () => {
+const HIDDEN_PAGE_TITLES = [
+  'Projects',
+  'Machines',
+  'Usage',
+  'Agents',
+  'Commands',
+  'Plugins',
+  'Skills catalog',
+  'Git',
+  'Chat',
+  'Sessions',
+  'Magic prompts',
+  'Snippets',
+  'Notifications',
+  'About',
+  'Voice',
+  'External tunnel',
+];
+
+describe('SettingsView settings navigation', () => {
   let windowInstance: Window;
   let host: HTMLDivElement;
   let root: Root;
   let descriptors: Map<string, PropertyDescriptor | undefined>;
-  let initialConfig: ReturnType<typeof useConfigStore.getState>;
 
   beforeEach(async () => {
     windowInstance = new Window();
-    initialConfig = useConfigStore.getState();
     const globals = {
       window: windowInstance,
       document: windowInstance.document,
@@ -72,7 +90,6 @@ describe('SettingsView voice search availability', () => {
     try {
       await act(async () => root.unmount());
     } finally {
-      useConfigStore.setState(initialConfig);
       windowInstance.close();
       for (const [name, descriptor] of descriptors) {
         if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -81,40 +98,21 @@ describe('SettingsView voice search availability', () => {
     }
   });
 
-  for (const runtime of ['web', 'desktop']) {
-    test(`updates endpoint results on ${runtime} without changing the query`, async () => {
-      if (runtime === 'desktop') {
-        Object.assign(windowInstance, { __OPENCHAMBER_ELECTRON__: { runtime: 'electron' } });
-      }
-      useConfigStore.setState({
-        voiceProvider: 'openai-compatible', sttProvider: 'openai-compatible',
-        showMessageTTSButtons: true, autoReadAloudEnabled: false, dictationEnabled: true,
-      });
-      await act(async () => root.render(<I18nProvider><SettingsView visiblePageSlugs={['voice']} /></I18nProvider>));
-      const input = host.querySelector<HTMLInputElement>('[data-settings-search]')!;
-      await act(async () => {
-        Object.getOwnPropertyDescriptor(windowInstance.HTMLInputElement.prototype, 'value')!.set!.call(input, 'endpoint path');
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-      const endpointResults = () => Array.from(host.querySelectorAll('button')).filter((button) => button.textContent?.includes('Endpoint path'));
-      expect(endpointResults()).toHaveLength(2);
-      await act(async () => { useConfigStore.setState({ showMessageTTSButtons: false }); });
-      expect(endpointResults()).toHaveLength(1);
-      await act(async () => { useConfigStore.setState({ autoReadAloudEnabled: true }); });
-      expect(endpointResults()).toHaveLength(2);
-      await act(async () => { useConfigStore.setState({ voiceProvider: 'local' }); });
-      expect(endpointResults()).toHaveLength(1);
-      await act(async () => { useConfigStore.setState({ dictationEnabled: false }); });
-      expect(endpointResults()).toHaveLength(0);
-      await act(async () => { useConfigStore.setState({ dictationEnabled: true }); });
-      expect(endpointResults()).toHaveLength(1);
-      await act(async () => { useConfigStore.setState({ sttProvider: 'local' }); });
-      expect(endpointResults()).toHaveLength(0);
-      await act(async () => { useConfigStore.setState({ voiceProvider: 'openai-compatible', sttProvider: 'openai-compatible' }); });
-      expect(endpointResults()).toHaveLength(2);
-      expect(input.value).toBe('endpoint path');
+  test('leaves product-hidden pages out of navigation and search', async () => {
+    await act(async () => root.render(<I18nProvider><SettingsView /></I18nProvider>));
+    const buttonLabels = () => Array.from(host.querySelectorAll('button')).map((button) => button.textContent?.trim() ?? '');
+    for (const title of HIDDEN_PAGE_TITLES) {
+      expect(buttonLabels()).not.toContain(title);
+    }
+    expect(buttonLabels()).toContain('MCP');
+
+    const input = host.querySelector<HTMLInputElement>('[data-settings-search]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(windowInstance.HTMLInputElement.prototype, 'value')!.set!.call(input, 'endpoint path');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
     });
-  }
+    expect(buttonLabels().filter((label) => label.includes('Endpoint path'))).toHaveLength(0);
+  });
 
   test('creating an MCP server from search uses automatic protocol negotiation', async () => {
     const { useMcpConfigStore } = await import('@/stores/useMcpConfigStore');

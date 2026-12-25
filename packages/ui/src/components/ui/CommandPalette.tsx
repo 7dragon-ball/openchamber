@@ -57,7 +57,7 @@ import { canUseElectronDesktopIPC, getMiniChatRuntimeArgs, invokeDesktop, isDesk
 import { SETTINGS_PAGE_METADATA } from '@/lib/settings/metadata';
 
 const EMPTY_PINNED_SESSION_IDS = new Set<string>();
-import { getSettingsNavIcon } from '@/lib/settings/metadata';
+import { getSettingsNavIcon, isSettingsPageHidden } from '@/lib/settings/metadata';
 import { Icon } from "@/components/icon/Icon";
 import { McpIcon } from '@/components/icons/McpIcon';
 import { ArrowsMerge } from '@/components/icons/ArrowsMerge';
@@ -565,7 +565,7 @@ export const CommandPalette: React.FC = () => {
 
   const settingsEntries = React.useMemo<CommandEntry[]>(() => {
     return SETTINGS_PAGE_METADATA
-      .filter((page) => page.slug !== 'home' && (page.isAvailable?.(settingsRuntimeCtx) ?? true))
+      .filter((page) => page.slug !== 'home' && !isSettingsPageHidden(page.slug) && (page.isAvailable?.(settingsRuntimeCtx) ?? true))
       .map((page) => {
         const iconName = getSettingsNavIcon(page.slug) ?? 'settings-3';
         const keywords = (page.keywords ?? []).join(' ');
