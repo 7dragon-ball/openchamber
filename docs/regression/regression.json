@@ -186,8 +186,8 @@
       "kind": "removed",
       "commits": ["530b0d192", "1153102ba", "1411d2a70", "d742d65ca", "f55cc0fd6", "8ba0509d9", "5bcb00fdc", "62ebde311", "7b4d3a15f"],
       "behavior": "1.0 设置页隐藏 14 个上游页面（项目、远程实例、用量、Agents、Commands、Plugins、Skills 目录、Git、Chat、Sessions、Magic Prompts、Snippets、Notifications、About），移除语音与隧道页、设置内搜索框，并移除侧栏头部部分按钮",
-      "status": "missing",
-      "evidence": "2.0 设置页仍显示上游全部页面与搜索框，未迁移 1.0 的精简",
+      "status": "differs",
+      "evidence": "2.0 main fb94151b09 已隐藏 16 个设置页入口（packages/maduoduo/src/ui/settings/hidden-settings-pages.ts）；设置内搜索框与侧栏头部按钮精简未迁移",
       "cases": ["T034"]
     },
     {
@@ -820,10 +820,10 @@
       "feature": "F019",
       "title": "设置页隐藏入口与移除设置搜索",
       "steps": ["打开设置页", "检查导航列表与首页", "检查是否存在设置内搜索框"],
-      "expected": "只显示 1.0 保留的设置页，隐藏的 14 个页面不出现，无设置搜索框",
+      "expected": "只显示 1.0 保留的设置页，隐藏的 16 个页面不出现，无设置搜索框",
       "execution": "pending",
       "location": "",
-      "reason": "2.0 设置页仍显示上游全部入口与搜索框，1.0 的精简未迁移",
+      "reason": "设置页入口已隐藏（fb94151b09），设置内搜索框与侧栏头部按钮尚未精简",
       "frequency": ""
     },
     {
