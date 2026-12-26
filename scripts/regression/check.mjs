@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import path, { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import process from "node:process"
 
@@ -119,9 +119,14 @@ export const findProblems = (regression, lookups) => {
   return problems
 }
 
+export const isInsideRoot = (root, candidate, pathApi = path) => {
+  const inside = pathApi.relative(root, candidate)
+  return inside.length > 0 && !inside.startsWith("..") && !pathApi.isAbsolute(inside)
+}
+
 const repoFileExists = (relativePath) => {
   const full = resolve(REPO_ROOT, relativePath)
-  if (!full.startsWith(`${REPO_ROOT}/`)) return false
+  if (!isInsideRoot(REPO_ROOT, full)) return false
   return existsSync(full) && statSync(full).isFile()
 }
 

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
+import { win32 } from "node:path"
 import { test } from "node:test"
 
-import { findProblems } from "./check.mjs"
+import { findProblems, isInsideRoot } from "./check.mjs"
 import { renderReport } from "./report.mjs"
 
 const validRegression = () => ({
@@ -93,6 +94,18 @@ test("duplicate ids and unknown enums are reported", () => {
   const problems = findProblems(regression, lookups())
   assert.ok(problems.some((problem) => problem.includes("功能编号重复：F001")))
   assert.ok(problems.some((problem) => problem.includes("kind 必须是")))
+})
+
+test("a windows path inside the root counts as inside", () => {
+  const root = "C:\\repo"
+  const full = win32.resolve(root, "packages\\maduoduo\\src\\shared\\brand.test.ts")
+  assert.equal(isInsideRoot(root, full, win32), true)
+})
+
+test("a windows path outside the root is rejected", () => {
+  const root = "C:\\repo"
+  assert.equal(isInsideRoot(root, "C:\\repo\\..\\other\\file.ts", win32), false)
+  assert.equal(isInsideRoot(root, "D:\\repo\\file.ts", win32), false)
 })
 
 test("the report lists every feature and case with its automation state", () => {
