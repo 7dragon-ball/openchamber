@@ -10,13 +10,13 @@ const LEGACY_DRAFT_KEY_PREFIX = 'openchamber_chat_input_draft_';
 const LEGACY_MENTIONS_KEY_PREFIX = 'openchamber_chat_confirmed_mentions_';
 const LEGACY_NEW_SESSION_ID = 'new';
 
-export type LegacyDraftMigrationResolvers = {
+type LegacyDraftMigrationResolvers = {
   getRuntimeKey: () => string;
   getCurrentDirectory: () => string | null;
   getSessionDirectory: (sessionId: string) => string | null;
 };
 
-export type LegacyDraftMigrationResult = {
+type LegacyDraftMigrationResult = {
   migratedCount: number;
   keptCount: number;
 };

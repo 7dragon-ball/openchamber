@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { createDeferredSafeJSONStorage } from '@/stores/utils/safeStorage';
 
-export type ComposerStatsMode = 'detailed' | 'compact';
+type ComposerStatsMode = 'detailed' | 'compact';
 
 type ComposerStatsPrefsState = {
     /** 状态栏展示模式：detailed（默认）/ compact（仅速度与命中率） */

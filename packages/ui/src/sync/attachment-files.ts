@@ -1,7 +1,7 @@
 import { INLINE_TEXT_DEFAULT_CHARS, readPublishedSessionContext, resolveInlineTextBudgetChars } from "@/lib/inlineTextBudget"
 import type { ChatDraftIdentity } from "@/lib/chatDraftPersistence"
 
-export type ExtractBudgetOptions = { textBudgetChars?: number }
+type ExtractBudgetOptions = { textBudgetChars?: number }
 
 type OpenCodeAttachmentMimeType =
   | "image/png"

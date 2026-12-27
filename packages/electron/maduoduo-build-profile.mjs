@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const MADUODUO_BUILD_PROFILE_IDS = ['internal', 'customer', 'channel'];
+const MADUODUO_BUILD_PROFILE_IDS = ['internal', 'customer', 'channel'];
 
 export const DEFAULT_MADUODUO_BUILD_PROFILE_ID = 'internal';
 

@@ -14,12 +14,12 @@ export const TEXT_BUDGET_FLOOR_CHARS = 4_000
 // compaction cannot strip text, so a message whose inline text alone exceeds
 // the model context can never be compacted — the budget must stay well below
 // the model limit.
-export const INLINE_TEXT_CONTEXT_FRACTION = 0.4
+const INLINE_TEXT_CONTEXT_FRACTION = 0.4
 // History + new inline text together must stay under this fraction of the
 // context window so a compaction pass (which reads the whole history) still
 // fits below the usable limit.
-export const INLINE_TEXT_HEADROOM_FRACTION = 0.8
-export const CHARS_PER_TOKEN_ESTIMATE = 4
+const INLINE_TEXT_HEADROOM_FRACTION = 0.8
+const CHARS_PER_TOKEN_ESTIMATE = 4
 // Fallback budget when the model's context limit is unknown (custom providers
 // without limit metadata): deliberately small so a single message cannot
 // overflow an unknown, possibly small context window.
