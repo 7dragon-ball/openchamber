@@ -2,26 +2,22 @@ import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 
-import { textOutputs } from './generate.mjs';
+import { FORK_BRAND_OVERRIDES, textOutputs } from './generate.mjs';
 import { PIXEL_CUBES, encodeIco, pixelCube } from './raster.mjs';
-
-const FORK_BRAND_ASSETS = new Set([
-  'packages/electron/resources/icons/AppIcon.icon/icon.json',
-  'packages/electron/resources/icons/icon-win.svg',
-  'packages/electron/resources/icons/app-icon.svg',
-  'packages/electron/resources/icons/tray/tray-glyph.svg',
-  'packages/web/public/favicon.svg',
-  'packages/web/public/apple-touch-icon.svg',
-  'packages/web/public/logo-dark-512x512.svg',
-  'packages/web/public/logo-light-512x512.svg',
-]);
 
 test('every generated text file matches scripts/brand', () => {
   const stale = [...textOutputs()]
-    .filter(([path]) => !FORK_BRAND_ASSETS.has(relative(process.cwd(), path).replaceAll('\\', '/')))
     .filter(([path, text]) => !existsSync(path) || readFileSync(path, 'utf8') !== text)
     .map(([path]) => relative(process.cwd(), path));
   expect(stale).toEqual([]);
+});
+
+test('fork brand overrides stay in place and are skipped by the generator', () => {
+  const generated = new Set([...textOutputs()].map(([path]) => path));
+  for (const file of FORK_BRAND_OVERRIDES) {
+    expect(existsSync(file)).toBe(true);
+    expect(generated.has(file)).toBe(false);
+  }
 });
 
 test('the pixel cube has no anti-aliasing: every pixel is opaque or empty', () => {

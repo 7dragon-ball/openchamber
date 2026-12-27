@@ -67,6 +67,17 @@ const INLINE_LOGO_FILES = [
   'packages/web/server/lib/server-frame/static-routes-runtime.ts',
 ];
 
+const FORK_BRAND_OVERRIDES = new Set([
+  'packages/electron/resources/icons/AppIcon.icon/icon.json',
+  'packages/electron/resources/icons/icon-win.svg',
+  'packages/electron/resources/icons/app-icon.svg',
+  'packages/electron/resources/icons/tray/tray-glyph.svg',
+  'packages/web/public/favicon.svg',
+  'packages/web/public/apple-touch-icon.svg',
+  'packages/web/public/logo-dark-512x512.svg',
+  'packages/web/public/logo-light-512x512.svg',
+].map((file) => at(file)));
+
 const replaceMarked = (source, file, markup) => {
   const start = source.indexOf(FLAT_MARK_START);
   const end = source.indexOf(FLAT_MARK_END);
@@ -189,6 +200,7 @@ const textOutputs = () => {
     const path = at(file);
     files.set(path, replaceMarked(readFileSync(path, 'utf8'), file, flatLogoInlineMarkup()));
   }
+  for (const file of FORK_BRAND_OVERRIDES) files.delete(file);
   return files;
 };
 
@@ -379,7 +391,7 @@ const macDevDockIcon = async () => {
   }
 };
 
-export { textOutputs };
+export { FORK_BRAND_OVERRIDES, textOutputs };
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--check')) check();
