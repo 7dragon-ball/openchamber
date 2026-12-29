@@ -18,13 +18,13 @@ export type SessionErrorRecord = OpenCodeErrorSummary & {
 
 export function summarizeOpenCodeError(error: StructuredError | null | undefined): OpenCodeErrorSummary {
   if (!error) return { name: null, message: null }
-  const name = error.type.trim() ? error.type.trim() : null
-  const message = error.message.trim()
+  const name = error.type?.trim() || null
+  const message = error.message?.trim() ?? ''
   return { name, message: message ? message.slice(0, MAX_MESSAGE_LENGTH) : null }
 }
 
 export function responseBodyOf(error: StructuredError | null | undefined): string | null {
-  const body = error?.response?.body.trim()
+  const body = error?.response?.body?.trim()
   return body ? body.slice(0, MAX_RESPONSE_BODY_LENGTH) : null
 }
 

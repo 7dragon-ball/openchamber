@@ -45,8 +45,8 @@ export const listSelectableUnits = (records: ChatMessageEntry[]): SelectableUnit
             key: messageSelectionKey('answer', turn.turnId),
             messageId: last.info.id,
             segments,
-            providerID: info?.providerID.trim() || null,
-            modelID: info?.modelID.trim() || null,
+            providerID: info?.providerID?.trim() || null,
+            modelID: info?.modelID?.trim() || null,
         });
     }
     return units;

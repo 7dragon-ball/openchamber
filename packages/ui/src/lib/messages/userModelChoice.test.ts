@@ -112,4 +112,15 @@ describe('extractAssistantModelChoice', () => {
   test('ignores non-assistant messages', () => {
     expect(extractAssistantModelChoice(userMessage('u1'))).toBeNull()
   })
+
+  test('tolerates an assistant message without agent or model fields', () => {
+    const minimal: Message = JSON.parse('{"id":"a1","sessionID":"ses_1","role":"assistant","time":{"created":2}}')
+    expect(extractAssistantModelChoice(minimal)).toEqual({
+      id: 'a1',
+      agent: undefined,
+      providerID: undefined,
+      modelID: undefined,
+      variant: undefined,
+    })
+  })
 })

@@ -30,6 +30,10 @@ describe('responseBodyOf', () => {
     expect(responseBodyOf({ type: 'provider.api', message: 'Bad request', response: { body: '  ' } })).toBeNull();
     expect(responseBodyOf(null)).toBeNull();
   });
+
+  test('tolerates a response object without a body', () => {
+    expect(responseBodyOf(JSON.parse('{"type":"provider.api","message":"Bad request","response":{}}'))).toBeNull();
+  });
 });
 
 describe('recordSessionError', () => {
