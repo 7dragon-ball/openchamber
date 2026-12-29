@@ -7,14 +7,16 @@ import {
 } from './executionMeta'
 
 describe('executionForkInstructionsForLocale', () => {
-  test('uses Chinese handover instructions for Chinese locales', () => {
-    for (const locale of ['zh-CN', 'zh-TW']) {
-      const instructions = executionForkInstructionsForLocale(locale)
-      expect(instructions.default).not.toBe(EXECUTION_FORK_DEFAULT_INSTRUCTIONS)
-      expect(instructions.goal).not.toBe(EXECUTION_FORK_GOAL_INSTRUCTIONS)
-      expect(instructions.default.startsWith('请根据')).toBe(true)
-      expect(instructions.goal.startsWith('我分享的消息')).toBe(true)
-    }
+  test('uses Simplified Chinese handover instructions for zh-CN', () => {
+    const instructions = executionForkInstructionsForLocale('zh-CN')
+    expect(instructions.default.startsWith('请根据')).toBe(true)
+    expect(instructions.goal.startsWith('我分享的消息')).toBe(true)
+  })
+
+  test('uses Traditional Chinese handover instructions for zh-TW', () => {
+    const instructions = executionForkInstructionsForLocale('zh-TW')
+    expect(instructions.default.startsWith('請根據')).toBe(true)
+    expect(instructions.goal.startsWith('我分享的訊息')).toBe(true)
   })
 
   test('keeps the English prompt for other locales', () => {
