@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
-import { relative } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
-import { textOutputs } from './generate.mjs';
+import { FORK_BRAND_OVERRIDES, imageOutputs, isForkBrandOverride, textOutputs } from './generate.mjs';
 import { PIXEL_CUBES, encodeIco, pixelCube } from './raster.mjs';
 
 test('every generated text file matches scripts/brand', () => {
@@ -10,6 +10,21 @@ test('every generated text file matches scripts/brand', () => {
     .filter(([path, text]) => !existsSync(path) || readFileSync(path, 'utf8') !== text)
     .map(([path]) => relative(process.cwd(), path));
   expect(stale).toEqual([]);
+});
+
+test('fork brand overrides stay in place and are skipped by the generator', async () => {
+  const generated = [
+    ...[...textOutputs()].map(([path]) => path),
+    ...[...(await imageOutputs())].map(([path]) => path),
+  ];
+  expect(generated.filter((path) => isForkBrandOverride(path))).toEqual([]);
+  for (const override of FORK_BRAND_OVERRIDES) {
+    expect(existsSync(override)).toBe(true);
+    const entries = statSync(override).isDirectory()
+      ? readdirSync(override, { recursive: true }).map((entry) => join(override, entry))
+      : [override];
+    for (const entry of entries) expect(isForkBrandOverride(entry)).toBe(true);
+  }
 });
 
 test('the pixel cube has no anti-aliasing: every pixel is opaque or empty', () => {

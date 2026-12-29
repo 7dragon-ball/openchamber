@@ -18,7 +18,7 @@ export type ContextUsageStats = {
 };
 
 /** 估算一段纯文本的 token 数（启发式：≈4 字符/token） */
-export const estimateTextTokens = (text: unknown): number => {
+const estimateTextTokens = (text: unknown): number => {
     if (typeof text !== 'string' || text.length === 0) return 0;
     return Math.max(1, Math.round(text.length / 4));
 };

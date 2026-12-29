@@ -28,7 +28,7 @@ async function createViewerFixture() {
     import { createRoot } from 'react-dom/client';
     import { flushSync } from 'react-dom';
     import ToolOutputDialog from '@/components/chat/message/ToolOutputDialog';
-    import { I18nProvider } from '@/lib/i18n';
+    import { I18nProvider, useI18nStore } from '@/lib/i18n';
     import '@/index.css';
 
     const root = createRoot(document.getElementById('root'));
@@ -57,10 +57,11 @@ async function createViewerFixture() {
       }), [open, gallery]);
       return <ToolOutputDialog popup={popup} onOpenChange={(next) => { window.openChanges.push(next); setOpen(next); }} isMobile={spec.isMobile} />;
     }
-    window.renderViewer = (spec) => {
+    const ready = useI18nStore.getState().setLocale('en');
+    window.renderViewer = (spec) => ready.then(() => {
       window.openChanges = [];
       flushSync(() => root.render(<I18nProvider><Viewer key={++revision} spec={spec} /></I18nProvider>));
-    };
+    });
   `);
   return { fixture, ...await serveFixture({ root: fixture }) };
 }

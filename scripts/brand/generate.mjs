@@ -14,7 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import sharp from 'sharp';
@@ -66,6 +66,39 @@ const INLINE_LOGO_FILES = [
   'packages/vscode/src/webviewHtml.ts',
   'packages/web/server/lib/server-frame/static-routes-runtime.ts',
 ];
+
+const FORK_BRAND_OVERRIDES = new Set([
+  'packages/electron/resources/icons/AppIcon.icon',
+  'packages/electron/resources/icons/tray',
+  'packages/electron/resources/icons/icon-win.svg',
+  'packages/electron/resources/icons/app-icon.svg',
+  'packages/electron/resources/icons/app-icon.png',
+  'packages/electron/resources/icons/icon.png',
+  'packages/electron/resources/icons/icon.ico',
+  'packages/electron/resources/icons/icon.icns',
+  'packages/electron/resources/icons/dev-icon.png',
+  'packages/electron/resources/icons-canary/tray',
+  'packages/web/public/favicon.svg',
+  'packages/web/public/favicon-16.png',
+  'packages/web/public/favicon-32.png',
+  'packages/web/public/favicon.png',
+  'packages/web/public/apple-touch-icon.svg',
+  'packages/web/public/apple-touch-icon.png',
+  'packages/web/public/apple-touch-icon-120x120.png',
+  'packages/web/public/apple-touch-icon-152x152.png',
+  'packages/web/public/apple-touch-icon-167x167.png',
+  'packages/web/public/apple-touch-icon-180x180.png',
+  'packages/web/public/logo-dark-512x512.svg',
+  'packages/web/public/logo-light-512x512.svg',
+  'packages/web/public/logo-dark-192x192.png',
+  'packages/web/public/logo-light-192x192.png',
+  'packages/web/public/pwa-192.png',
+  'packages/web/public/pwa-512.png',
+  'packages/web/public/pwa-maskable-192.png',
+  'packages/web/public/pwa-maskable-512.png',
+].map((file) => at(file)));
+
+const isForkBrandOverride = (path) => [...FORK_BRAND_OVERRIDES].some((override) => path === override || path.startsWith(`${override}${sep}`));
 
 const replaceMarked = (source, file, markup) => {
   const start = source.indexOf(FLAT_MARK_START);
@@ -189,6 +222,7 @@ const textOutputs = () => {
     const path = at(file);
     files.set(path, replaceMarked(readFileSync(path, 'utf8'), file, flatLogoInlineMarkup()));
   }
+  for (const file of [...files.keys()]) if (isForkBrandOverride(file)) files.delete(file);
   return files;
 };
 
@@ -199,7 +233,9 @@ const DENSITIES = { ldpi: 0.75, mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi
 
 const imageOutputs = async () => {
   const images = new Map();
-  const put = (path, buffer) => images.set(path, buffer);
+  const put = (path, buffer) => {
+    if (!isForkBrandOverride(path)) images.set(path, buffer);
+  };
 
   // macOS / iOS app icon layers.
   for (const [name, svg] of Object.entries(appIconLayerSvgs())) {
@@ -279,6 +315,7 @@ const imageOutputs = async () => {
 // ---------------------------------------------------------------------------
 
 const writeFile = (path, data) => {
+  if (isForkBrandOverride(path)) return;
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, data);
 };
@@ -297,7 +334,10 @@ const generate = async () => {
   const assetsDir = join(ELECTRON_ICONS, 'AppIcon.icon/Assets');
   const layers = new Set(Object.keys(appIconLayerSvgs()));
   if (existsSync(assetsDir)) {
-    for (const name of readdirSync(assetsDir)) if (!layers.has(name)) rmSync(join(assetsDir, name));
+    for (const name of readdirSync(assetsDir)) {
+      const path = join(assetsDir, name);
+      if (!layers.has(name) && !isForkBrandOverride(path)) rmSync(path);
+    }
   }
   for (const [path, text] of textOutputs()) writeFile(path, text);
   for (const [path, buffer] of await imageOutputs()) writeFile(path, buffer);
@@ -307,11 +347,18 @@ const generate = async () => {
   execFileSync('bun', ['run', at('scripts/generate-icon-sprite.mjs')], { stdio: 'inherit' });
 
   if (hasIconComposerTools()) {
-    execFileSync('node', [at('packages/electron/scripts/generate-macos-icon-assets.cjs')], { stdio: 'inherit' });
-    writeFile(join(ELECTRON_ICONS, 'dev-icon.png'), await macDevDockIcon());
-    console.log('Wrote dev-icon.png.');
+    const compileMacIconAssets = (iconsDir) => {
+      if (isForkBrandOverride(join(iconsDir, 'Assets.car')) || isForkBrandOverride(join(iconsDir, 'icon.icns'))) return;
+      execFileSync('node', [at('packages/electron/scripts/generate-macos-icon-assets.cjs'), ...(iconsDir === CANARY_ICONS ? [iconsDir] : [])], { stdio: 'inherit' });
+    };
+    compileMacIconAssets(ELECTRON_ICONS);
+    const devIconPath = join(ELECTRON_ICONS, 'dev-icon.png');
+    if (!isForkBrandOverride(devIconPath)) {
+      writeFile(devIconPath, await macDevDockIcon());
+      console.log('Wrote dev-icon.png.');
+    }
     // Canary: every icon comes from its Icon Composer document (canary.mjs).
-    execFileSync('node', [at('packages/electron/scripts/generate-macos-icon-assets.cjs'), CANARY_ICONS], { stdio: 'inherit' });
+    compileMacIconAssets(CANARY_ICONS);
     for (const [path, buffer] of await canaryImageOutputs({ iconsDir: CANARY_ICONS, releaseIconsDir: ELECTRON_ICONS, ictool: ICTOOL })) writeFile(path, buffer);
     console.log('Wrote the Canary icons.');
   } else {
@@ -379,7 +426,7 @@ const macDevDockIcon = async () => {
   }
 };
 
-export { textOutputs };
+export { FORK_BRAND_OVERRIDES, imageOutputs, isForkBrandOverride, textOutputs };
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--check')) check();

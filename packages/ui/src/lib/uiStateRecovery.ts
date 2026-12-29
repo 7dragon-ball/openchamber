@@ -40,7 +40,7 @@ let selfHealRequested = false;
  * sessionStorage entirely. Returns the removed localStorage keys so the caller
  * can log exactly what was dropped.
  */
-export const clearRecoverableUiState = (): string[] => {
+const clearRecoverableUiState = (): string[] => {
   const removed: string[] = [];
   if (typeof window === 'undefined') {
     return removed;

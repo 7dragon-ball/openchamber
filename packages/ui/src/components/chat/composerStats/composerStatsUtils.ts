@@ -5,7 +5,6 @@ import type { ComposerStatsMessageRecord } from '@/lib/contextUsageStats';
 
 export {
     deriveContextStats,
-    estimateTextTokens,
     type ComposerStatsMessageRecord,
     type ContextUsageStats,
 } from '@/lib/contextUsageStats';
@@ -162,7 +161,7 @@ export const formatSpeed = (tokens: number, decodeMs: number): number | null => 
 export const formatThousands = (value: number): string =>
     Math.round(value).toLocaleString('en-US');
 
-export type DurationParts = { kind: 'seconds'; value: number } | { kind: 'minutes'; minutes: number; seconds: number };
+type DurationParts = { kind: 'seconds'; value: number } | { kind: 'minutes'; minutes: number; seconds: number };
 
 /** 耗时：<60 秒一位小数秒；≥60 秒 分+秒。先取整到 0.1s 再分流，避免
  * 59.95–60s 显示 "60.0秒"、119.5–120s 显示 "1分0秒" 的边界错值（评审 R2）。 */

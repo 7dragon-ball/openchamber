@@ -19,7 +19,7 @@ async function createDraftFixture() {
     import { createRoot } from 'react-dom/client';
     import { DraftWelcome } from '@/components/chat/column/DraftWelcome';
     import { renderDraftTitle } from '@/components/chat/composer/input/ComposerDraftTitle';
-    import { I18nProvider } from '@/lib/i18n';
+    import { I18nProvider, useI18nStore } from '@/lib/i18n';
     import { useProjectsStore } from '@/stores/useProjectsStore';
     import { useUIStore } from '@/stores/useUIStore';
     import { useSessionUIStore } from '@/sync/session-ui-store';
@@ -35,7 +35,9 @@ async function createDraftFixture() {
     window.chooseProject = (i) => useSessionUIStore.getState().setNewSessionDraftTarget({ projectId: projects[i].id, directoryOverride: projects[i].path });
     // The desktop heading above the composer renders the same name through renderDraftTitle.
     const desktopHeading = <h1 className="text-3xl">{renderDraftTitle('Where do we start in {project}?', labels[0])}</h1>;
-    createRoot(document.getElementById('root')).render(<I18nProvider>{params.get('view') === 'desktop' ? desktopHeading : <DraftWelcome />}</I18nProvider>);
+    useI18nStore.getState().setLocale('en').then(() => {
+      createRoot(document.getElementById('root')).render(<I18nProvider>{params.get('view') === 'desktop' ? desktopHeading : <DraftWelcome />}</I18nProvider>);
+    });
   `);
   // The plain draft heading picks a random line; pin it to one that ends in words.
   writeFileSync(path.join(fixture, 'easter-egg-copy.ts'), `

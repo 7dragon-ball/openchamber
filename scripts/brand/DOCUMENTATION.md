@@ -20,6 +20,7 @@ The macOS menu bar animation lives in `packages/electron/tray.mjs`; this module 
 ## Invariants
 
 - Every logo file in the repository comes out of `generate.mjs`, except Canary's `AppIcon.icon`, the master its other files are generated from. A change to the logo is a change to `geometry.mjs` and a run of `bun run brand:generate`, never an edit of an output. One exception: the iOS widgets draw the in-app logo in SwiftUI (`CubeLogoView` in `packages/mobile/ios/App/OpenChamberWidget/WidgetShared.swift`), by hand from the same numbers. A change to the in-app logo updates it in the same change; `--check` does not cover it.
+- This fork keeps its own Maduoduo brand drawings and icons in the files and folders listed in `FORK_BRAND_OVERRIDES` in `generate.mjs`: the layered macOS app icon folder, the tray glyph and menu bar templates, the Windows/Linux icon, the web favicons, Apple touch icons, PWA icons and the 512 px logos. `textOutputs()`, `imageOutputs()`, the stale-layer cleanup in `AppIcon.icon/Assets`, the macOS icon compilation and `writeFile()` all skip paths under an override, and `brand:generate --check` skips the text ones too. Changing one of those drawings is a change to the file itself.
 - The VS Code loader in `webviewHtml.ts`, the headless server page in `static-routes-runtime.ts` and `OpenChamberLogo.tsx` draw the same in-app logo. The HTML documents carry it between `<!-- brand:flat-logo:start -->` and `<!-- brand:flat-logo:end -->`; the generator rewrites only that region.
 - The web `index.html` and the Electron splash in `early-startup.mjs` draw no logo: the window opens as an empty frame in the theme's background and the cached transcript appears into it, so a logo would only flash between the two.
 - The in-app logo is drawn in `currentColor` (or the splash stroke colour), never a fixed colour, so it follows every theme.
@@ -43,6 +44,10 @@ At 16 to 24 px the 30 degree edges fall between pixels and the cube blurs. `pixe
 ### Why the macOS dev icon is rendered by ictool and not drawn
 
 The release Dock icon is glass rendered by the system. A flat drawing next to it looked like a different app. `ictool` renders the real document the way the Dock does, and the tape goes on top.
+
+### Why the fork keeps its own brand drawings
+
+The Maduoduo brand icons were drawn outside `geometry.mjs` and replace the OpenChamber drawings in a mix of text and binary files. Rewriting the geometry to reproduce them would change the approved drawings, so `generate.mjs` lists those files and folders as fork overrides: `textOutputs()`, `imageOutputs()`, the `AppIcon.icon/Assets` cleanup, the macOS icon compilation and `writeFile()` all skip paths under an override. Both `brand:generate` and `--check` leave them alone, and `generate.test.mjs` asserts that no generated text or image output points there and that files inside an override stay protected.
 
 ### Why Canary's icon is a picture and not geometry
 
