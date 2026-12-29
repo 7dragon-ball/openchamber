@@ -15,7 +15,7 @@ import { useRemoteCatalogDirectory } from '@/lib/locations/useRemoteCatalogDirec
 import { selectProvidersForDirectory, useConfigStore } from '@/stores/useConfigStore';
 import { useAgentsStore } from '@/stores/useAgentsStore';
 import { isPrimaryMode } from '@/components/chat/mobileControlsUtils';
-import { EXECUTION_FORK_DEFAULT_INSTRUCTIONS, EXECUTION_FORK_GOAL_INSTRUCTIONS } from '@/lib/messages/executionMeta';
+import { executionForkInstructionsForLocale } from '@/lib/messages/executionMeta';
 import { useI18n } from '@/lib/i18n';
 import { isVSCodeRuntime } from '@/lib/desktop';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
@@ -46,7 +46,8 @@ type ForkSessionDialogProps = {
 };
 
 export function ForkSessionDialog(props: ForkSessionDialogProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const { default: defaultInstructions, goal: goalInstructions } = executionForkInstructionsForLocale(locale);
   const { open, onOpenChange, projectDirectory, sourceSessionId, worktreeProjectDirectory, submitting = false, onConfirm } = props;
   const metadataProjectDirectory = useSessionUIStore((state) => (
     sourceSessionId ? state.worktreeMetadata.get(sourceSessionId)?.projectDirectory ?? null : null
@@ -70,7 +71,7 @@ export function ForkSessionDialog(props: ForkSessionDialogProps) {
   const [modelID, setModelID] = React.useState(currentModelID);
   const [variant, setVariant] = React.useState(currentVariant);
   const [agent, setAgent] = React.useState(currentAgentName);
-  const [instructions, setInstructions] = React.useState(EXECUTION_FORK_DEFAULT_INSTRUCTIONS);
+  const [instructions, setInstructions] = React.useState(defaultInstructions);
   const [createWorktree, setCreateWorktree] = React.useState(false);
   const [runAsGoal, setRunAsGoal] = React.useState(false);
   const showCreateWorktree = !isVSCodeRuntime() && isGitRepository === true && !traitsOf(projectDirectory).isolated && !traitsOf(resolvedWorktreeProjectDirectory).isolated;
@@ -79,11 +80,11 @@ export function ForkSessionDialog(props: ForkSessionDialogProps) {
   const handleToggleRunAsGoal = React.useCallback((next: boolean) => {
     setRunAsGoal(next);
     setInstructions((current) => {
-      if (next && current === EXECUTION_FORK_DEFAULT_INSTRUCTIONS) return EXECUTION_FORK_GOAL_INSTRUCTIONS;
-      if (!next && current === EXECUTION_FORK_GOAL_INSTRUCTIONS) return EXECUTION_FORK_DEFAULT_INSTRUCTIONS;
+      if (next && current === defaultInstructions) return goalInstructions;
+      if (!next && current === goalInstructions) return defaultInstructions;
       return current;
     });
-  }, []);
+  }, [defaultInstructions, goalInstructions]);
 
   const spaceTarget = React.useMemo(() => ({ requestId: null, directory: projectDirectory }), [projectDirectory]);
   const offer = useSpaceModelOffer(spaceTarget);
@@ -107,10 +108,10 @@ export function ForkSessionDialog(props: ForkSessionDialogProps) {
     setModelID(config.currentModelId);
     setVariant(config.currentVariant || '');
     setAgent(config.currentAgentName || '');
-    setInstructions(EXECUTION_FORK_DEFAULT_INSTRUCTIONS);
+    setInstructions(defaultInstructions);
     setCreateWorktree(false);
     setRunAsGoal(false);
-  }, [open]);
+  }, [open, defaultInstructions]);
 
   React.useEffect(() => {
     if (!open || providers.length === 0) return;
