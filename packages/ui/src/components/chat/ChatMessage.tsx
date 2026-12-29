@@ -154,7 +154,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
         if (isUser) return undefined;
 
         if (message.info.role === 'assistant') {
-            const messageAgent = message.info.agent.trim();
+            const messageAgent = message.info.agent?.trim();
             if (messageAgent) return messageAgent;
         }
 
@@ -370,7 +370,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
 
     const assistantErrorText = assistantError?.text;
     const assistantErrorResponseBody = assistantErrorText && message.info.role === 'assistant'
-        ? message.info.error?.response?.body.trim() || undefined
+        ? message.info.error?.response?.body?.trim() || undefined
         : undefined;
 
     const messageTextContent = React.useMemo(() => {

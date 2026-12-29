@@ -212,7 +212,7 @@ export function createNativeAssistantMessage(initial: AssistantMessageInput, ini
         syncAttribute(element, 'data-message-row', slice ? `${slice.index}/${slice.count}` : undefined);
 
         const error = followed ? undefined : assistantErrorNotice(info)?.text;
-        const response = error ? assistant?.error?.response?.body.trim() || undefined : undefined;
+        const response = error ? assistant?.error?.response?.body?.trim() || undefined : undefined;
         if (isSliceEnd && error) {
             if (!errorView) {
                 errorView = createAssistantError(id, showPopup);
@@ -265,7 +265,7 @@ export function createNativeAssistantMessage(initial: AssistantMessageInput, ini
         if (footerArrives && footer) footerBox = growIn(footer.element);
 
         const environment = context.assistant;
-        const agent = assistant?.agent.trim() || (input.isInActiveTurn ? environment?.currentAgent || environment?.savedAgent : undefined);
+        const agent = assistant?.agent?.trim() || (input.isInActiveTurn ? environment?.currentAgent || environment?.savedAgent : undefined);
         const selections = useSelectionStore.getState();
         const agentModel = agent ? selections.getAgentModelForSession(sessionId, agent) : undefined;
         const candidate = agentModel?.providerId && agentModel.modelId ? agentModel : selections.getSessionModelSelection(sessionId);

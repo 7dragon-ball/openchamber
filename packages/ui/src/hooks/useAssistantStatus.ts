@@ -476,8 +476,8 @@ const hasNewerPrompt = (messages: Message[], index: number): boolean => {
 };
 
 export const getActiveAssistantContext = (messages: Message[], sessionModel?: ModelRef | null): ActiveAssistantContext => {
-    const sessionProviderId = sessionModel?.providerID.trim() ?? '';
-    const sessionModelId = sessionModel?.id.trim() ?? '';
+    const sessionProviderId = sessionModel?.providerID?.trim() ?? '';
+    const sessionModelId = sessionModel?.id?.trim() ?? '';
     const nextTurnModel = sessionProviderId && sessionModelId ? { providerId: sessionProviderId, modelId: sessionModelId } : null;
     // external: https://github.com/anomalyco/opencode/issues/65550 session.compaction.started carries no model, and the compactor can differ from the thread's.
     let newestCompaction: 'running' | 'settled' | null = null;
@@ -494,8 +494,8 @@ export const getActiveAssistantContext = (messages: Message[], sessionModel?: Mo
             return { assistantId: message.id, model: nextTurnModel };
         }
 
-        const providerId = message.providerID.trim();
-        const modelId = message.modelID.trim();
+        const providerId = message.providerID?.trim();
+        const modelId = message.modelID?.trim();
         return {
             assistantId: message.id,
             model: providerId && modelId ? { providerId, modelId } : null,

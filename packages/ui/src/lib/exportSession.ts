@@ -40,8 +40,8 @@ function formatAssistantModel(record: SessionMessageRecord): string {
     return '';
   }
 
-  const providerID = record.info.providerID.trim();
-  const modelID = record.info.modelID.trim();
+  const providerID = record.info.providerID?.trim();
+  const modelID = record.info.modelID?.trim();
   const model = providerID && modelID ? `${providerID}/${modelID}` : (modelID || providerID);
 
   const variant = record.info.variant?.trim();

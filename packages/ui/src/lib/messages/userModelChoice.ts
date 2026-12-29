@@ -14,9 +14,9 @@ export const extractAssistantModelChoice = (message: Message): UserModelChoice |
   }
   return {
     id: message.id,
-    agent: message.agent.trim() || undefined,
-    providerID: message.providerID.trim() || undefined,
-    modelID: message.modelID.trim() || undefined,
+    agent: message.agent?.trim() || undefined,
+    providerID: message.providerID?.trim() || undefined,
+    modelID: message.modelID?.trim() || undefined,
     variant: message.variant?.trim() || undefined,
   }
 }

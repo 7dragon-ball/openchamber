@@ -357,8 +357,8 @@ export const MobileSessionMetadataButton = React.memo(function MobileSessionMeta
     for (let i = activeSessionMessages.length - 1; i >= 0; i -= 1) {
       const message = activeSessionMessages[i];
       if (message.role !== 'assistant') continue;
-      const providerID = message.providerID.trim();
-      const modelID = message.modelID.trim();
+      const providerID = message.providerID?.trim();
+      const modelID = message.modelID?.trim();
       if (providerID && modelID) return { providerID, modelID };
     }
     return null;
