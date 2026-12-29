@@ -47,7 +47,6 @@ type ForkSessionDialogProps = {
 
 export function ForkSessionDialog(props: ForkSessionDialogProps) {
   const { t, locale } = useI18n();
-  const { default: defaultInstructions, goal: goalInstructions } = executionForkInstructionsForLocale(locale);
   const { open, onOpenChange, projectDirectory, sourceSessionId, worktreeProjectDirectory, submitting = false, onConfirm } = props;
   const metadataProjectDirectory = useSessionUIStore((state) => (
     sourceSessionId ? state.worktreeMetadata.get(sourceSessionId)?.projectDirectory ?? null : null
@@ -67,11 +66,13 @@ export function ForkSessionDialog(props: ForkSessionDialogProps) {
   const currentVariant = useConfigStore((state) => state.currentVariant || '');
   const currentAgentName = useConfigStore((state) => state.currentAgentName || '');
 
+  const instructionsPairRef = React.useRef(executionForkInstructionsForLocale(locale));
+  const wasOpenRef = React.useRef(false);
   const [providerID, setProviderID] = React.useState(currentProviderID);
   const [modelID, setModelID] = React.useState(currentModelID);
   const [variant, setVariant] = React.useState(currentVariant);
   const [agent, setAgent] = React.useState(currentAgentName);
-  const [instructions, setInstructions] = React.useState(defaultInstructions);
+  const [instructions, setInstructions] = React.useState(() => instructionsPairRef.current.default);
   const [createWorktree, setCreateWorktree] = React.useState(false);
   const [runAsGoal, setRunAsGoal] = React.useState(false);
   const showCreateWorktree = !isVSCodeRuntime() && isGitRepository === true && !traitsOf(projectDirectory).isolated && !traitsOf(resolvedWorktreeProjectDirectory).isolated;
@@ -80,11 +81,12 @@ export function ForkSessionDialog(props: ForkSessionDialogProps) {
   const handleToggleRunAsGoal = React.useCallback((next: boolean) => {
     setRunAsGoal(next);
     setInstructions((current) => {
-      if (next && current === defaultInstructions) return goalInstructions;
-      if (!next && current === goalInstructions) return defaultInstructions;
+      const pair = instructionsPairRef.current;
+      if (next && current === pair.default) return pair.goal;
+      if (!next && current === pair.goal) return pair.default;
       return current;
     });
-  }, [defaultInstructions, goalInstructions]);
+  }, []);
 
   const spaceTarget = React.useMemo(() => ({ requestId: null, directory: projectDirectory }), [projectDirectory]);
   const offer = useSpaceModelOffer(spaceTarget);
@@ -102,16 +104,23 @@ export function ForkSessionDialog(props: ForkSessionDialogProps) {
   }, [ensureGitStatus, git, open, resolvedWorktreeProjectDirectory]);
 
   React.useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
+    const pair = executionForkInstructionsForLocale(locale);
+    instructionsPairRef.current = pair;
     const config = useConfigStore.getState();
     setProviderID(config.currentProviderId);
     setModelID(config.currentModelId);
     setVariant(config.currentVariant || '');
     setAgent(config.currentAgentName || '');
-    setInstructions(defaultInstructions);
+    setInstructions(pair.default);
     setCreateWorktree(false);
     setRunAsGoal(false);
-  }, [open, defaultInstructions]);
+  }, [open, locale]);
 
   React.useEffect(() => {
     if (!open || providers.length === 0) return;
