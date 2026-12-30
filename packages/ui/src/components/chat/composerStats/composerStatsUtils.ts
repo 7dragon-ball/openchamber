@@ -99,22 +99,7 @@ export const deriveActivityStats = (messages: ComposerStatsMessageRecord[]): Ses
  * reasoning 已含在 output，不重复计数；cache.write 作为元数据桶展示但
  * 不计入 totalTokens。
  */
-export const deriveUsageStats = (messages: ComposerStatsMessageRecord[]): SessionUsageStats | null => {
-    const buckets: TokenBuckets = { uncachedInput: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
-    let seen = false;
-
-    for (const record of messages) {
-        if (record.info.role !== 'assistant') continue;
-        const usage = usageRecord(record.info);
-        if (!usage) continue;
-        seen = true;
-        buckets.uncachedInput += usage.input;
-        buckets.cacheRead += usage.read;
-        buckets.cacheWrite += usage.write;
-        buckets.output += usage.output;
-    }
-
-    if (!seen) return null;
+const usageStatsFromBuckets = (buckets: TokenBuckets): SessionUsageStats | null => {
     const totalInput = buckets.uncachedInput + buckets.cacheRead + buckets.cacheWrite;
     const totalTokens = buckets.uncachedInput + buckets.output + buckets.cacheRead;
     if (totalInput === 0 && buckets.output === 0) return null;
@@ -135,6 +120,44 @@ export const deriveUsageStats = (messages: ComposerStatsMessageRecord[]): Sessio
     }
 
     return { buckets, totalInput, totalTokens, cachePercent, hasCache };
+};
+
+export const deriveUsageStats = (messages: ComposerStatsMessageRecord[]): SessionUsageStats | null => {
+    const buckets: TokenBuckets = { uncachedInput: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
+    let seen = false;
+
+    for (const record of messages) {
+        if (record.info.role !== 'assistant') continue;
+        const usage = usageRecord(record.info);
+        if (!usage) continue;
+        seen = true;
+        buckets.uncachedInput += usage.input;
+        buckets.cacheRead += usage.read;
+        buckets.cacheWrite += usage.write;
+        buckets.output += usage.output;
+    }
+
+    return seen ? usageStatsFromBuckets(buckets) : null;
+};
+
+type SessionTokenSnapshot = {
+    input?: number;
+    output?: number;
+    cache?: { read?: number; write?: number };
+};
+
+const tokenCount = (value: number | undefined): number => (
+    value !== undefined && Number.isFinite(value) && value > 0 ? value : 0
+);
+
+export const deriveUsageStatsFromTokens = (tokens: SessionTokenSnapshot | null | undefined): SessionUsageStats | null => {
+    if (!tokens) return null;
+    return usageStatsFromBuckets({
+        uncachedInput: tokenCount(tokens.input),
+        cacheRead: tokenCount(tokens.cache?.read),
+        cacheWrite: tokenCount(tokens.cache?.write),
+        output: tokenCount(tokens.output),
+    });
 };
 
 /** {总token} tok：紧凑 K/M（缩放后 ≥100 取整，<100 一位小数） */

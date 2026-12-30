@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { formatCompactTokens, formatDurationParts, formatSpeed } from "./composerStatsUtils"
+import { deriveUsageStatsFromTokens, formatCompactTokens, formatDurationParts, formatSpeed } from "./composerStatsUtils"
 
 describe("formatDurationParts（评审 R2 边界）", () => {
   test("<60s 保留一位小数", () => {
@@ -42,5 +42,14 @@ describe("formatCompactTokens", () => {
     expect(formatCompactTokens(9132)).toBe("9.1K")
     expect(formatCompactTokens(517_000)).toBe("517K")
     expect(formatCompactTokens(1_234_567)).toBe("1.2M")
+  })
+})
+
+describe("deriveUsageStatsFromTokens", () => {
+  test("uses session total cache read when older messages are not in the loaded window", () => {
+    const usage = deriveUsageStatsFromTokens({ input: 17_954, output: 22, cache: { read: 384, write: 0 } })
+    expect(usage?.cachePercent).toBe(2)
+    expect(usage?.buckets).toEqual({ uncachedInput: 17_954, cacheRead: 384, cacheWrite: 0, output: 22 })
+    expect(usage?.totalTokens).toBe(18_360)
   })
 })
