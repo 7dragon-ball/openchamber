@@ -183,6 +183,13 @@ export const installBundledMaduoduoRuntime = ({
   if (statFile(opencodeBinary) === null) {
     throw new Error(`Bundled OpenCode CLI not found: ${opencodeBinary}`);
   }
+  if (platform !== 'win32') {
+    try {
+      fs.accessSync(opencodeBinary, fs.constants.X_OK);
+    } catch {
+      throw new Error(`Bundled OpenCode CLI is not executable: ${opencodeBinary}`);
+    }
+  }
   const bundledVersion = readBundledVersion(resourcesPath);
   const previousVersionResult = z.string().min(1).safeParse(runtimeState.opencodeRuntimeVersion);
   const previousVersion = previousVersionResult.success ? previousVersionResult.data : null;

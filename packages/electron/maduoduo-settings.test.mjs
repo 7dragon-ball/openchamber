@@ -12,92 +12,82 @@ import {
 const noPolicy = () => ({ opencodeBinary: '' });
 const pinnedPolicy = () => ({ opencodeBinary: '/opt/admin/opencode' });
 
-test('persists the bundled binary when settings has no opencodeBinary', async () => {
-  let mutated = null;
+const persistWithRoot = async ({ settings, bundledBinary, platform = 'darwin', home = '/home/user', env = {}, readPolicy = noPolicy }) => {
+  const root = { ...settings };
   const result = await persistMaduoduoOpenCodeBinary({
-    bundledBinary: '/app/resources/opencode-cli/opencode',
-    readSettingsRoot: () => ({ lightThemeId: 'dark' }),
+    bundledBinary,
     mutateSettingsRoot: async (mutator) => {
-      mutated = { lightThemeId: 'dark' };
-      mutator(mutated);
+      mutator(root);
     },
-    home: '/home/user',
-    env: {},
-    platform: 'darwin',
-    readPolicy: noPolicy,
+    home,
+    env,
+    platform,
+    readPolicy,
   });
+  return { result, root };
+};
+
+test('persists the bundled binary when settings has no opencodeBinary', async () => {
+  const { result, root } = await persistWithRoot({ settings: { lightThemeId: 'dark' }, bundledBinary: '/app/resources/opencode-cli/opencode' });
   assert.equal(result, true);
-  assert.deepEqual(mutated, { lightThemeId: 'dark', opencodeBinary: '/app/resources/opencode-cli/opencode' });
+  assert.deepEqual(root, { lightThemeId: 'dark', opencodeBinary: '/app/resources/opencode-cli/opencode' });
 });
 
 test('replaces the legacy user-directory deployment path', async () => {
   const legacy = resolveLegacyMaduoduoDeploymentPaths({ platform: 'darwin', home: '/home/user', env: {} });
-  let mutated = null;
-  const result = await persistMaduoduoOpenCodeBinary({
+  const { result, root } = await persistWithRoot({
+    settings: { opencodeBinary: legacy.binary },
     bundledBinary: '/app/resources/opencode-cli/opencode',
-    readSettingsRoot: () => ({ opencodeBinary: legacy.binary }),
-    mutateSettingsRoot: async (mutator) => {
-      mutated = { opencodeBinary: legacy.binary };
-      mutator(mutated);
-    },
-    home: '/home/user',
-    env: {},
-    platform: 'darwin',
-    readPolicy: noPolicy,
   });
   assert.equal(result, true);
-  assert.equal(mutated.opencodeBinary, '/app/resources/opencode-cli/opencode');
+  assert.equal(root.opencodeBinary, '/app/resources/opencode-cli/opencode');
+});
+
+test('replaces a stale bundled app path after the app moved', async () => {
+  const { result, root } = await persistWithRoot({
+    settings: { opencodeBinary: '/Volumes/Maduoduo/Maduoduo.app/Contents/Resources/opencode-cli/opencode' },
+    bundledBinary: '/Applications/Maduoduo.app/Contents/Resources/opencode-cli/opencode',
+  });
+  assert.equal(result, true);
+  assert.equal(root.opencodeBinary, '/Applications/Maduoduo.app/Contents/Resources/opencode-cli/opencode');
+});
+
+test('replaces a stale Windows bundled app path after the app moved', async () => {
+  const { result, root } = await persistWithRoot({
+    settings: { opencodeBinary: 'C:\\Temp\\Maduoduo\\resources\\opencode-cli\\opencode.exe' },
+    bundledBinary: 'C:\\Program Files\\Maduoduo\\resources\\opencode-cli\\opencode.exe',
+    platform: 'win32',
+  });
+  assert.equal(result, true);
+  assert.equal(root.opencodeBinary, 'C:\\Program Files\\Maduoduo\\resources\\opencode-cli\\opencode.exe');
 });
 
 test('preserves a user-configured custom binary and skips writes', async () => {
-  let mutated = false;
-  const result = await persistMaduoduoOpenCodeBinary({
+  const { result, root } = await persistWithRoot({
+    settings: { opencodeBinary: '/custom/bin/opencode' },
     bundledBinary: '/app/resources/opencode-cli/opencode',
-    readSettingsRoot: () => ({ opencodeBinary: '/custom/bin/opencode' }),
-    mutateSettingsRoot: async () => {
-      mutated = true;
-    },
-    home: '/home/user',
-    env: {},
-    platform: 'darwin',
-    readPolicy: noPolicy,
   });
   assert.equal(result, false);
-  assert.equal(mutated, false);
+  assert.equal(root.opencodeBinary, '/custom/bin/opencode');
 });
 
 test('does not rewrite when the bundled binary is already configured', async () => {
-  let mutated = false;
-  const result = await persistMaduoduoOpenCodeBinary({
+  const { result, root } = await persistWithRoot({
+    settings: { opencodeBinary: '/app/resources/opencode-cli/opencode' },
     bundledBinary: '/app/resources/opencode-cli/opencode',
-    readSettingsRoot: () => ({ opencodeBinary: '/app/resources/opencode-cli/opencode' }),
-    mutateSettingsRoot: async () => {
-      mutated = true;
-    },
-    home: '/home/user',
-    env: {},
-    platform: 'darwin',
-    readPolicy: noPolicy,
   });
   assert.equal(result, false);
-  assert.equal(mutated, false);
+  assert.equal(root.opencodeBinary, '/app/resources/opencode-cli/opencode');
 });
 
 test('skips settings writes when the machine policy pins opencodeBinary', async () => {
-  let mutated = false;
-  const result = await persistMaduoduoOpenCodeBinary({
+  const { result, root } = await persistWithRoot({
+    settings: {},
     bundledBinary: '/app/resources/opencode-cli/opencode',
-    readSettingsRoot: () => ({}),
-    mutateSettingsRoot: async () => {
-      mutated = true;
-    },
-    home: '/home/user',
-    env: {},
-    platform: 'darwin',
     readPolicy: pinnedPolicy,
   });
   assert.equal(result, false);
-  assert.equal(mutated, false);
+  assert.equal(root.opencodeBinary, undefined);
 });
 
 test('skips malformed settings instead of overwriting them', () => {

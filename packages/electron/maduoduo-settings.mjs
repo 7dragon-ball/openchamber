@@ -25,6 +25,8 @@ const samePath = (left, right, platform) => {
   return normalize(left) === normalize(right);
 };
 
+const isBundledCliDeploymentPath = (value) => /(?:^|[\\/])resources[\\/]opencode-cli[\\/]opencode(?:\.exe)?$/i.test(value.trim().replace(/^(["'])(.*)\1$/, '$2'));
+
 export const shouldPersistMaduoduoOpenCodeBinary = ({
   settings,
   bundledBinary,
@@ -40,29 +42,32 @@ export const shouldPersistMaduoduoOpenCodeBinary = ({
   if (!current) return true;
   if (samePath(current, bundledBinary, platform)) return false;
   const legacy = resolveLegacyMaduoduoDeploymentPaths({ platform, home, env });
-  return samePath(current, legacy.binary, platform);
+  if (samePath(current, legacy.binary, platform)) return true;
+  return isBundledCliDeploymentPath(current) && !samePath(current, bundledBinary, platform);
 };
 
 export const persistMaduoduoOpenCodeBinary = async ({
   bundledBinary,
-  readSettingsRoot,
   mutateSettingsRoot,
   platform = process.platform,
   home = os.homedir(),
   env = process.env,
   readPolicy = readEnterprisePolicy,
 }) => {
-  const shouldPersist = shouldPersistMaduoduoOpenCodeBinary({
-    settings: readSettingsRoot(),
-    bundledBinary,
-    platform,
-    home,
-    env,
-    readPolicy,
-  });
-  if (!shouldPersist) return false;
+  let persisted = false;
   await mutateSettingsRoot((root) => {
+    const shouldPersist = shouldPersistMaduoduoOpenCodeBinary({
+      settings: root,
+      bundledBinary,
+      platform,
+      home,
+      env,
+      readPolicy,
+    });
+    if (!shouldPersist) return root;
     root.opencodeBinary = bundledBinary;
+    persisted = true;
+    return root;
   });
-  return true;
+  return persisted;
 };

@@ -21,6 +21,7 @@ const makeWorkspace = () => {
   fs.mkdirSync(home, { recursive: true });
   fs.mkdirSync(path.join(resourcesPath, 'opencode-cli'), { recursive: true });
   fs.writeFileSync(path.join(resourcesPath, 'opencode-cli', 'opencode'), 'bundled-cli', 'utf8');
+  fs.chmodSync(path.join(resourcesPath, 'opencode-cli', 'opencode'), 0o755);
   fs.writeFileSync(path.join(resourcesPath, 'opencode-cli', 'opencode.exe'), 'bundled-cli-win', 'utf8');
   fs.writeFileSync(path.join(resourcesPath, 'opencode-cli', 'manifest.json'), JSON.stringify({ version: '2.4.3' }), 'utf8');
   fs.mkdirSync(path.join(resourcesPath, 'maduoduo-runtime', 'skills', 'sample-skill'), { recursive: true });
@@ -184,6 +185,13 @@ describe('Maduoduo runtime install', () => {
     for (const [command] of commands) {
       expect(command).toBe('schtasks.exe');
     }
+  });
+
+  test('throws when the bundled OpenCode binary is not executable', () => {
+    const { home, resourcesPath, env } = makeWorkspace();
+    fs.chmodSync(path.join(resourcesPath, 'opencode-cli', 'opencode'), 0o644);
+    expect(() => installBundledMaduoduoRuntime({ resourcesPath, platform: 'darwin', home, env, logger: quietLogger }))
+      .toThrow('Bundled OpenCode CLI is not executable');
   });
 
   test('throws when the bundled OpenCode binary or manifest is missing', () => {
