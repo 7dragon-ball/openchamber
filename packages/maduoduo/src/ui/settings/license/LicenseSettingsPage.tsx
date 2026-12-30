@@ -22,6 +22,16 @@ type Operation = 'fingerprint' | 'verify' | 'refresh' | null;
 
 const SUPPORTED_LICENSE_FILE = /\.(license|lic|txt)$/i;
 const MAX_LICENSE_BYTES = 2 * 1024 * 1024;
+const LICENSE_REQUEST_TIMEOUT_MS = 60_000;
+
+const fetchWithLicenseTimeout = async (url: string, init: RequestInit | undefined, timeoutMessage: string): Promise<Response> => {
+  try {
+    return await runtimeFetch(url, { ...init, signal: AbortSignal.timeout(LICENSE_REQUEST_TIMEOUT_MS) });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError') throw new Error(timeoutMessage);
+    throw error;
+  }
+};
 
 const readResponseError = async (response: Response, fallback: string): Promise<string> => {
   try {
@@ -62,7 +72,7 @@ export const LicenseSettingsPage: React.FC = () => {
       let lastError: unknown;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          const response = await runtimeFetch('/api/license/status');
+          const response = await fetchWithLicenseTimeout('/api/license/status', undefined, t('settings.license.loadFailed'));
           if (!response.ok) throw new Error(await readResponseError(response, t('settings.license.loadFailed')));
           setSnapshot(await response.json());
           setLoadError('');
@@ -103,7 +113,7 @@ export const LicenseSettingsPage: React.FC = () => {
   const generateFingerprint = async () => {
     setOperation('fingerprint');
     try {
-      const response = await runtimeFetch('/api/license/fingerprint');
+      const response = await fetchWithLicenseTimeout('/api/license/fingerprint', undefined, t('settings.license.fingerprintFailed'));
       if (!response.ok) throw new Error(await readResponseError(response, t('settings.license.fingerprintFailed')));
       const payload: { fingerprint?: unknown } = await response.json();
       const fingerprint = typeof payload.fingerprint === 'string' ? payload.fingerprint.trim() : '';
@@ -169,11 +179,11 @@ export const LicenseSettingsPage: React.FC = () => {
       const body = selectedLicense.path
         ? { path: selectedLicense.path }
         : { name: selectedLicense.name, content: selectedLicense.content };
-      const response = await runtimeFetch('/api/license/import', {
+      const response = await fetchWithLicenseTimeout('/api/license/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-      });
+      }, t('settings.license.verifyFailed'));
       if (!response.ok) throw new Error(await readResponseError(response, t('settings.license.verifyFailed')));
       await refresh(false);
       toast.success(isExtending ? t('settings.license.extendSuccess') : t('settings.license.importSuccess'));
