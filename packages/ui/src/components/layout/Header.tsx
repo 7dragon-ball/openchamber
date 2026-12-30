@@ -47,7 +47,7 @@ import { dropdownSessionMenuSlots } from '@/components/session/sidebar/sessions/
 import { useSessionMarkdownExport } from '@/components/session/sidebar/sessions/useSessionMarkdownExport';
 import { HeaderProjectControls } from './HeaderProjectControls';
 import { DESKTOP_HEADER_ICON_BUTTON_CLASS, DESKTOP_HEADER_QUIET_ICON_BUTTON_CLASS } from './headerIconButtonClass';
-import { canUseElectronDesktopIPC, getMiniChatRuntimeArgs, invokeDesktop, isDesktopShell, isVSCodeRuntime, startDesktopWindowDrag } from '@/lib/desktop';
+import { invokeDesktop, isDesktopShell, isVSCodeRuntime, startDesktopWindowDrag } from '@/lib/desktop';
 import { Icon } from "@/components/icon/Icon";
 import { getInlineStartSide, useI18n } from '@/lib/i18n';
 import { useShallow } from 'zustand/react/shallow';
@@ -113,7 +113,6 @@ export const Header: React.FC = () => {
     }
     return isDesktopShell();
   });
-  const hasElectronDesktopIPC = React.useMemo(() => canUseElectronDesktopIPC(), []);
   const isTabletStandalonePwa = useTabletStandalonePwaRuntime();
   const [isDesktopWindowFullscreen, setIsDesktopWindowFullscreen] = React.useState(false);
 
@@ -299,7 +298,6 @@ export const Header: React.FC = () => {
     return normalize(state.newSessionDraft.bootstrapPendingDirectory ?? state.newSessionDraft.directoryOverride ?? '');
   });
   const draftTarget = useSessionUIStore((state) => state.newSessionDraft.target);
-  const draftProjectId = useSessionUIStore((state) => state.newSessionDraft.selectedProjectId);
   const selectedSessionDirectory = useSessionUIStore((state) => state.currentSessionDirectory);
   const homeDirectory = useAppDirectoryStore((state) => state.homeDirectory);
 
@@ -487,33 +485,6 @@ export const Header: React.FC = () => {
   }, [guestPage, isArchiveSurfaceOpen, isIntegrationsCatalogSurfaceOpen, overviewRunTitle, runOverviewKey, isScheduledSurfaceOpen, isSourceBoardSurfaceOpen, isOverviewSurfaceOpen, isUsageStatsSurfaceOpen, spacesSurfaceProjectId, surfaceProjectLabel, t, worktreesSurfaceProjectId]);
 
 
-  const handleOpenDraftMiniChat = React.useCallback(() => {
-    void invokeDesktop('desktop_open_draft_mini_chat_window', {
-      directory: isChatContext ? '' : draftDirectory,
-      projectId: isChatContext ? null : draftProjectId,
-      ...getMiniChatRuntimeArgs(),
-    }).catch((error) => {
-      console.warn('[header] failed to open draft mini chat window', error);
-    });
-  }, [draftDirectory, draftProjectId, isChatContext]);
-
-  const handleOpenCurrentMiniChat = React.useCallback(() => {
-    if (isNewSessionDraftOpen) {
-      handleOpenDraftMiniChat();
-      return;
-    }
-    if (!currentSessionId) {
-      return;
-    }
-    void invokeDesktop('desktop_open_session_mini_chat_window', {
-      sessionId: currentSessionId,
-      directory: sessionDirectory || normalize(selectedSessionDirectory || '') || worktreeDirectory,
-      ...getMiniChatRuntimeArgs(),
-    }).catch((error) => {
-      console.warn('[header] failed to open session mini chat window', error);
-    });
-  }, [currentSessionId, handleOpenDraftMiniChat, isNewSessionDraftOpen, selectedSessionDirectory, sessionDirectory, worktreeDirectory]);
-  const showMiniChatHeaderAction = hasElectronDesktopIPC && (isNewSessionDraftOpen || Boolean(currentSessionId));
 
 
 
@@ -977,23 +948,6 @@ export const Header: React.FC = () => {
         <div className="flex shrink-0 items-center gap-2">
           {!isVSCode && !activeSurfaceHeader ? (
             <HeaderProjectControls buttonClassName={DESKTOP_HEADER_QUIET_ICON_BUTTON_CLASS} />
-          ) : null}
-          {showMiniChatHeaderAction ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={isNewSessionDraftOpen ? t('header.actions.newMiniChatAria') : t('header.actions.openSessionMiniChatAria')}
-                  onClick={handleOpenCurrentMiniChat}
-                  className={DESKTOP_HEADER_QUIET_ICON_BUTTON_CLASS}
-                >
-                  <Icon name="picture-in-picture-2" className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                <TooltipLabelWithShortcut label={isNewSessionDraftOpen ? t('header.actions.newMiniChat') : t('header.actions.openSessionMiniChat')} shortcut={isNewSessionDraftOpen ? formatShortcutForDisplay(getEffectiveShortcutCombo('new_mini_chat', shortcutOverrides), '') : undefined} />
-              </TooltipContent>
-            </Tooltip>
           ) : null}
           {!isVSCode ? (
             <Tooltip>
