@@ -37,10 +37,6 @@ export const createWorkspaceActions: UIStoreSlice<
   | 'setWorkStatusSectionExpanded'
   | 'setMessageQueueExpanded'
   | 'setWorkStatusScrollTop'
-  | 'setWorkStatusPanelEnabled'
-  | 'setWorkStatusPanelVisible'
-  | 'setWorkStatusPanelFits'
-  | 'setWorkStatusOverlayOpen'
   | 'setWorkStatusSectionVisible'
   | 'setWorkStatusHiddenSections'
   | 'setMobileWorkStatusSectionVisible'
@@ -303,27 +299,6 @@ export const createWorkspaceActions: UIStoreSlice<
 
   setWorkStatusScrollTop: (scrollTop) => {
     set({ workStatusScrollTop: Math.max(0, scrollTop) });
-  },
-
-  setWorkStatusPanelEnabled: (enabled) => {
-    set({ workStatusPanelEnabled: enabled });
-  },
-
-  setWorkStatusPanelVisible: (visible) => {
-    set((state) => (state.workStatusPanelVisible === visible ? state : { workStatusPanelVisible: visible }));
-  },
-
-  setWorkStatusPanelFits: (fits) => {
-    set((state) => {
-      if (state.workStatusPanelFits === fits) return state;
-      return fits
-        ? { workStatusPanelFits: true, workStatusOverlayOpen: false }
-        : { workStatusPanelFits: false };
-    });
-  },
-
-  setWorkStatusOverlayOpen: (open) => {
-    set((state) => (state.workStatusOverlayOpen === open ? state : { workStatusOverlayOpen: open }));
   },
 
   setWorkStatusSectionVisible: (sectionId, visible) => {

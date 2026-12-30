@@ -160,8 +160,6 @@ export const Header: React.FC = () => {
 
   const isVSCode = React.useMemo(() => isVSCodeRuntime(), []);
   const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
-  const workStatusPanelVisible = useUIStore((state) => state.workStatusPanelVisible);
-
   const currentSessionSnapshot = currentSessionId
     ? currentGlobalSession ?? null
     : null;
@@ -312,7 +310,7 @@ export const Header: React.FC = () => {
     ? draftTarget === 'chat'
     : isChatDirectoryForHome(sessionDirectory || selectedSessionDirectory, homeDirectory);
 
-  const showHeaderMetaRow = !isChatContext && !workStatusPanelVisible
+  const showHeaderMetaRow = !isChatContext
     && Boolean(activeProjectLabel || currentBranchLabel || spaceIdOfLocation(openDirectory) || nodeIdOfLocation(openDirectory) || (!isNewSessionDraftOpen && worktreeBadgeKind));
 
 

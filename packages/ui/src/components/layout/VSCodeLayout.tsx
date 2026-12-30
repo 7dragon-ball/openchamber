@@ -39,10 +39,7 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useSessionListSync } from '@/components/session/sidebar/list/useSessionListSync';
 import { RunOverview } from '@/components/multirun/RunOverview';
 import { RunAutoFusion } from '@/lib/multirun/autoFusion';
-import { WORK_STATUS_COLUMN_WIDTH } from '@/components/chat/work-status/useWorkStatusVisibility';
-import { beginLayoutAnimation, LAYOUT_ANIMATION_EASING } from '@/lib/layoutAnimation';
-import { useLayoutAnimationMs } from '@/hooks/useLayoutAnimationMs';
-import { setChatCovered, setWorkStatusHost, useRightSlotStore } from './rightSlot';
+import { setChatCovered } from './rightSlot';
 import { useVSCodeSidebarResize } from './useVSCodeSidebarResize';
 import { useVSCodeInitialSession } from './useVSCodeInitialSession';
 
@@ -488,19 +485,10 @@ export const VSCodeLayout: React.FC = () => {
 
 const VSCodeChatArea: React.FC<{ active: boolean }> = ({ active }) => {
   const runOverviewOpen = useUIStore((state) => state.runOverviewKey !== null);
-  const reserved = useRightSlotStore((state) => state.workStatusReserved);
-  const layoutAnimationMs = useLayoutAnimationMs();
   React.useEffect(() => {
     setChatCovered(runOverviewOpen);
     return () => setChatCovered(false);
   }, [runOverviewOpen]);
-  const column = reserved && !runOverviewOpen;
-  const columnRef = React.useRef(column);
-  React.useLayoutEffect(() => {
-    if (columnRef.current === column) return;
-    columnRef.current = column;
-    beginLayoutAnimation(layoutAnimationMs);
-  }, [column, layoutAnimationMs]);
 
   return (
     <div className="relative flex min-h-0 flex-1 overflow-hidden" data-chat-area="true">
@@ -509,16 +497,6 @@ const VSCodeChatArea: React.FC<{ active: boolean }> = ({ active }) => {
           <ChatView active={active} />
         </ErrorBoundary>
         <ErrorBoundary><RunOverview /></ErrorBoundary>
-      </div>
-      <div
-        className="relative h-full shrink-0 overflow-clip transition-[width] motion-reduce:transition-none"
-        style={{
-          width: column ? WORK_STATUS_COLUMN_WIDTH : 0,
-          transitionDuration: `${layoutAnimationMs}ms`,
-          transitionTimingFunction: LAYOUT_ANIMATION_EASING,
-        }}
-      >
-        <div ref={setWorkStatusHost} className={cn('absolute inset-y-0 inset-e-0 flex', runOverviewOpen && 'invisible')} />
       </div>
     </div>
   );

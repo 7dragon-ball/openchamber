@@ -35,19 +35,9 @@ const second = session('second');
 const ui = create<{
   runOverviewKey: string | null;
   setRunOverviewKey: (key: string | null) => void;
-  workStatusPanelEnabled: boolean;
-  setWorkStatusPanelEnabled: (enabled: boolean) => void;
-  workStatusPanelFits: boolean;
-  workStatusOverlayOpen: boolean;
-  setWorkStatusOverlayOpen: (open: boolean) => void;
-}>((set) => ({
+}>(() => ({
   runOverviewKey: null,
   setRunOverviewKey: noOp,
-  workStatusPanelEnabled: true,
-  setWorkStatusPanelEnabled: (enabled) => set({ workStatusPanelEnabled: enabled }),
-  workStatusPanelFits: false,
-  workStatusOverlayOpen: false,
-  setWorkStatusOverlayOpen: (open) => set({ workStatusOverlayOpen: open }),
 }));
 const projects = create(() => ({ projects: [], activeProjectId: null }));
 const display = create(() => ({ showArchivedSessions: false, toggleArchivedSessions: noOp }));
@@ -103,7 +93,6 @@ mock.module('@/components/views/ChatView', () => ({ ChatView: Transcript }));
 mock.module('@/components/session/SessionSidebar', () => ({ SessionSidebar: empty }));
 mock.module('@/components/session/SessionDialogs', () => ({ SessionDialogs: empty }));
 mock.module('@/components/multirun/RunOverview', () => ({ RunOverview: empty }));
-mock.module('@/components/chat/work-status/useWorkStatusVisibility', () => ({ WORK_STATUS_COLUMN_WIDTH: 324 }));
 mock.module('@/lib/multirun/autoFusion', () => ({ RunAutoFusion: empty }));
 mock.module('@/components/session/SessionSwitcherDropdown', () => ({ SessionSwitcherDropdown: empty }));
 mock.module('@/components/ui/ContextUsageDisplay', () => ({ ContextUsageDisplay: empty }));

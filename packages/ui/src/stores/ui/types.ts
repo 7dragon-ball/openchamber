@@ -144,10 +144,6 @@ export interface UIStore {
   workStatusExpandedSections: Record<string, boolean>;
   messageQueueExpanded: boolean;
   workStatusScrollTop: number;
-  workStatusPanelEnabled: boolean;
-  workStatusPanelVisible: boolean;
-  workStatusPanelFits: boolean;
-  workStatusOverlayOpen: boolean;
   workStatusHiddenSections: string[];
   workStatusSectionOrder: WorkStatusPanelSectionId[];
   workStatusSectionOrderExplicit: boolean;
@@ -428,10 +424,6 @@ export interface UIStore {
   setWorkStatusSectionExpanded: (sectionId: string, expanded: boolean) => void;
   setMessageQueueExpanded: (expanded: boolean) => void;
   setWorkStatusScrollTop: (scrollTop: number) => void;
-  setWorkStatusPanelEnabled: (enabled: boolean) => void;
-  setWorkStatusPanelVisible: (visible: boolean) => void;
-  setWorkStatusPanelFits: (fits: boolean) => void;
-  setWorkStatusOverlayOpen: (open: boolean) => void;
   setWorkStatusSectionVisible: (sectionId: string, visible: boolean) => void;
   setWorkStatusHiddenSections: (sectionIds: string[]) => void;
   setWorkStatusSectionOrder: (sectionIds: readonly string[]) => void;

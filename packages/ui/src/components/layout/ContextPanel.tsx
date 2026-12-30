@@ -54,8 +54,7 @@ import { isPluginContextPanelMode } from '@/lib/surfaces/modes';
 import { CONTEXT_SURFACES } from '@/lib/surfaces/registry';
 import { beginLayoutAnimation, cancelWhenLayoutSettled, holdLayoutAnimation, LAYOUT_ANIMATION_EASING, runWhenLayoutSettled } from '@/lib/layoutAnimation';
 import { useLayoutAnimationMs } from '@/hooks/useLayoutAnimationMs';
-import { WORK_STATUS_COLUMN_WIDTH } from '@/components/chat/work-status/useWorkStatusVisibility';
-import { isZoneCoveredByPage, setWorkStatusHost, useRightSlotStore } from './rightSlot';
+import { isZoneCoveredByPage, useRightSlotStore } from './rightSlot';
 import { sidebarPendingWidth } from './sidebarPendingWidth';
 import { changeRequestCopy } from '@/lib/source-control/changeRequestCopy';
 import { useChangeRequestTerm } from '@/lib/source-control/providers/registry';
@@ -381,8 +380,6 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const tabs = React.useMemo(() => panelState?.tabs ?? [], [panelState?.tabs]);
   const storedActiveTab = panelState ? resolveZoneActiveTab(panelState, placement, zone) : null;
   const zoneView = panelState ? getZoneView(panelState, zone) : CLOSED_ZONE_VIEW;
-  const workStatusReserved = useRightSlotStore((state) => state.workStatusReserved);
-  const workStatusBesidePanel = useRightSlotStore((state) => state.workStatusBesidePanel);
   const chatCovered = useRightSlotStore((state) => state.chatCovered);
   const coveredByPage = isZoneCoveredByPage(zone, chatCovered);
   const isOpen = Boolean(zoneView.isOpen && storedActiveTab) && !coveredByPage;
@@ -420,11 +417,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
       : null;
     return panel && tab ? sideZoneWidth(panel, tab, otherSide, state) : 0;
   });
-  const otherSideReserved = otherSide === 'right' && workStatusReserved && !chatCovered && otherSideWidth === 0
-    ? WORK_STATUS_COLUMN_WIDTH
-    : otherSideWidth;
-  const workStatusColumn = zone === 'right' && workStatusReserved && !chatCovered;
-  const cardBesidePanel = workStatusColumn && workStatusBesidePanel && !isExpanded;
+  const otherSideReserved = otherSideWidth;
   const [measuredArea, setMeasuredArea] = React.useState<number | null>(null);
   const measuredAreaSizeRef = React.useRef<number | null>(null);
   const otherSideRef = React.useRef(otherSideReserved);
@@ -517,13 +510,12 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const sizeFromDragRef = React.useRef(false);
 
   const cardRef = React.useRef<HTMLDivElement | null>(null);
-  const besidePanelRef = React.useRef(false);
   const writeDragSize = React.useCallback((next: number) => {
     const panel = panelRef.current;
     const card = cardRef.current;
     if (!panel || !card) return;
     const property = isVertical ? 'height' : 'width';
-    panel.style[property] = besidePanelRef.current ? `${next + WORK_STATUS_COLUMN_WIDTH}px` : `min(${next}px, 100%)`;
+    panel.style[property] = `min(${next}px, 100%)`;
     card.style[property] = `calc(${next}px - ${geometry.gutterSize})`;
   }, [geometry.gutterSize, isVertical]);
 
@@ -562,7 +554,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     const available = isVertical
       ? panelRef.current?.parentElement?.clientHeight
       : (panelRef.current?.closest<HTMLElement>('[data-workspace-row]')?.clientWidth ?? 0) - otherSideRef.current
-        - (cardBesidePanel ? WORK_STATUS_COLUMN_WIDTH : 0);
+        ;
     resizeAvailableSizeRef.current = available && available > 0 ? available : null;
     dragShieldRef.current?.remove();
     const shield = document.createElement('div');
@@ -572,7 +564,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     releaseResizeHoldRef.current?.();
     releaseResizeHoldRef.current = holdLayoutAnimation(isVertical ? 'height' : 'width');
     event.preventDefault();
-  }, [cardBesidePanel, directoryKey, isOpen, isVertical, size]);
+  }, [directoryKey, isOpen, isVertical, size]);
 
   const finishResize = React.useCallback(() => {
     const finalSize = clampSizeForDrag(resizingSizeRef.current ?? size);
@@ -968,18 +960,13 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     </header>
   );
 
-  const slotSize = !isOpen
-    ? (workStatusColumn ? `${WORK_STATUS_COLUMN_WIDTH}px` : '0px')
-    : cardBesidePanel
-      ? `${size + WORK_STATUS_COLUMN_WIDTH}px`
-      : `min(${size}px, 100%)`;
-  const panelOffset = cardBesidePanel ? `${WORK_STATUS_COLUMN_WIDTH}px` : '0px';
-  besidePanelRef.current = cardBesidePanel;
+  const slotSize = !isOpen ? '0px' : `min(${size}px, 100%)`;
+  const panelOffset = '0px';
 
   const leftZoneShown = zone === 'bottom' && isZoneShown(panelState, placement, 'left');
-  const rightSlotFilled = zone === 'bottom' && ((workStatusReserved && !chatCovered) || isZoneShown(panelState, placement, 'right'));
+  const rightSlotFilled = zone === 'bottom' && isZoneShown(panelState, placement, 'right');
 
-  const animationKey = `${isOpen}|${isExpanded}|${workStatusColumn}|${isOpen && cardBesidePanel}|${isOpen ? desiredSize : ''}`;
+  const animationKey = `${isOpen}|${isExpanded}|${isOpen ? desiredSize : ''}`;
   const animationKeyRef = React.useRef(animationKey);
   const coveredRef = React.useRef(chatCovered);
   const coverChanged = coveredRef.current !== chatCovered;
@@ -1033,9 +1020,6 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
       style={panelStyle}
     >
       <div ref={focusSinkRef} tabIndex={-1} className="absolute size-0 overflow-hidden outline-none" />
-      {zone === 'right' ? (
-        <div ref={setWorkStatusHost} className={cn('absolute inset-y-0 z-0 flex', cardBesidePanel ? 'inset-s-0' : 'inset-e-0', chatCovered && 'invisible')} />
-      ) : null}
       {isOpen && variant !== 'center' && (
         <div
           className={geometry.handle}

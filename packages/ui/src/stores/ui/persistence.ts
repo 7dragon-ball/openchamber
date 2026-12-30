@@ -190,9 +190,6 @@ const uiStorePersistOptions = {
       if (typeof state.workStatusScrollTop !== 'number' || !Number.isFinite(state.workStatusScrollTop)) {
         state.workStatusScrollTop = 0;
       }
-      if (typeof state.workStatusPanelEnabled !== 'boolean') {
-        state.workStatusPanelEnabled = true;
-      }
       if (!Array.isArray(state.workStatusHiddenSections)) {
         state.workStatusHiddenSections = [];
       }
@@ -336,7 +333,6 @@ const uiStorePersistOptions = {
     workStatusExpandedSections: state.workStatusExpandedSections,
     messageQueueExpanded: state.messageQueueExpanded,
     workStatusScrollTop: state.workStatusScrollTop,
-    workStatusPanelEnabled: state.workStatusPanelEnabled,
     workStatusHiddenSections: state.workStatusHiddenSections,
     workStatusSectionOrder: state.workStatusSectionOrder,
     workStatusSectionOrderExplicit: state.workStatusSectionOrderExplicit,
