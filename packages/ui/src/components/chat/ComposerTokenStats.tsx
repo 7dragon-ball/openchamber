@@ -242,7 +242,7 @@ const ComposerTokenStatsInner: React.FC<ComposerTokenStatsProps> = ({ sessionId,
     // —— 控件 ②：用量与缓存命中 ——
     const effectiveUsage = sessionUsage ?? usage;
     const usageTokensText = effectiveUsage ? `${formatCompactTokens(effectiveUsage.totalTokens)} tok` : null;
-    const usageCacheText = effectiveUsage?.hasCache ? t('chat.composerStats.cacheHit', { percent: effectiveUsage.cachePercent }) : null;
+    const usageCacheText = effectiveUsage?.hasCache ? t('chat.composerStats.cacheHit', { percent: effectiveUsage.cachePercent.toFixed(1) }) : null;
     const usageDetailText = effectiveUsage
         ? [usageTokensText, usageCacheText].filter(Boolean).join(' · ')
         : null;
@@ -419,7 +419,7 @@ const ComposerTokenStatsInner: React.FC<ComposerTokenStatsProps> = ({ sessionId,
                         <div className="my-2 h-px bg-[var(--surface-subtle)]" />
                         <div className="space-y-1.5">
                             {effectiveUsage.hasCache ? (
-                                <StatRow label={t('chat.composerStats.panel.cacheHitLabel')} value={t('chat.composerStats.cacheHit', { percent: effectiveUsage.cachePercent })} />
+                                <StatRow label={t('chat.composerStats.panel.cacheHitLabel')} value={t('chat.composerStats.cacheHit', { percent: effectiveUsage.cachePercent.toFixed(1) })} />
                             ) : null}
                             {effectiveUsage.buckets.uncachedInput > 0 ? (
                                 <StatRow label={t('chat.composerStats.panel.uncachedInput')} value={formatThousands(effectiveUsage.buckets.uncachedInput)} />

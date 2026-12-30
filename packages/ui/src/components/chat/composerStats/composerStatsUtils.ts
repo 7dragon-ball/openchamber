@@ -2,6 +2,7 @@ import type { Part } from '@/lib/opencode/model';
 import { usageRecord } from '@/lib/usage-analytics';
 
 import type { ComposerStatsMessageRecord } from '@/lib/contextUsageStats';
+import { computeCacheHitRate } from '@/stores/utils/tokenUtils';
 
 export {
     deriveContextStats,
@@ -104,22 +105,13 @@ const usageStatsFromBuckets = (buckets: TokenBuckets): SessionUsageStats | null 
     const totalTokens = buckets.uncachedInput + buckets.output + buckets.cacheRead;
     if (totalInput === 0 && buckets.output === 0) return null;
 
-    // 诚实取整：四舍五入会得到 100 而实际未满 100 时，加小数位显示 99.9%。
-    const rawPercent = totalInput > 0 ? (buckets.cacheRead / totalInput) * 100 : null;
-    let cachePercent = 0;
-    let hasCache = false;
-    if (rawPercent !== null) {
-        hasCache = true;
-        const rounded = Math.round(rawPercent);
-        if (rounded >= 100 && rawPercent < 100) {
-            const scaled = Math.round(rawPercent * 10) / 10;
-            cachePercent = scaled >= 100 ? 99.99 : scaled;
-        } else {
-            cachePercent = rounded;
-        }
-    }
+    const hitRate = computeCacheHitRate({
+        input: buckets.uncachedInput,
+        cache: { read: buckets.cacheRead, write: buckets.cacheWrite },
+    });
+    const cachePercent = hitRate.hasInput ? Math.round(hitRate.percent * 10) / 10 : 0;
 
-    return { buckets, totalInput, totalTokens, cachePercent, hasCache };
+    return { buckets, totalInput, totalTokens, cachePercent, hasCache: hitRate.hasInput };
 };
 
 export const deriveUsageStats = (messages: ComposerStatsMessageRecord[]): SessionUsageStats | null => {
