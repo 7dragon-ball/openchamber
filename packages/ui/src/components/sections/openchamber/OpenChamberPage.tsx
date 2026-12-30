@@ -132,23 +132,7 @@ const GeneralSectionContent: React.FC = () => {
 };
 
 const VisualSectionContent: React.FC = () => {
-    const isVSCode = isVSCodeRuntime();
-    return <OpenChamberVisualSettings visibleSettings={[
-        'theme',
-        'windowControlsPosition',
-        'pwaInstallName',
-        'pwaOrientation',
-        'mobileKeyboardMode',
-        'timeFormat',
-        ...(!isVSCode ? ['weekStart' as const] : []),
-        'fontSize',
-        'terminalFontSize',
-        'editorFontSize',
-        'spacing',
-        'scrollbars',
-        'inputBarOffset',
-        'animatedActivityIndicators',
-    ]} />;
+    return <OpenChamberVisualSettings visibleSettings={['theme']} />;
 };
 
 const ChatSectionContent: React.FC = () => <ChatSettings />;

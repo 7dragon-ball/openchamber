@@ -10,6 +10,7 @@ type StoredThemePreferences = {
 };
 
 const THEME_PREFERENCES_KEY_PREFIX = 'openchamber.theme.v2:';
+const THEME_DEFAULTS_MIGRATION_KEY = 'openchamber.theme.defaultsMigratedToJetbrains';
 
 export const getThemePreferencesStorageKey = (runtimeKey: string): string =>
   `${THEME_PREFERENCES_KEY_PREFIX}${encodeURIComponent(runtimeKey)}`;
@@ -51,12 +52,34 @@ const readLocalStorageItem = (key: string): string | null => {
   }
 };
 
+const mapLegacyDefaultThemeId = (themeId: string): string => {
+  if (themeId === 'openchamber-light') return DEFAULT_LIGHT_THEME_ID;
+  if (themeId === 'openchamber-dark') return DEFAULT_DARK_THEME_ID;
+  return themeId;
+};
+
 export const readThemePreferencesForRuntime = (runtimeKey: string): StoredThemePreferences | null => {
   if (isTransientRuntimeKey(runtimeKey)) {
     return null;
   }
   const raw = readLocalStorageItem(getThemePreferencesStorageKey(runtimeKey));
-  return raw ? parseStoredThemePreferences(raw) : null;
+  const parsed = raw ? parseStoredThemePreferences(raw) : null;
+  if (!parsed) return null;
+  if (readLocalStorageItem(THEME_DEFAULTS_MIGRATION_KEY) === '1') return parsed;
+  const migrated = {
+    ...parsed,
+    lightThemeId: mapLegacyDefaultThemeId(parsed.lightThemeId),
+    darkThemeId: mapLegacyDefaultThemeId(parsed.darkThemeId),
+  };
+  try {
+    localStorage.setItem(THEME_DEFAULTS_MIGRATION_KEY, '1');
+  } catch {
+    void 0;
+  }
+  if (migrated.lightThemeId !== parsed.lightThemeId || migrated.darkThemeId !== parsed.darkThemeId) {
+    writeThemePreferencesForRuntime(runtimeKey, migrated);
+  }
+  return migrated;
 };
 
 export const writeThemePreferencesForRuntime = (runtimeKey: string, preferences: StoredThemePreferences): void => {
@@ -165,11 +188,11 @@ export const resolveThemePreferencesFromSettingsSync = (
     themeMode = selectedTheme?.metadata.variant ?? settings.themeVariant ?? context.activeVariant ?? current.themeMode;
   }
 
-  let lightThemeId = settings.lightThemeId?.trim() || current.lightThemeId;
-  let darkThemeId = settings.darkThemeId?.trim() || current.darkThemeId;
+  let lightThemeId = mapLegacyDefaultThemeId(settings.lightThemeId?.trim() || current.lightThemeId);
+  let darkThemeId = mapLegacyDefaultThemeId(settings.darkThemeId?.trim() || current.darkThemeId);
   if (settings.useSystemTheme === false && selectedTheme) {
-    if (selectedTheme.metadata.variant === 'light') lightThemeId = selectedTheme.metadata.id;
-    else darkThemeId = selectedTheme.metadata.id;
+    if (selectedTheme.metadata.variant === 'light') lightThemeId = mapLegacyDefaultThemeId(selectedTheme.metadata.id);
+    else darkThemeId = mapLegacyDefaultThemeId(selectedTheme.metadata.id);
   }
 
   if (themeMode === current.themeMode && lightThemeId === current.lightThemeId && darkThemeId === current.darkThemeId) {

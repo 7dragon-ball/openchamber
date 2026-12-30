@@ -1,6 +1,6 @@
 import React from 'react';
 import { maduoduoProductName } from '@maduoduo/ui/brand';
-import { ThemeAppearancePicker } from './ThemeAppearancePicker';
+import { AppearanceColorModePicker } from './AppearanceColorModePicker';
 
 import { DEFAULT_EDITOR_FONT_SIZE, useUIStore } from '@/stores/useUIStore';
 import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
@@ -366,7 +366,7 @@ export const OpenChamberVisualSettings: React.FC<OpenChamberVisualSettingsProps>
     return (
         <>
                 {hasThemeSettings && (
-                    <ThemeAppearancePicker />
+                    <AppearanceColorModePicker />
                 )}
 
                 {hasLayoutSettings && (
