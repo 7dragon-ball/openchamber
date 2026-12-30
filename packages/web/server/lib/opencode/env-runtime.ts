@@ -7,6 +7,7 @@ import { clearAppImageArgv0FromProcessEnv } from '../inherited-env.js';
 import { mergePathValues } from './path-utils.js';
 import { WINDOWS_REGISTRY_PATH_KEYS, expandWindowsEnvReferences, parseWindowsRegistryPath, windowsRegistryPathQuery } from './windows-registry-path.js';
 import { bundledOpenCodeServerLaunch, canRunBundledOpenCodeServer, defaultBundledOpenCodeServerDirectories, isBundledOpenCodeServer, isRetiredBundledCliSetting, resolveBundledOpenCodeServer } from './bundled-opencode-server.js';
+import { isBundledOpenCodeCliPath } from './bundled-opencode-cli.js';
 import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import type { ManagedOpenCodeLaunchSpec } from './launch-contract.js';
 
@@ -44,7 +45,6 @@ const isString = (value: unknown): value is string => typeof value === 'string';
 const isSettingsObject = (value: unknown): value is { opencodeBinary?: unknown } =>
   value !== null && typeof value === 'object';
 const desktopProcess: NodeJS.Process & { resourcesPath?: string } = process;
-
 const SHELL_PROBE_TIMEOUT_MS = 5_000;
 const WINDOWS_PROBE_TIMEOUT_MS = 10_000;
 
@@ -1241,7 +1241,7 @@ export const createOpenCodeEnvRuntime = (deps: OpenCodeEnvDependencies) => {
     applyOpencodeBinaryFromSettings,
     getLoginShellEnvSnapshot,
     resolveOpencodeCliPath,
-    isBundledOpenCodePath,
+    isBundledOpenCodePath, isBundledOpenCodeCliPath: (candidate: string | null | undefined) => isBundledOpenCodeCliPath(candidate, desktopProcess.resourcesPath, process.platform),
     resolveManagedOpenCodeLaunchSpec,
     isExecutable,
     searchPathFor,

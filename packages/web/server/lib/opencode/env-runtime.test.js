@@ -181,6 +181,22 @@ describe('OpenCode env runtime', () => {
     expect(process.env.PATH).toBe(pathBefore);
   });
 
+  it('recognizes the bundled CLI binary without treating it as a server script', () => {
+    setPlatform('linux');
+    const resourcesPath = createTempDir('openchamber-cli-resources-');
+    const directory = path.join(resourcesPath, 'opencode-cli');
+    fs.mkdirSync(directory);
+    const binary = path.join(directory, 'opencode');
+    fs.writeFileSync(binary, '', { mode: 0o755 });
+    Object.defineProperty(process, 'resourcesPath', { configurable: true, value: resourcesPath });
+    const { runtime } = createRuntime({});
+
+    expect(runtime.isBundledOpenCodeCliPath(binary)).toBe(true);
+    expect(runtime.isBundledOpenCodeCliPath(path.join(directory, 'other'))).toBe(false);
+    expect(runtime.isBundledOpenCodePath(binary)).toBe(false);
+    expect(runtime.resolveManagedOpenCodeLaunchSpec(binary)).toEqual({ binary, args: [], wrapperType: null });
+  });
+
   it('runs the bundled server on the host runtime and leaves other binaries unwrapped', () => {
     setPlatform('linux');
     const entry = createBundledServer();

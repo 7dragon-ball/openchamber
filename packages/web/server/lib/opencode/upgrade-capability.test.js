@@ -17,6 +17,20 @@ describe('OpenCode upgrade capability', () => {
     });
   });
 
+  it('treats the bundled opencode-cli binary as bundled rather than self-upgradable', () => {
+    const bundled = '/Applications/Maduoduo.app/Contents/Resources/opencode-cli/opencode';
+    expect(resolveOpenCodeUpgradeCapability({
+      isExternal: false,
+      hasManagedProcess: true,
+      activeBinary: bundled,
+      isBundledBinary: (binary) => binary.endsWith('/Resources/opencode-cli/opencode'),
+    })).toEqual({
+      supported: false,
+      manager: 'openchamber',
+      reason: 'bundled',
+    });
+  });
+
   it('upgrades the CLI behind a shared service unless the administrator pins it', () => {
     const input = { isExternal: true, isSharedService: true, hasManagedProcess: false, activeBinary: null, isBundledBinary: () => false };
     expect(resolveOpenCodeUpgradeCapability(input)).toEqual({ supported: true, manager: 'opencode', reason: null });

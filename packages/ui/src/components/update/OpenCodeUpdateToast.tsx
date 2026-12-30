@@ -126,7 +126,7 @@ export const OpenCodeUpdateToast: React.FC = () => {
       };
       try {
         const status = await fetchOpenCodeUpgradeStatus();
-        if (!cancelled && runtimeKey === getRuntimeKey() && status.availableVersion) {
+        if (!cancelled && runtimeKey === getRuntimeKey() && status.availableVersion && status.reason !== 'bundled') {
           showUpdateAvailableToast(status.availableVersion, status.supported);
         }
         if (status.latestVersionLookupFailed) scheduleRetry();

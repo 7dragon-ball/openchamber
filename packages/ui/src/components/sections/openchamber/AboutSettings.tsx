@@ -454,7 +454,7 @@ export const AboutSettings: React.FC<AboutSettingsProps> = ({ initialUpdateDialo
         ),
       };
     }
-    if (!openCodeUpdateVersion) return null;
+    if (!openCodeUpdateVersion || openCode.status?.reason === 'bundled') return null;
     if (!openCode.status?.supported) {
       return {
         action: null,
