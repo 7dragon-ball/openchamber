@@ -297,4 +297,52 @@ describe('quick push server records', () => {
       registerRuntimeAPIs(null);
     }
   });
+
+  test('uploads locally restored records missing from the server', async () => {
+    const localRecord: GitQuickPushRecord = {
+      id: 'ses_local:1',
+      stage: 'noop',
+      directory: '/repo',
+      repoUrl: '',
+      branch: 'main',
+      statusKey: 'gitView.quickPush.status.noContent',
+      error: null,
+      createdAt: 1,
+    };
+    const saveRecord = mock(async (_sessionId: string, saved: QuickPushStoredRecord) => saved);
+    const listRecords = mock(async () => []);
+    registerRuntimeAPIs(runtimeAPIsWithQuickPush(quickPushApi({ saveRecord, listRecords })));
+    try {
+      useGitQuickPushStore.setState({ tasks: {}, records: { ses_local: [localRecord] } });
+      await useGitQuickPushStore.getState().loadRecords('ses_local');
+      expect(saveRecord).toHaveBeenCalledWith('ses_local', localRecord);
+      expect(useGitQuickPushStore.getState().records.ses_local).toEqual([localRecord]);
+    } finally {
+      registerRuntimeAPIs(null);
+    }
+  });
+
+  test('keeps local records visible when the server list request fails', async () => {
+    const localRecord: GitQuickPushRecord = {
+      id: 'ses_offline:1',
+      stage: 'failed',
+      directory: '/repo',
+      repoUrl: '',
+      branch: 'main',
+      statusKey: 'gitView.quickPush.status.failed',
+      error: 'offline',
+      createdAt: 1,
+    };
+    const listRecords = mock(async () => {
+      throw new Error('offline');
+    });
+    registerRuntimeAPIs(runtimeAPIsWithQuickPush(quickPushApi({ listRecords })));
+    try {
+      useGitQuickPushStore.setState({ tasks: {}, records: { ses_offline: [localRecord] } });
+      await useGitQuickPushStore.getState().loadRecords('ses_offline');
+      expect(useGitQuickPushStore.getState().records.ses_offline).toEqual([localRecord]);
+    } finally {
+      registerRuntimeAPIs(null);
+    }
+  });
 });

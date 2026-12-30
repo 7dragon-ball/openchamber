@@ -16,7 +16,7 @@ import { runQuickPushPublish, type QuickPushPublishPlan } from './publish.js';
 import { runQuickPushSync, type QuickPushFetchRequest } from './sync.js';
 import { runQuickPushTargetPlanner, type QuickPushTargetPlannerInput } from './target.js';
 import { runQuickPushPreflight } from './preflight.js';
-import { quickPushStoredRecordSchema, type QuickPushRecordsStore } from './records.js';
+import { QUICK_PUSH_SESSION_ID_PATTERN, quickPushStoredRecordSchema, type QuickPushRecordsStore } from './records.js';
 import {
   QuickPushCommitError,
   QuickPushConflictError,
@@ -110,7 +110,7 @@ const conflictRevertSchema = z.object({
   path: z.string().trim().min(1),
 });
 
-const sessionIdSchema = z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/);
+const sessionIdSchema = z.string().trim().regex(QUICK_PUSH_SESSION_ID_PATTERN);
 
 const recordsQuerySchema = z.object({
   sessionId: sessionIdSchema,

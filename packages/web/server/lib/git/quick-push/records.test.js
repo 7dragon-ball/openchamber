@@ -118,6 +118,7 @@ describe('quick push records store', () => {
     const dataDir = createTempDir();
     const store = createQuickPushRecordsStore({ dataDir });
     await expect(store.save('bad/id', record())).rejects.toThrow('Not a session id');
+    await expect(store.save('abc', record())).rejects.toThrow('Not a session id');
 
     const file = path.join(dataDir, 'quick-push-records', 'ses_test.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -154,5 +155,15 @@ describe('quick push record routes', () => {
     const res = createMockResponse();
     await get({ query: { sessionId: 'ses_test' } }, res);
     expect(res.statusCode).toBe(501);
+  });
+
+  it('rejects a short session id with 400 at the route boundary', async () => {
+    const store = createQuickPushRecordsStore({ dataDir: createTempDir() });
+    const registry = createRouteRegistry();
+    registerQuickPushRoutes(registry.app, { recordsStore: store });
+    const get = registry.handler('GET', '/api/git/quick-push/records');
+    const res = createMockResponse();
+    await get({ query: { sessionId: 'abc' } }, res);
+    expect(res.statusCode).toBe(400);
   });
 });

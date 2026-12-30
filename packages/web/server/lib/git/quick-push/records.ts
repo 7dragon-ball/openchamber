@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 
-const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{4,128}$/;
+export const QUICK_PUSH_SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{4,128}$/;
 const MAX_RECORDS = 20;
 const missingFileSchema = z.object({ code: z.literal('ENOENT') });
 
@@ -54,7 +54,7 @@ export const createQuickPushRecordsStore = ({ dataDir }: { dataDir: string }) =>
   const chains = new Map<string, Promise<unknown>>();
 
   const fileOf = (sessionId: string) => {
-    if (!SESSION_ID_PATTERN.test(sessionId)) throw new TypeError(`Not a session id: ${sessionId}`);
+    if (!QUICK_PUSH_SESSION_ID_PATTERN.test(sessionId)) throw new TypeError(`Not a session id: ${sessionId}`);
     return path.join(directory, `${sessionId}.json`);
   };
 

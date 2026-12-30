@@ -360,23 +360,48 @@ export const useGitQuickPushStore = create<GitQuickPushStore>()(
       loadRecords: async (sessionId) => {
         const quickPush = getQuickPushAPI();
         if (!quickPush) return;
-        let records: QuickPushStoredRecord[];
+        const localRecords = get().records[sessionId] ?? [];
+        let serverRecords: QuickPushStoredRecord[] | null = null;
         try {
-          records = await quickPush.listRecords(sessionId);
+          serverRecords = await quickPush.listRecords(sessionId);
         } catch {
-          return;
+          serverRecords = null;
+        }
+        const serverById = new Map<string, QuickPushStoredRecord>();
+        for (const record of serverRecords ?? []) serverById.set(record.id, record);
+        const merged = new Map<string, GitQuickPushRecord>();
+        for (const record of serverRecords ?? []) merged.set(record.id, toClientRecord(record));
+        for (const record of localRecords) {
+          const existing = merged.get(record.id);
+          if (!existing) merged.set(record.id, record);
+          else if (record.contextSharedAt !== undefined && existing.contextSharedAt === undefined) {
+            merged.set(record.id, { ...existing, contextSharedAt: record.contextSharedAt });
+          }
+        }
+        const mergedList = [...merged.values()]
+          .sort((left, right) => left.createdAt - right.createdAt)
+          .slice(-MAX_RECORDS_PER_SESSION);
+        if (serverRecords !== null) {
+          const mergedIds = new Set(mergedList.map((record) => record.id));
+          const missing = localRecords.filter((record) => {
+            if (!mergedIds.has(record.id)) return false;
+            const serverRecord = serverById.get(record.id);
+            if (!serverRecord) return true;
+            return record.contextSharedAt !== undefined && serverRecord.contextSharedAt === undefined;
+          });
+          if (missing.length > 0) {
+            await Promise.allSettled(missing.map((record) => quickPush.saveRecord(sessionId, record)));
+          }
         }
         set((state) => {
-          const merged = new Map<string, GitQuickPushRecord>();
-          for (const record of records) merged.set(record.id, toClientRecord(record));
+          const mergedMap = new Map<string, GitQuickPushRecord>();
+          for (const record of mergedList) mergedMap.set(record.id, record);
           for (const record of state.records[sessionId] ?? []) {
-            const existing = merged.get(record.id);
-            if (!existing) merged.set(record.id, record);
-            else if (record.contextSharedAt !== undefined && existing.contextSharedAt === undefined) {
-              merged.set(record.id, { ...existing, contextSharedAt: record.contextSharedAt });
-            }
+            if (!mergedMap.has(record.id)) mergedMap.set(record.id, record);
           }
-          const next = [...merged.values()].sort((left, right) => left.createdAt - right.createdAt).slice(-MAX_RECORDS_PER_SESSION);
+          const next = [...mergedMap.values()]
+            .sort((left, right) => left.createdAt - right.createdAt)
+            .slice(-MAX_RECORDS_PER_SESSION);
           return { records: { ...state.records, [sessionId]: next } };
         });
       },
@@ -384,12 +409,15 @@ export const useGitQuickPushStore = create<GitQuickPushStore>()(
     {
       name: 'git-quick-push-store',
       storage: createJSONStorage(() => getSafeSessionStorage()),
-      partialize: (state) => ({ tasks: state.tasks }),
+      partialize: (state) => ({ tasks: state.tasks, records: state.records }),
       merge: (persistedState, currentState) => {
         if (!persistedState || typeof persistedState !== 'object') return currentState;
+        // SAFETY: persisted state is the JSON written by this store's persist middleware.
+        const persistedRecords = (persistedState as { records?: unknown }).records;
         return {
           ...currentState,
           tasks: normalizePersistedTasks((persistedState as { tasks?: unknown }).tasks),
+          records: normalizePersistedRecords(persistedRecords),
         };
       },
     },
