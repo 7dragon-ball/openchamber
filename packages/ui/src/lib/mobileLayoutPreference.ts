@@ -6,9 +6,6 @@ const normalizeMobileLayoutPreference = (value: string | null): MobileLayoutPref
   (value === 'default' ? 'default' : 'new');
 
 export const getStoredMobileLayoutPreference = (): MobileLayoutPreference => {
-  if (typeof window === 'undefined') {
-    return 'new';
-  }
   try {
     return normalizeMobileLayoutPreference(window.localStorage.getItem(MOBILE_LAYOUT_PREFERENCE_KEY));
   } catch {
@@ -17,9 +14,6 @@ export const getStoredMobileLayoutPreference = (): MobileLayoutPreference => {
 };
 
 export const setStoredMobileLayoutPreference = (value: MobileLayoutPreference): boolean => {
-  if (typeof window === 'undefined') {
-    return false;
-  }
   try {
     window.localStorage.setItem(MOBILE_LAYOUT_PREFERENCE_KEY, value);
     return true;
