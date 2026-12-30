@@ -299,7 +299,7 @@ describe('settings sync resolution', () => {
       adoptTheme: true,
       settings: { themeId: 'openchamber-dark', useSystemTheme: false, themeVariant: 'light' },
     }, current)).toEqual({
-      themeMode: 'dark', lightThemeId: 'light-theme', darkThemeId: DEFAULT_DARK_THEME_ID,
+      themeMode: 'dark', lightThemeId: 'light-theme', darkThemeId: 'openchamber-dark',
     });
   });
 
@@ -345,7 +345,7 @@ describe('settings sync resolution', () => {
 });
 
 describe('legacy default theme migration', () => {
-  test('migrates old default light and dark ids to the 1.0 defaults once', () => {
+  test('migrates each runtime old defaults once and keeps later user choices', () => {
     writeThemePreferencesForRuntime('runtime-migrate', {
       themeMode: 'system',
       lightThemeId: 'openchamber-light',
@@ -361,6 +361,22 @@ describe('legacy default theme migration', () => {
       themeMode: 'system',
       lightThemeId: 'openchamber-light',
       darkThemeId: 'openchamber-dark',
+    });
+    expect(readThemePreferencesForRuntime('runtime-migrate')).toEqual({
+      themeMode: 'system',
+      lightThemeId: 'openchamber-light',
+      darkThemeId: 'openchamber-dark',
+    });
+
+    writeThemePreferencesForRuntime('runtime-other', {
+      themeMode: 'dark',
+      lightThemeId: 'openchamber-light',
+      darkThemeId: 'openchamber-dark',
+    });
+    expect(readThemePreferencesForRuntime('runtime-other')).toEqual({
+      themeMode: 'dark',
+      lightThemeId: DEFAULT_LIGHT_THEME_ID,
+      darkThemeId: DEFAULT_DARK_THEME_ID,
     });
     expect(readThemePreferencesForRuntime('runtime-migrate')).toEqual({
       themeMode: 'system',
@@ -383,21 +399,23 @@ describe('legacy default theme migration', () => {
     });
   });
 
-  test('maps old default ids arriving from settings sync', () => {
+  test('settings sync preserves user-selected classic light and dark ids', () => {
     expect(resolveThemePreferencesFromSettingsSync(
       {
         adoptTheme: true,
         settings: {
-          useSystemTheme: true,
+          useSystemTheme: false,
+          themeId: 'openchamber-dark',
+          themeVariant: 'dark',
           lightThemeId: 'openchamber-light',
           darkThemeId: 'openchamber-dark',
         },
       },
-      { themeMode: 'light', lightThemeId: 'linear-light', darkThemeId: 'linear-dark' },
+      { themeMode: 'system', lightThemeId: DEFAULT_LIGHT_THEME_ID, darkThemeId: DEFAULT_DARK_THEME_ID },
     )).toEqual({
-      themeMode: 'system',
-      lightThemeId: DEFAULT_LIGHT_THEME_ID,
-      darkThemeId: DEFAULT_DARK_THEME_ID,
+      themeMode: 'dark',
+      lightThemeId: 'openchamber-light',
+      darkThemeId: 'openchamber-dark',
     });
   });
 });

@@ -10,10 +10,13 @@ type StoredThemePreferences = {
 };
 
 const THEME_PREFERENCES_KEY_PREFIX = 'openchamber.theme.v2:';
-const THEME_DEFAULTS_MIGRATION_KEY = 'openchamber.theme.defaultsMigratedToJetbrains';
+const THEME_DEFAULTS_MIGRATION_KEY = 'openchamber.theme.defaultsMigratedToJetBrains';
 
 export const getThemePreferencesStorageKey = (runtimeKey: string): string =>
   `${THEME_PREFERENCES_KEY_PREFIX}${encodeURIComponent(runtimeKey)}`;
+
+const getThemeDefaultsMigrationKey = (runtimeKey: string): string =>
+  `${THEME_DEFAULTS_MIGRATION_KEY}:${encodeURIComponent(runtimeKey)}`;
 
 const THEME_MODES: readonly ThemeMode[] = ['light', 'dark', 'system'];
 
@@ -65,14 +68,15 @@ export const readThemePreferencesForRuntime = (runtimeKey: string): StoredThemeP
   const raw = readLocalStorageItem(getThemePreferencesStorageKey(runtimeKey));
   const parsed = raw ? parseStoredThemePreferences(raw) : null;
   if (!parsed) return null;
-  if (readLocalStorageItem(THEME_DEFAULTS_MIGRATION_KEY) === '1') return parsed;
+  const migrationKey = getThemeDefaultsMigrationKey(runtimeKey);
+  if (readLocalStorageItem(migrationKey) === '1') return parsed;
   const migrated = {
     ...parsed,
     lightThemeId: mapLegacyDefaultThemeId(parsed.lightThemeId),
     darkThemeId: mapLegacyDefaultThemeId(parsed.darkThemeId),
   };
   try {
-    localStorage.setItem(THEME_DEFAULTS_MIGRATION_KEY, '1');
+    localStorage.setItem(migrationKey, '1');
   } catch {
     void 0;
   }
@@ -188,11 +192,11 @@ export const resolveThemePreferencesFromSettingsSync = (
     themeMode = selectedTheme?.metadata.variant ?? settings.themeVariant ?? context.activeVariant ?? current.themeMode;
   }
 
-  let lightThemeId = mapLegacyDefaultThemeId(settings.lightThemeId?.trim() || current.lightThemeId);
-  let darkThemeId = mapLegacyDefaultThemeId(settings.darkThemeId?.trim() || current.darkThemeId);
+  let lightThemeId = settings.lightThemeId?.trim() || current.lightThemeId;
+  let darkThemeId = settings.darkThemeId?.trim() || current.darkThemeId;
   if (settings.useSystemTheme === false && selectedTheme) {
-    if (selectedTheme.metadata.variant === 'light') lightThemeId = mapLegacyDefaultThemeId(selectedTheme.metadata.id);
-    else darkThemeId = mapLegacyDefaultThemeId(selectedTheme.metadata.id);
+    if (selectedTheme.metadata.variant === 'light') lightThemeId = selectedTheme.metadata.id;
+    else darkThemeId = selectedTheme.metadata.id;
   }
 
   if (themeMode === current.themeMode && lightThemeId === current.lightThemeId && darkThemeId === current.darkThemeId) {
