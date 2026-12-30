@@ -200,7 +200,7 @@ describe('settings search', () => {
     }
   });
 
-  test('finds the scrollbar preference on every surface', () => {
+  test('finds the scrollbar preference where it is rendered', () => {
     for (const context of [runtimeCtx, { ...runtimeCtx, isDesktop: true }, { ...runtimeCtx, isVSCode: true }, { ...runtimeCtx, isMobile: true }]) {
       const results = buildSettingsSearchResults({
         query: 'scrollbar',
@@ -208,11 +208,12 @@ describe('settings search', () => {
         t,
         getPageTitle: (page) => page,
       });
-      // General's Panels section holds it; VS Code has no such section and keeps it on Appearance.
-      const expected = context.isVSCode
-        ? { id: 'appearance.scrollbars-vscode', page: 'appearance' }
-        : { id: 'appearance.scrollbars', page: 'general' };
-      expect(results.find((result) => result.id === expected.id)?.page).toBe(expected.page);
+      // General's Panels section holds it; VS Code has no such section and no Appearance copy.
+      if (context.isVSCode) {
+        expect(results.some((result) => result.id.startsWith('appearance.scrollbars'))).toBe(false);
+      } else {
+        expect(results.find((result) => result.id === 'appearance.scrollbars')?.page).toBe('general');
+      }
     }
   });
 

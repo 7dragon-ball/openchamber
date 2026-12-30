@@ -1,12 +1,8 @@
 import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
-import { Button } from '@/components/ui/button';
 import { useThemeSystem } from '@/contexts/useThemeSystem';
-import { isDesktopShell, isVSCodeRuntime, isWebRuntime } from '@/lib/desktop';
-import { useDeviceInfo } from '@/lib/device';
 import { useI18n } from '@/lib/i18n';
-import { getStoredMobileLayoutPreference, setStoredMobileLayoutPreference, type MobileLayoutPreference } from '@/lib/mobileLayoutPreference';
 import { cn } from '@/lib/utils';
 import type { ThemeMode } from '@/types/theme';
 
@@ -14,11 +10,6 @@ const THEME_MODE_OPTIONS: Array<{ value: ThemeMode; labelKey: 'settings.opencham
   { value: 'system', labelKey: 'settings.openchamber.visual.option.themeMode.system' },
   { value: 'light', labelKey: 'settings.openchamber.visual.option.themeMode.light' },
   { value: 'dark', labelKey: 'settings.openchamber.visual.option.themeMode.dark' },
-];
-
-const MOBILE_LAYOUT_OPTIONS: Array<{ value: MobileLayoutPreference; labelKey: 'settings.openchamber.visual.option.mobileLayout.default' | 'settings.openchamber.visual.option.mobileLayout.new' }> = [
-  { value: 'default', labelKey: 'settings.openchamber.visual.option.mobileLayout.default' },
-  { value: 'new', labelKey: 'settings.openchamber.visual.option.mobileLayout.new' },
 ];
 
 const ThemeModeThumbnail: React.FC<{ mode: ThemeMode }> = ({ mode }) => {
@@ -66,20 +57,9 @@ const ThemeModeThumbnail: React.FC<{ mode: ThemeMode }> = ({ mode }) => {
 export const AppearanceColorModePicker: React.FC = () => {
   const { t } = useI18n();
   const { themeMode, setThemeMode } = useThemeSystem();
-  const { isMobile } = useDeviceInfo();
-  const [mobileLayoutPreference, setMobileLayoutPreference] = React.useState<MobileLayoutPreference>(() => getStoredMobileLayoutPreference());
-  const showMobileLayoutSetting = isMobile && isWebRuntime() && !isDesktopShell() && !isVSCodeRuntime();
-  const handleMobileLayoutPreferenceChange = (value: MobileLayoutPreference) => {
-    if (value === mobileLayoutPreference) {
-      return;
-    }
-    setMobileLayoutPreference(value);
-    setStoredMobileLayoutPreference(value);
-    window.location.reload();
-  };
 
   return (
-    <section className="px-2 pb-2 pt-0 space-y-2">
+    <section data-settings-item="appearance.color-mode" className="px-2 pb-2 pt-0 space-y-2">
       <div className="flex min-w-0 flex-col gap-1.5">
         <span className="typography-ui-header font-medium text-foreground">{t('settings.openchamber.visual.section.colorMode')}</span>
         <div className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-3 sm:gap-5">
@@ -118,25 +98,6 @@ export const AppearanceColorModePicker: React.FC = () => {
           })}
         </div>
       </div>
-      {showMobileLayoutSetting && (
-        <div className="flex min-w-0 flex-col gap-1.5 py-1.5">
-          <span className="typography-ui-header font-medium text-foreground">{t('settings.openchamber.visual.section.mobileLayout')}</span>
-          <div className="flex flex-wrap items-center gap-1">
-            {MOBILE_LAYOUT_OPTIONS.map((option) => (
-              <Button
-                key={option.value}
-                variant="chip"
-                size="xs"
-                aria-pressed={mobileLayoutPreference === option.value}
-                className="!font-normal"
-                onClick={() => handleMobileLayoutPreferenceChange(option.value)}
-              >
-                {t(option.labelKey)}
-              </Button>
-            ))}
-          </div>
-        </div>
-      )}
     </section>
   );
 };
