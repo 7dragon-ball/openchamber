@@ -135,6 +135,7 @@ import { contextMenuItems, createCopyLinkMenuHook } from './context-menu-clipboa
 import { cancelInterruptedDownloads } from './download-interrupt.mjs';
 import { createCopyMenuAction } from './menu-copy-action.mjs';
 import { DEFAULT_MADUODUO_BUILD_PROFILE_ID, readMaduoduoPackagedProfile } from './maduoduo-build-profile.mjs';
+import { persistMaduoduoOpenCodeBinary } from './maduoduo-settings.mjs';
 import { createFileDownloadSink } from './file-download-sink.mjs';
 import { replaceFileWithRetry } from './windows-file-replace.mjs';
 import {
@@ -1358,11 +1359,8 @@ const spawnLocalServer = async () => {
     try {
       const { installBundledMaduoduoRuntime } = await import('@openchamber/web/server/lib/maduoduo/runtime-install.js');
       const runtime = installBundledMaduoduoRuntime({ resourcesPath: process.resourcesPath });
-      await mutateSettingsRoot((root) => { root.opencodeBinary = runtime.opencodeBinary; }).catch((error) => log.warn('[electron] could not save OpenCode path:', error));
-      log.info('[electron] Maduoduo runtime installed', {
-        opencodeBinary: runtime.opencodeBinary,
-        legacyServices: runtime.legacyServices,
-      });
+      await persistMaduoduoOpenCodeBinary({ bundledBinary: runtime.opencodeBinary, readSettingsRoot, mutateSettingsRoot }).catch((error) => log.warn('[electron] could not save OpenCode path:', error));
+      log.info('[electron] Maduoduo runtime installed', { opencodeBinary: runtime.opencodeBinary, legacyServices: runtime.legacyServices });
     } catch (error) {
       log.error('[electron] Maduoduo runtime installation failed; continuing with OpenCode detection', error);
     }

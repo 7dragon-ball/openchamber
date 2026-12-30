@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 
+import { backupOpenCodeDatabase, resolveOpenCodeDatabasePath } from './database-backup.js';
 import { stopLegacyMaduoduoServices } from './legacy-services.js';
 import {
   installMaduoduoSkills,
@@ -15,6 +16,8 @@ import type { SkillsInstallResult } from './skills-install.js';
 export const WINDOWS_SERVICE_MIGRATION_VERSION = 1;
 
 export interface MaduoduoRuntimePaths {
+  opencodeDataDir: string;
+  opencodeDataPath: string;
   runtimeState: string;
 }
 
@@ -30,8 +33,11 @@ export const resolveMaduoduoRuntimePaths = ({
   const openchamberDir = env.OPENCHAMBER_DATA_DIR?.trim()
     ? path.resolve(env.OPENCHAMBER_DATA_DIR.trim())
     : path.join(home, '.config', 'openchamber');
+  const opencodeDataDir = path.join(env.XDG_DATA_HOME?.trim() || path.join(home, '.local', 'share'), 'opencode');
 
   return {
+    opencodeDataDir,
+    opencodeDataPath: resolveOpenCodeDatabasePath(env, opencodeDataDir),
     runtimeState: path.join(openchamberDir, 'maduoduo-runtime-state.json'),
   };
 };
@@ -42,18 +48,24 @@ export interface InstallMaduoduoRuntimeOptions {
   home?: string;
   env?: NodeJS.ProcessEnv;
   runCommand?: RunCommand;
+  now?: () => number;
   logger?: Pick<Console, 'warn'>;
 }
 
 export interface InstallMaduoduoRuntimeResult {
   paths: MaduoduoRuntimePaths;
   opencodeBinary: string;
+  bundledVersion: string;
+  previousVersion: string | null;
+  databaseBackupDir: string | null;
   legacyServices: LegacyServiceMigrationResult;
   skills: SkillsInstallResult;
 }
 
 const recordSchema = z.record(z.string(), z.json());
 type JsonRecord = z.infer<typeof recordSchema>;
+
+const manifestSchema = z.object({ version: z.string().min(1) });
 
 const readJsonRecord = (filePath: string): JsonRecord => {
   if (!fs.existsSync(filePath)) return {};
@@ -81,12 +93,43 @@ const statFile = (filePath: string) => {
   }
 };
 
+const readBundledVersion = (resourcesPath: string): string => {
+  const manifestPath = path.join(resourcesPath, 'opencode-cli', 'manifest.json');
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error(`Bundled OpenCode CLI manifest not found: ${manifestPath}`);
+  }
+  const parsed = manifestSchema.safeParse(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
+  if (!parsed.success) {
+    throw new Error(`Invalid bundled OpenCode CLI manifest: ${manifestPath}`);
+  }
+  return parsed.data.version;
+};
+
+const legacyDeploymentPaths = ({
+  platform,
+  home,
+  env,
+}: {
+  platform: NodeJS.Platform;
+  home: string;
+  env: NodeJS.ProcessEnv;
+}) => {
+  const installDir = platform === 'win32'
+    ? path.join(env.LOCALAPPDATA?.trim() || path.join(home, 'AppData', 'Local'), 'Programs', 'opencode')
+    : path.join(home, '.local', 'bin');
+  return {
+    binary: path.join(installDir, platform === 'win32' ? 'opencode.exe' : 'opencode'),
+    wrapper: path.join(installDir, platform === 'win32' ? 'maduoduo.cmd' : 'maduoduo'),
+  };
+};
+
 export const installBundledMaduoduoRuntime = ({
   resourcesPath,
   platform = process.platform,
   home = os.homedir(),
   env = process.env,
   runCommand,
+  now = Date.now,
   logger = console,
 }: InstallMaduoduoRuntimeOptions = {}): InstallMaduoduoRuntimeResult => {
   if (!resourcesPath) {
@@ -106,6 +149,30 @@ export const installBundledMaduoduoRuntime = ({
   if (statFile(opencodeBinary) === null) {
     throw new Error(`Bundled OpenCode CLI not found: ${opencodeBinary}`);
   }
+  const bundledVersion = readBundledVersion(resourcesPath);
+  const previousVersionResult = z.string().min(1).safeParse(runtimeState.opencodeRuntimeVersion);
+  const previousVersion = previousVersionResult.success ? previousVersionResult.data : null;
+
+  let databaseBackupDir: string | null = null;
+  if (previousVersion !== null && previousVersion !== bundledVersion) {
+    databaseBackupDir = backupOpenCodeDatabase({
+      dataDir: paths.opencodeDataDir,
+      dbPath: paths.opencodeDataPath,
+      version: bundledVersion,
+      now,
+    }).backupDir;
+  }
+
+  if (previousVersion !== null && runtimeState.legacyUserDeploymentCleaned !== true) {
+    const legacy = legacyDeploymentPaths({ platform, home, env });
+    for (const target of [legacy.wrapper, legacy.binary]) {
+      try {
+        fs.rmSync(target, { force: true });
+      } catch {
+        void 0;
+      }
+    }
+  }
 
   const skills = installMaduoduoSkills({
     sourceRoot: resolveBundledSkillsRoot(resourcesPath),
@@ -114,9 +181,12 @@ export const installBundledMaduoduoRuntime = ({
     logger,
   });
 
-  const nextRuntimeState = skills.complete
-    ? { ...runtimeState, installedSkillsSignature: skills.signature }
-    : runtimeState;
+  const nextRuntimeState: JsonRecord = {
+    ...runtimeState,
+    opencodeRuntimeVersion: bundledVersion,
+    legacyUserDeploymentCleaned: true,
+  };
+  if (skills.complete) nextRuntimeState.installedSkillsSignature = skills.signature;
   const windowsState = platform === 'win32' && !windowsServicesMigrated
     ? { ...nextRuntimeState, windowsServiceMigrationVersion: WINDOWS_SERVICE_MIGRATION_VERSION }
     : nextRuntimeState;
@@ -127,6 +197,9 @@ export const installBundledMaduoduoRuntime = ({
   return {
     paths,
     opencodeBinary,
+    bundledVersion,
+    previousVersion,
+    databaseBackupDir,
     legacyServices,
     skills,
   };
