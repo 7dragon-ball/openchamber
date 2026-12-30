@@ -893,36 +893,6 @@ export const saveDesktopMarkdownFile = async (
   }
 };
 
-export const openDesktopProjectInApp = async (
-  projectPath: string,
-  appId: string,
-  appName: string,
-): Promise<boolean> => {
-  if (!hasDesktopInvoke() || !isDesktopLocalOriginActive()) {
-    return false;
-  }
-
-  const trimmedProjectPath = projectPath?.trim();
-  const trimmedAppId = appId?.trim();
-  const trimmedAppName = appName?.trim();
-
-  if (!trimmedProjectPath || !trimmedAppId || !trimmedAppName) {
-    return false;
-  }
-
-  try {
-    await invokeDesktop('desktop_open_in_app', {
-      projectPath: trimmedProjectPath,
-      appId: trimmedAppId,
-      appName: trimmedAppName,
-    });
-    return true;
-  } catch (error) {
-    console.warn('Failed to open project in app', error);
-    return false;
-  }
-};
-
 export const openDesktopFileInApp = async (
   filePath: string,
   appId: string,

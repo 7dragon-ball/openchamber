@@ -12,7 +12,7 @@ interface ThemeInstallRequestState {
   take: () => string | null;
 }
 
-export const useThemeInstallRequestStore = create<ThemeInstallRequestState>((set, get) => ({
+const useThemeInstallRequestStore = create<ThemeInstallRequestState>((set, get) => ({
   requests: [],
   take: () => {
     const [first, ...rest] = get().requests;

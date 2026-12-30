@@ -36,7 +36,6 @@ export const OPEN_IN_APPS: OpenInApp[] = [
 
 export const DEFAULT_OPEN_IN_APP_ID = 'finder';
 export const OPEN_IN_ALWAYS_AVAILABLE_APP_IDS = new Set(['finder', 'terminal']);
-export const OPEN_IN_SSH_APP_IDS = new Set(['vscode', 'vscode-insiders', 'zed']);
 
 export const openAndRememberApp = async <T,>(open: () => Promise<T>, remember: () => Promise<void>): Promise<T> => {
   const [opened] = await Promise.all([open(), remember()]);

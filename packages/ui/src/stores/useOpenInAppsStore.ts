@@ -5,7 +5,7 @@ import { isDesktopSshRuntimeActive } from '@/lib/desktopSsh';
 import { OPEN_IN_APPS, DEFAULT_OPEN_IN_APP_ID, OPEN_IN_ALWAYS_AVAILABLE_APP_IDS, getOpenInAppById, getPlatformOpenInApp, type OpenInApp } from '@/lib/openInApps';
 import { type SettingsSyncedDetail, updateDesktopSettings } from '@/lib/persistence';
 
-export type OpenInAppOption = OpenInApp;
+type OpenInAppOption = OpenInApp;
 
 type OpenInAppsState = {
   selectedAppId: string;
