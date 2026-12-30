@@ -1358,12 +1358,9 @@ const spawnLocalServer = async () => {
     try {
       const { installBundledMaduoduoRuntime } = await import('@openchamber/web/server/lib/maduoduo/runtime-install.js');
       const runtime = installBundledMaduoduoRuntime({ resourcesPath: process.resourcesPath });
+      process.env.OPENCODE_BINARY = runtime.opencodeBinary;
       log.info('[electron] Maduoduo runtime installed', {
         opencodeBinary: runtime.opencodeBinary,
-        bundledVersion: runtime.bundledVersion,
-        previousVersion: runtime.previousVersion,
-        alreadyCurrent: runtime.alreadyCurrent,
-        databaseBackupDir: runtime.databaseBackupDir,
         legacyServices: runtime.legacyServices,
       });
     } catch (error) {
