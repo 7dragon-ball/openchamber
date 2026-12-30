@@ -759,38 +759,33 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
 
     const hasLight = isString(settings.lightThemeId) && settings.lightThemeId.trim().length > 0;
     const hasDark = isString(settings.darkThemeId) && settings.darkThemeId.trim().length > 0;
+    const defaultLight = 'jetbrains-light';
+    const defaultDark = 'flexoki-dark';
+    const legacyLight = 'openchamber-light';
+    const legacyDark = 'openchamber-dark';
+    const explicitLegacyTheme = themeId === legacyLight || themeId === legacyDark;
 
-    if (hasLight && hasDark) {
-      return { settings, changed: false };
-    }
-
-    const defaultLight = 'openchamber-light';
-    const defaultDark = 'openchamber-dark';
-
-    let nextLightThemeId = hasLight ? settings.lightThemeId : undefined;
-    let nextDarkThemeId = hasDark ? settings.darkThemeId : undefined;
-
-    if (!hasLight) {
-      if (themeId && themeVariant === 'light') {
-        nextLightThemeId = themeId;
-      } else {
-        nextLightThemeId = defaultLight;
-      }
-    }
-
-    if (!hasDark) {
-      if (themeId && themeVariant === 'dark') {
-        nextDarkThemeId = themeId;
-      } else {
-        nextDarkThemeId = defaultDark;
-      }
-    }
+    const nextLightThemeId = hasLight
+      ? (settings.lightThemeId === legacyLight && !explicitLegacyTheme ? defaultLight : settings.lightThemeId)
+      : (themeId && themeVariant === 'light' ? themeId : defaultLight);
+    const nextDarkThemeId = hasDark
+      ? (settings.darkThemeId === legacyDark && !explicitLegacyTheme ? defaultDark : settings.darkThemeId)
+      : (themeId && themeVariant === 'dark' ? themeId : defaultDark);
 
     const changes = { ...settings };
-    if (nextLightThemeId) changes.lightThemeId = nextLightThemeId;
-    if (nextDarkThemeId) changes.darkThemeId = nextDarkThemeId;
+    let changed = false;
+    if (nextLightThemeId && nextLightThemeId !== settings.lightThemeId) {
+      changes.lightThemeId = nextLightThemeId;
+      changed = true;
+    }
+    if (nextDarkThemeId && nextDarkThemeId !== settings.darkThemeId) {
+      changes.darkThemeId = nextDarkThemeId;
+      changed = true;
+    }
+    if (!changed) {
+      return { settings, changed: false };
+    }
     const merged = mergePersistedSettings(settings, changes);
-
     return { settings: merged, changed: true };
   };
 

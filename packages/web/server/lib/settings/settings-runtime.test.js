@@ -1167,11 +1167,40 @@ describe('settings runtime', () => {
     const { runtime, cleanup } = await createRuntime();
     try {
       await expect(runtime.readSettingsFromDiskMigrated()).resolves.toMatchObject({
+        lightThemeId: 'jetbrains-light',
+        darkThemeId: 'flexoki-dark',
+      });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('migrates legacy default themes to the new defaults while keeping explicit classic selections', async () => {
+    const legacyDefaults = await createRuntime();
+    const explicitSelection = await createRuntime();
+    try {
+      await fsPromises.writeFile(legacyDefaults.settingsFilePath, JSON.stringify({
+        lightThemeId: 'openchamber-light',
+        darkThemeId: 'openchamber-dark',
+      }), 'utf8');
+      await expect(legacyDefaults.runtime.readSettingsFromDiskMigrated()).resolves.toMatchObject({
+        lightThemeId: 'jetbrains-light',
+        darkThemeId: 'flexoki-dark',
+      });
+
+      await fsPromises.writeFile(explicitSelection.settingsFilePath, JSON.stringify({
+        themeId: 'openchamber-light',
+        lightThemeId: 'openchamber-light',
+        darkThemeId: 'openchamber-dark',
+      }), 'utf8');
+      await expect(explicitSelection.runtime.readSettingsFromDiskMigrated()).resolves.toMatchObject({
+        themeId: 'openchamber-light',
         lightThemeId: 'openchamber-light',
         darkThemeId: 'openchamber-dark',
       });
     } finally {
-      await cleanup();
+      await legacyDefaults.cleanup();
+      await explicitSelection.cleanup();
     }
   });
 
