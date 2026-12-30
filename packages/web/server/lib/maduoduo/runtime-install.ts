@@ -15,7 +15,6 @@ import type { SkillsInstallResult } from './skills-install.js';
 export const WINDOWS_SERVICE_MIGRATION_VERSION = 1;
 
 export interface MaduoduoRuntimePaths {
-  openchamberSettings: string;
   runtimeState: string;
 }
 
@@ -33,7 +32,6 @@ export const resolveMaduoduoRuntimePaths = ({
     : path.join(home, '.config', 'openchamber');
 
   return {
-    openchamberSettings: path.join(openchamberDir, 'settings.json'),
     runtimeState: path.join(openchamberDir, 'maduoduo-runtime-state.json'),
   };
 };
@@ -57,15 +55,12 @@ export interface InstallMaduoduoRuntimeResult {
 const recordSchema = z.record(z.string(), z.json());
 type JsonRecord = z.infer<typeof recordSchema>;
 
-const readJsonRecord = (filePath: string, strict = false): JsonRecord => {
+const readJsonRecord = (filePath: string): JsonRecord => {
   if (!fs.existsSync(filePath)) return {};
   try {
     const parsed = recordSchema.safeParse(JSON.parse(fs.readFileSync(filePath, 'utf8')));
-    if (parsed.success) return parsed.data;
-    if (strict) throw new Error(`Expected a JSON object: ${filePath}`);
-    return {};
-  } catch (error) {
-    if (strict) throw error;
+    return parsed.success ? parsed.data : {};
+  } catch {
     return {};
   }
 };
@@ -111,10 +106,6 @@ export const installBundledMaduoduoRuntime = ({
   if (statFile(opencodeBinary) === null) {
     throw new Error(`Bundled OpenCode CLI not found: ${opencodeBinary}`);
   }
-
-  const settings = readJsonRecord(paths.openchamberSettings, true);
-  settings.opencodeBinary = opencodeBinary;
-  writeJsonAtomic(paths.openchamberSettings, settings);
 
   const skills = installMaduoduoSkills({
     sourceRoot: resolveBundledSkillsRoot(resourcesPath),

@@ -30,24 +30,22 @@ afterEach(() => {
 });
 
 describe('Maduoduo runtime install', () => {
-  test('resolves settings and state paths', () => {
+  test('resolves runtime state path', () => {
     const paths = resolveMaduoduoRuntimePaths({ home: '/tmp/home', env: {} });
-    expect(paths.openchamberSettings).toBe('/tmp/home/.config/openchamber/settings.json');
     expect(paths.runtimeState).toBe('/tmp/home/.config/openchamber/maduoduo-runtime-state.json');
 
     const overridden = resolveMaduoduoRuntimePaths({
       home: '/tmp/home',
       env: { OPENCHAMBER_DATA_DIR: '/tmp/oc-data' },
     });
-    expect(overridden.openchamberSettings).toBe('/tmp/oc-data/settings.json');
     expect(overridden.runtimeState).toBe('/tmp/oc-data/maduoduo-runtime-state.json');
   });
 
-  test('runs the bundled macOS OpenCode in place and persists it in settings', () => {
+  test('runs the bundled macOS OpenCode in place without touching malformed settings', () => {
     const { home, resourcesPath, env } = makeWorkspace();
     const settingsPath = path.join(home, '.config', 'openchamber', 'settings.json');
     fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
-    fs.writeFileSync(settingsPath, JSON.stringify({ lightThemeId: 'keep-me' }), 'utf8');
+    fs.writeFileSync(settingsPath, '{broken', 'utf8');
 
     const result = installBundledMaduoduoRuntime({ resourcesPath, platform: 'darwin', home, env, logger: quietLogger });
 
@@ -56,10 +54,7 @@ describe('Maduoduo runtime install', () => {
     expect(fs.readFileSync(bundledBinary, 'utf8')).toBe('bundled-cli');
     expect(fs.existsSync(path.join(home, '.local', 'bin', 'opencode'))).toBe(false);
     expect(fs.existsSync(path.join(home, '.local', 'bin', 'maduoduo'))).toBe(false);
-    expect(JSON.parse(fs.readFileSync(result.paths.openchamberSettings, 'utf8'))).toMatchObject({
-      lightThemeId: 'keep-me',
-      opencodeBinary: bundledBinary,
-    });
+    expect(fs.readFileSync(settingsPath, 'utf8')).toBe('{broken');
     const state = JSON.parse(fs.readFileSync(path.join(home, '.config', 'openchamber', 'maduoduo-runtime-state.json'), 'utf8'));
     expect(state.opencodeRuntimeVersion).toBeUndefined();
     expect(result.skills).toMatchObject({ status: 'installed', installed: ['sample-skill'], complete: true });
@@ -92,9 +87,6 @@ describe('Maduoduo runtime install', () => {
     for (const [command] of commands) {
       expect(command).toBe('schtasks.exe');
     }
-    expect(JSON.parse(fs.readFileSync(result.paths.openchamberSettings, 'utf8'))).toMatchObject({
-      opencodeBinary: bundledBinary,
-    });
   });
 
   test('throws when the bundled OpenCode binary is missing', () => {
@@ -131,7 +123,7 @@ describe('Maduoduo runtime install', () => {
 
     expect(() => installBundledMaduoduoRuntime({ resourcesPath, platform: 'darwin', home, env, runCommand, logger: quietLogger }))
       .toThrow('Legacy Maduoduo LaunchAgent is still loaded: com.maduoduo.opencode-server');
-    expect(fs.existsSync(path.join(home, '.config', 'openchamber', 'settings.json'))).toBe(false);
+    expect(fs.existsSync(path.join(home, '.agents', 'skills', 'sample-skill', 'SKILL.md'))).toBe(false);
   });
 
   test('skips Windows service cleanup once the marker is recorded', () => {
