@@ -123,6 +123,40 @@ const legacyDeploymentPaths = ({
   };
 };
 
+export const cleanupLegacyMaduoduoWrapper = ({
+  platform = process.platform,
+  home = os.homedir(),
+  env = process.env,
+  logger = console,
+}: Pick<InstallMaduoduoRuntimeOptions, 'platform' | 'home' | 'env' | 'logger'> = {}): boolean => {
+  const paths = resolveMaduoduoRuntimePaths({ home, env });
+  const runtimeState = readJsonRecord(paths.runtimeState);
+  const versionResult = z.string().min(1).safeParse(runtimeState.opencodeRuntimeVersion);
+  if (!versionResult.success || runtimeState.legacyUserDeploymentCleaned === true) return false;
+
+  const legacy = legacyDeploymentPaths({ platform, home, env });
+  const expectedWrapper = platform === 'win32'
+    ? '@echo off\r\n"%~dp0opencode.exe" %*\r\n'
+    : '#!/usr/bin/env bash\nexec "$(dirname "$0")/opencode" "$@"\n';
+  let completed = true;
+  if (fs.existsSync(legacy.wrapper)) {
+    try {
+      const content = fs.readFileSync(legacy.wrapper, 'utf8');
+      if (content === expectedWrapper) fs.rmSync(legacy.wrapper, { force: true });
+    } catch (error) {
+      completed = false;
+      logger.warn('[maduoduo] could not clean legacy wrapper:', error instanceof Error ? error.message : String(error));
+    }
+  }
+  if (!completed) return false;
+
+  const nextState = { ...runtimeState, legacyUserDeploymentCleaned: true };
+  if (JSON.stringify(nextState) !== JSON.stringify(runtimeState)) {
+    writeJsonAtomic(paths.runtimeState, nextState);
+  }
+  return true;
+};
+
 export const installBundledMaduoduoRuntime = ({
   resourcesPath,
   platform = process.platform,
@@ -163,17 +197,6 @@ export const installBundledMaduoduoRuntime = ({
     }).backupDir;
   }
 
-  if (previousVersion !== null && runtimeState.legacyUserDeploymentCleaned !== true) {
-    const legacy = legacyDeploymentPaths({ platform, home, env });
-    for (const target of [legacy.wrapper, legacy.binary]) {
-      try {
-        fs.rmSync(target, { force: true });
-      } catch {
-        void 0;
-      }
-    }
-  }
-
   const skills = installMaduoduoSkills({
     sourceRoot: resolveBundledSkillsRoot(resourcesPath),
     targetRoot: resolveSkillsInstallRoot(home),
@@ -184,7 +207,6 @@ export const installBundledMaduoduoRuntime = ({
   const nextRuntimeState: JsonRecord = {
     ...runtimeState,
     opencodeRuntimeVersion: bundledVersion,
-    legacyUserDeploymentCleaned: true,
   };
   if (skills.complete) nextRuntimeState.installedSkillsSignature = skills.signature;
   const windowsState = platform === 'win32' && !windowsServicesMigrated

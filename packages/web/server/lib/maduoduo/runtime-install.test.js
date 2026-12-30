@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import {
+  cleanupLegacyMaduoduoWrapper,
   installBundledMaduoduoRuntime,
   resolveMaduoduoRuntimePaths,
 } from './runtime-install.js';
@@ -70,6 +71,7 @@ describe('Maduoduo runtime install', () => {
     fs.writeFileSync(userBinary, 'user-cli', 'utf8');
 
     const result = installBundledMaduoduoRuntime({ resourcesPath, platform: 'darwin', home, env, logger: quietLogger });
+    cleanupLegacyMaduoduoWrapper({ platform: 'darwin', home, env, logger: quietLogger });
 
     const bundledBinary = path.join(resourcesPath, 'opencode-cli', 'opencode');
     expect(result.opencodeBinary).toBe(bundledBinary);
@@ -93,7 +95,7 @@ describe('Maduoduo runtime install', () => {
     const legacyWrapper = path.join(home, '.local', 'bin', 'maduoduo');
     fs.mkdirSync(path.dirname(legacyBinary), { recursive: true });
     fs.writeFileSync(legacyBinary, 'legacy-cli', 'utf8');
-    fs.writeFileSync(legacyWrapper, '#!/bin/sh\n', 'utf8');
+    fs.writeFileSync(legacyWrapper, '#!/usr/bin/env bash\nexec "$(dirname "$0")/opencode" "$@"\n', 'utf8');
 
     const result = installBundledMaduoduoRuntime({
       resourcesPath,
@@ -104,13 +106,43 @@ describe('Maduoduo runtime install', () => {
       logger: quietLogger,
     });
 
+    cleanupLegacyMaduoduoWrapper({ platform: 'darwin', home, env, logger: quietLogger });
     expect(result).toMatchObject({ bundledVersion: '2.4.3', previousVersion: '1.17.20' });
     expect(result.databaseBackupDir).toBe(path.join(dataHome, 'opencode', 'backups', 'maduoduo-before-2.4.3-2026-12-09T12-00-00-000Z'));
     expect(fs.readdirSync(result.databaseBackupDir).sort()).toEqual(['opencode.db', 'opencode.db-shm', 'opencode.db-wal']);
-    expect(fs.existsSync(legacyBinary)).toBe(false);
+    expect(fs.existsSync(legacyBinary)).toBe(true);
     expect(fs.existsSync(legacyWrapper)).toBe(false);
     const state = JSON.parse(fs.readFileSync(result.paths.runtimeState, 'utf8'));
     expect(state).toMatchObject({ opencodeRuntimeVersion: '2.4.3', legacyUserDeploymentCleaned: true });
+  });
+
+  test('keeps a user-modified legacy wrapper and marks cleanup complete', () => {
+    const { home, resourcesPath, env } = makeWorkspace();
+    writeState(home, { opencodeRuntimeVersion: '1.17.20' });
+    const legacyWrapper = path.join(home, '.local', 'bin', 'maduoduo');
+    fs.mkdirSync(path.dirname(legacyWrapper), { recursive: true });
+    fs.writeFileSync(legacyWrapper, '#!/bin/sh\necho custom\n', 'utf8');
+
+    installBundledMaduoduoRuntime({ resourcesPath, platform: 'darwin', home, env, logger: quietLogger });
+    cleanupLegacyMaduoduoWrapper({ platform: 'darwin', home, env, logger: quietLogger });
+
+    expect(fs.readFileSync(legacyWrapper, 'utf8')).toBe('#!/bin/sh\necho custom\n');
+    const state = JSON.parse(fs.readFileSync(path.join(home, '.config', 'openchamber', 'maduoduo-runtime-state.json'), 'utf8'));
+    expect(state.legacyUserDeploymentCleaned).toBe(true);
+  });
+
+  test('does not mark legacy cleanup complete when wrapper removal fails', () => {
+    const { home, resourcesPath, env } = makeWorkspace();
+    writeState(home, { opencodeRuntimeVersion: '1.17.20' });
+    const legacyWrapper = path.join(home, '.local', 'bin', 'maduoduo');
+    fs.mkdirSync(legacyWrapper, { recursive: true });
+
+    installBundledMaduoduoRuntime({ resourcesPath, platform: 'darwin', home, env, logger: quietLogger });
+    const cleaned = cleanupLegacyMaduoduoWrapper({ platform: 'darwin', home, env, logger: quietLogger });
+
+    expect(cleaned).toBe(false);
+    const state = JSON.parse(fs.readFileSync(path.join(home, '.config', 'openchamber', 'maduoduo-runtime-state.json'), 'utf8'));
+    expect(state.legacyUserDeploymentCleaned).not.toBe(true);
   });
 
   test('does not delete a user binary on later launches after legacy cleanup ran', () => {
