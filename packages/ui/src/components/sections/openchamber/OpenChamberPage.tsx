@@ -24,6 +24,7 @@ import { MobileAppSettings } from './MobileAppSettings';
 import { KeyboardShortcutsSettings } from './KeyboardShortcutsSettings';
 import { SettingsPageLayout } from '@/components/sections/shared/SettingsPageLayout';
 import { SettingsAnchorGate } from '@/components/sections/shared/SettingsSection';
+import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { isDesktopLocalOriginActive, isDesktopShell, isVSCodeRuntime, isWebRuntime } from '@/lib/desktop';
 import { isCapacitorApp } from '@/lib/platform';
 import { useI18n } from '@/lib/i18n';
@@ -89,6 +90,16 @@ export const OpenChamberPage: React.FC<OpenChamberPageProps> = ({ section }) => 
         spaces: t('settings.openchamber.spaces.title'),
     }[section];
 
+    if (section === 'visual') {
+        return (
+            <ScrollableOverlay outerClassName="h-full" className="w-full">
+                <div className="openchamber-page-body mx-auto max-w-3xl space-y-6 p-3 sm:p-6 sm:pt-8">
+                    <VisualSectionContent />
+                </div>
+            </ScrollableOverlay>
+        );
+    }
+
     return (
         <SettingsPageLayout
             title={pageTitle}
@@ -132,7 +143,15 @@ const GeneralSectionContent: React.FC = () => {
 };
 
 const VisualSectionContent: React.FC = () => {
-    return <OpenChamberVisualSettings visibleSettings={['theme']} />;
+    const { t } = useI18n();
+    return (
+        <div className="space-y-6">
+            <h2 className="typography-ui-header font-semibold text-foreground">
+                {t('settings.page.appearance.title')}
+            </h2>
+            <OpenChamberVisualSettings visibleSettings={['theme']} />
+        </div>
+    );
 };
 
 const ChatSectionContent: React.FC = () => <ChatSettings />;
