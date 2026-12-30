@@ -12,7 +12,6 @@ import { useObserveProjectActionRuns, useProjectActions } from './projectActions
 import { ProjectActionAgentBadge, ProjectActionRunIndicator } from './ProjectActionRunIndicator';
 import { useRunStartedByAgent } from './useRunStartedByAgent';
 import { AUTO_DISCOVER_ACTION_ID, resolveProjectActionIconName } from '@/lib/projectActions';
-import { OpenInAppButton } from '@/components/desktop/OpenInAppButton';
 import { useProjectActionsContext } from '@/hooks/useProjectActionsContext';
 
 const HeaderProjectActionComponent: React.FC<{ buttonClassName: string }> = ({ buttonClassName }) => {
@@ -125,7 +124,6 @@ const HeaderProjectControlsComponent: React.FC<{ buttonClassName: string }> = ({
   if (!projectActionsContext) return null;
   return (
     <>
-      <OpenInAppButton directory={projectActionsContext.directory} buttonClassName={buttonClassName} />
       <HeaderProjectAction buttonClassName={buttonClassName} />
     </>
   );
