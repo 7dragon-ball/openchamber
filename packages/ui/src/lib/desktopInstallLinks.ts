@@ -12,5 +12,3 @@ const takePendingDesktopInstalls = async (command: string): Promise<string[]> =>
 };
 
 export const takePendingDesktopExtensionInstalls = (): Promise<string[]> => takePendingDesktopInstalls('desktop_take_pending_extension_installs');
-
-export const takePendingDesktopThemeInstalls = (): Promise<string[]> => takePendingDesktopInstalls('desktop_take_pending_theme_installs');
