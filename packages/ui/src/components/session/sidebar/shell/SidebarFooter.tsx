@@ -52,16 +52,14 @@ export function SidebarFooter({
       {isCustomerModeBuild ? <LicenseStatusChip onOpenSettings={onOpenSettings} /> : null}
       {showUpdateButton ? (
         <div className="ms-auto flex min-w-0 items-center gap-1.5">
-          {showUpdateButton ? (
-            <button
-              type="button"
-              onClick={onOpenUpdate}
-              className={`${footerChipClassName} border border-[var(--status-info-border)] bg-[var(--status-info-background)] text-[var(--status-info)] transition-colors duration-150 hover:bg-[var(--status-info-background)]/80 hover:text-[var(--status-info)] dark:border-[var(--status-info-border)] dark:bg-[var(--status-info-background)] dark:hover:bg-[var(--status-info-background)]/80`}
-              aria-label={updateLabel}
-            >
-              {updateLabel}
-            </button>
-          ) : null}
+          <button
+            type="button"
+            onClick={onOpenUpdate}
+            className={`${footerChipClassName} border border-[var(--status-info-border)] bg-[var(--status-info-background)] text-[var(--status-info)] transition-colors duration-150 hover:bg-[var(--status-info-background)]/80 hover:text-[var(--status-info)] dark:border-[var(--status-info-border)] dark:bg-[var(--status-info-background)] dark:hover:bg-[var(--status-info-background)]/80`}
+            aria-label={updateLabel}
+          >
+            {updateLabel}
+          </button>
         </div>
       ) : null}
     </div>

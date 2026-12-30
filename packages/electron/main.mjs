@@ -1359,7 +1359,12 @@ const spawnLocalServer = async () => {
     try {
       const { installBundledMaduoduoRuntime, cleanupLegacyMaduoduoWrapper } = await import('@openchamber/web/server/lib/maduoduo/runtime-install.js');
       const runtime = installBundledMaduoduoRuntime({ resourcesPath: process.resourcesPath });
-      await persistMaduoduoOpenCodeBinary({ bundledBinary: runtime.opencodeBinary, readSettingsRoot, mutateSettingsRoot }).catch((error) => log.warn('[electron] could not save OpenCode path:', error)); cleanupLegacyMaduoduoWrapper({ logger: log });
+      try {
+        await persistMaduoduoOpenCodeBinary({ bundledBinary: runtime.opencodeBinary, readSettingsRoot, mutateSettingsRoot });
+        cleanupLegacyMaduoduoWrapper({ logger: log });
+      } catch (error) {
+        log.warn('[electron] could not save OpenCode path:', error);
+      }
       log.info('[electron] Maduoduo runtime installed', { opencodeBinary: runtime.opencodeBinary, legacyServices: runtime.legacyServices });
     } catch (error) {
       log.error('[electron] Maduoduo runtime installation failed; continuing with OpenCode detection', error);

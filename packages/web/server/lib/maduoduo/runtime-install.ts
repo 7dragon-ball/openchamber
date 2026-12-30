@@ -152,7 +152,12 @@ export const cleanupLegacyMaduoduoWrapper = ({
 
   const nextState = { ...runtimeState, legacyUserDeploymentCleaned: true };
   if (JSON.stringify(nextState) !== JSON.stringify(runtimeState)) {
-    writeJsonAtomic(paths.runtimeState, nextState);
+    try {
+      writeJsonAtomic(paths.runtimeState, nextState);
+    } catch (error) {
+      logger.warn('[maduoduo] could not record legacy wrapper cleanup:', error instanceof Error ? error.message : String(error));
+      return false;
+    }
   }
   return true;
 };

@@ -417,11 +417,10 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
       : null;
     return panel && tab ? sideZoneWidth(panel, tab, otherSide, state) : 0;
   });
-  const otherSideReserved = otherSideWidth;
   const [measuredArea, setMeasuredArea] = React.useState<number | null>(null);
   const measuredAreaSizeRef = React.useRef<number | null>(null);
-  const otherSideRef = React.useRef(otherSideReserved);
-  otherSideRef.current = otherSideReserved;
+  const otherSideRef = React.useRef(otherSideWidth);
+  otherSideRef.current = otherSideWidth;
   const isOpenRef = React.useRef(isOpen);
   isOpenRef.current = isOpen;
   const areaDecidesRef = React.useRef<(measured: number) => boolean>(() => false);
@@ -431,7 +430,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     if (measured !== null && !isVertical && isOpenRef.current) measured += sidebarPendingWidth();
     setMeasuredArea(measured !== null && areaDecidesRef.current(measured) ? measured : null);
   }, [isVertical]);
-  const areaSize = measuredArea !== null ? measuredArea - otherSideReserved : null;
+  const areaSize = measuredArea !== null ? measuredArea - otherSideWidth : null;
   const size = isTreeOnly
     ? desiredSize
     : isExpanded && areaSize !== null
@@ -487,7 +486,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const sidebarOpen = useUIStore((state) => sidebarMovesZone && state.isSidebarOpen);
   React.useLayoutEffect(() => {
     applyAreaSize();
-  }, [applyAreaSize, desiredSize, isExpanded, isOpen, otherSideReserved, sidebarOpen]);
+  }, [applyAreaSize, desiredSize, isExpanded, isOpen, otherSideWidth, sidebarOpen]);
 
   React.useEffect(() => {
     if (!isOpen || wasOpenRef.current) {
@@ -553,8 +552,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     resizingSizeRef.current = size;
     const available = isVertical
       ? panelRef.current?.parentElement?.clientHeight
-      : (panelRef.current?.closest<HTMLElement>('[data-workspace-row]')?.clientWidth ?? 0) - otherSideRef.current
-        ;
+      : (panelRef.current?.closest<HTMLElement>('[data-workspace-row]')?.clientWidth ?? 0) - otherSideRef.current;
     resizeAvailableSizeRef.current = available && available > 0 ? available : null;
     dragShieldRef.current?.remove();
     const shield = document.createElement('div');
@@ -961,7 +959,6 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   );
 
   const slotSize = !isOpen ? '0px' : `min(${size}px, 100%)`;
-  const panelOffset = '0px';
 
   const leftZoneShown = zone === 'bottom' && isZoneShown(panelState, placement, 'left');
   const rightSlotFilled = zone === 'bottom' && isZoneShown(panelState, placement, 'right');
@@ -1023,7 +1020,6 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
       {isOpen && variant !== 'center' && (
         <div
           className={geometry.handle}
-          style={{ marginInlineStart: panelOffset }}
           onPointerDown={handleResizeStart}
           role="separator"
           aria-orientation={isVertical ? 'horizontal' : 'vertical'}
@@ -1048,7 +1044,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
           ...(isVertical
             ? { height: variant === 'center' ? 'calc(100% - 0.5rem)' : cardSize, width: `calc(100% - ${(leftZoneShown ? 0 : 0.5) + (rightSlotFilled ? 0 : 0.375)}rem)` }
             : { width: cardSize }),
-          ...(zone === 'right' ? { marginInlineStart: `calc(0.5rem + ${panelOffset})` } : null),
+          ...(zone === 'right' ? { marginInlineStart: '0.5rem' } : null),
           transitionDuration: isResizing ? '0ms' : `${layoutAnimationMs}ms`,
           transitionTimingFunction: LAYOUT_ANIMATION_EASING,
         }}
