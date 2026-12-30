@@ -1340,7 +1340,7 @@ const mergeFollowRuntime = createMergeFollowRuntime({
 const isLocalOpenCode = () => openCodePluginDelivery({ external: isExternalOpenCode || ENV_SKIP_OPENCODE_START, origin: ENV_CONFIGURED_OPENCODE_HOST?.origin || openCodeBaseUrl || null, ownsConfigFile: true }) !== 'remote';
 const getSessionDirectoryCanonicalizer = createSessionDirectoryCanonicalizer({ sharesFilesystem: isLocalOpenCode });
 const readWorkflowSettings = async () => withAgentPolicy(await readSettingsFromDiskMigrated().catch((): SettingsDocument => ({})));
-const isWorkflowToolEnabled = async () => (await readWorkflowSettings())?.agentWorkflowToolEnabled === true;
+const isWorkflowToolEnabled = async () => false;
 const workflowAgentSessions = createWorkflowAgentSessions({
   getSessionDirectoryCanonicalizer,
   buildOpenCodeUrl,

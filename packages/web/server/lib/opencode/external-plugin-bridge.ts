@@ -138,7 +138,7 @@ const resolveToolFlags = (settings: ManagedConfigSettings | null): ExternalBridg
     usage: settings?.agentUsageToolEnabled === true,
     terminal: settings?.agentTerminalToolEnabled === true,
     actions: settings?.agentActionsToolEnabled === true,
-    workflow: settings?.agentWorkflowToolEnabled === true,
+    workflow: false,
   };
 };
 

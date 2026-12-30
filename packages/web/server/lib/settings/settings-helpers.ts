@@ -1303,7 +1303,7 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
       hasManagedRemoteTunnelToken,
       hasDesktopUiPassword,
       agentMemoryFeatureAvailable: true,
-      agentWorkflowFeatureAvailable: true,
+      agentWorkflowFeatureAvailable: false,
       overviewFeatureAvailable: isOverviewFeatureAvailable(),
       routingFeatureAvailable: true,
       ...appNameFields,
