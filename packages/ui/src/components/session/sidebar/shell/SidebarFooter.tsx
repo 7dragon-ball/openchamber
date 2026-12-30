@@ -3,7 +3,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Icon } from "@/components/icon/Icon";
 import { useI18n } from '@/lib/i18n';
 import { useDesktopRemoteHostActive } from '@/hooks/useDesktopRemoteHostActive';
-import { DesktopInstanceMenu } from '@/components/desktop/DesktopInstanceMenu';
 import { TooltipLabelWithShortcut } from '@/components/ui/action-toolbar';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
 import { useUIStore } from '@/stores/useUIStore';
@@ -51,7 +50,7 @@ export function SidebarFooter({
         </Tooltip>
       ) : null}
       {isCustomerModeBuild ? <LicenseStatusChip onOpenSettings={onOpenSettings} /> : null}
-      {showUpdateButton || showRuntimeButtons ? (
+      {showUpdateButton ? (
         <div className="ms-auto flex min-w-0 items-center gap-1.5">
           {showUpdateButton ? (
             <button
@@ -62,9 +61,6 @@ export function SidebarFooter({
             >
               {updateLabel}
             </button>
-          ) : null}
-          {showRuntimeButtons ? (
-            <DesktopInstanceMenu className="inline-flex h-8 min-w-0 max-w-[12rem] items-center gap-1.5 rounded-md px-2 text-muted-foreground hover:bg-interactive-hover/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50" />
           ) : null}
         </div>
       ) : null}
