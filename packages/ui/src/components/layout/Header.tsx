@@ -161,23 +161,6 @@ export const Header: React.FC = () => {
   const isVSCode = React.useMemo(() => isVSCodeRuntime(), []);
   const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
   const workStatusPanelVisible = useUIStore((state) => state.workStatusPanelVisible);
-  const workStatusPanelEnabled = useUIStore((state) => state.workStatusPanelEnabled);
-  const setWorkStatusPanelEnabled = useUIStore((state) => state.setWorkStatusPanelEnabled);
-  const workStatusPanelFits = useUIStore((state) => state.workStatusPanelFits);
-  const workStatusOverlayOpen = useUIStore((state) => state.workStatusOverlayOpen);
-  const setWorkStatusOverlayOpen = useUIStore((state) => state.setWorkStatusOverlayOpen);
-
-  const workStatusPanelShownInline = workStatusPanelEnabled && workStatusPanelFits;
-  const workStatusToggleActive = workStatusPanelShownInline || workStatusOverlayOpen;
-  const handleWorkStatusToggle = React.useCallback(() => {
-    if (workStatusPanelEnabled && !workStatusPanelFits) {
-      setWorkStatusOverlayOpen(!workStatusOverlayOpen);
-      return;
-    }
-    setWorkStatusPanelEnabled(!workStatusPanelEnabled);
-  }, [setWorkStatusOverlayOpen, setWorkStatusPanelEnabled, workStatusOverlayOpen, workStatusPanelEnabled, workStatusPanelFits]);
-
-
 
   const currentSessionSnapshot = currentSessionId
     ? currentGlobalSession ?? null
@@ -948,34 +931,6 @@ export const Header: React.FC = () => {
         <div className="flex shrink-0 items-center gap-2">
           {!isVSCode && !activeSurfaceHeader ? (
             <HeaderProjectControls buttonClassName={DESKTOP_HEADER_QUIET_ICON_BUTTON_CLASS} />
-          ) : null}
-          {!isVSCode ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  data-work-status-toggle="true"
-                  aria-pressed={workStatusToggleActive}
-                  aria-label={t('header.workStatusPanel.toggleAria')}
-                  onClick={handleWorkStatusToggle}
-                  className={cn(
-                    DESKTOP_HEADER_QUIET_ICON_BUTTON_CLASS,
-                    workStatusToggleActive && 'oc-selected text-interactive-selection-foreground hover:text-interactive-selection-foreground',
-                  )}
-                >
-                  <Icon name="panel-card" className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {workStatusPanelEnabled && !workStatusPanelFits
-                  ? (workStatusOverlayOpen
-                    ? t('header.workStatusPanel.hide')
-                    : t('header.workStatusPanel.showOverlay'))
-                  : workStatusPanelEnabled
-                    ? t('header.workStatusPanel.hide')
-                    : t('header.workStatusPanel.show')}
-              </TooltipContent>
-            </Tooltip>
           ) : null}
 
           <WindowsWindowControls visible={endEdgeOwnedByInWindowControls} position={windowControlsSide} />

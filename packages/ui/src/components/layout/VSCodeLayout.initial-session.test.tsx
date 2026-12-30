@@ -137,16 +137,7 @@ test('a fresh editor selects the second Chat from the global index while the roo
     expect(host.textContent).toContain('second Chat transcript');
     expect(host.textContent).not.toContain('first Chat transcript');
 
-    const workStatusButton = host.querySelector<HTMLButtonElement>('button[data-work-status-toggle]');
-    expect(workStatusButton).not.toBeNull();
-    // Too narrow for the inline card: the button opens the overlay.
-    await act(async () => workStatusButton?.click());
-    expect(ui.getState().workStatusOverlayOpen).toBe(true);
-    // Room for the card: the button switches the card itself off.
-    await act(async () => ui.setState({ workStatusPanelFits: true, workStatusOverlayOpen: false }));
-    await act(async () => workStatusButton?.click());
-    expect(ui.getState().workStatusPanelEnabled).toBe(false);
-    expect(ui.getState().workStatusOverlayOpen).toBe(false);
+    expect(host.querySelector('button[data-work-status-toggle]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
   }
