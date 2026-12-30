@@ -580,7 +580,7 @@ Managed local Desktop startup prefers OpenCode binaries in this order:
 0. `opencodeBinary` in the machine policy file, when an administrator pinned one. It has no fallback: an unusable pin stops startup instead of trying the entries below (see `packages/web/server/lib/enterprise-mode.js`).
 1. `settings.opencodeBinary`.
 2. Environment overrides: `OPENCODE_BINARY`, `OPENCODE_PATH`, `OPENCHAMBER_OPENCODE_PATH`, or `OPENCHAMBER_OPENCODE_BIN`.
-3. The bundled Desktop server in `process.resourcesPath/opencode-server` (`OPENCHAMBER_BUNDLED_OPENCODE_SERVER_DIR` in development). It is a script, so it never goes on PATH or into `OPENCODE_BINARY`: terminals and agent shells keep the user's own `opencode`.
+3. The bundled Desktop OpenCode: packaged builds prefer the standalone CLI in `process.resourcesPath/opencode-cli` and fall back to the bundled server script in `process.resourcesPath/opencode-server` (`OPENCHAMBER_BUNDLED_OPENCODE_CLI_DIR` / `OPENCHAMBER_BUNDLED_OPENCODE_SERVER_DIR` in development). Both are bundled sources, so they never go on PATH or into `OPENCODE_BINARY`: terminals and agent shells keep the user's own `opencode`.
 4. System installs discovered from PATH.
 5. Known npm/Bun/Homebrew/Scoop/Chocolatey and other standard install locations.
 6. Platform discovery through `where opencode` on Windows or a login shell on macOS/Linux.

@@ -4,17 +4,17 @@ import path from 'node:path';
 import test from 'node:test';
 
 import {
-  persistMaduoduoOpenCodeBinary,
+  clearLegacyMaduoduoOpenCodeBinary,
   resolveLegacyMaduoduoDeploymentPaths,
-  shouldPersistMaduoduoOpenCodeBinary,
+  shouldClearLegacyMaduoduoOpenCodeBinary,
 } from './maduoduo-settings.mjs';
 
 const noPolicy = () => ({ opencodeBinary: '' });
 const pinnedPolicy = () => ({ opencodeBinary: '/opt/admin/opencode' });
 
-const persistWithRoot = async ({ settings, bundledBinary, platform = 'darwin', home = '/home/user', env = {}, readPolicy = noPolicy }) => {
+const clearWithRoot = async ({ settings, bundledBinary, platform = 'darwin', home = '/home/user', env = {}, readPolicy = noPolicy }) => {
   const root = { ...settings };
-  const result = await persistMaduoduoOpenCodeBinary({
+  const result = await clearLegacyMaduoduoOpenCodeBinary({
     bundledBinary,
     mutateSettingsRoot: async (mutator) => {
       mutator(root);
@@ -27,43 +27,46 @@ const persistWithRoot = async ({ settings, bundledBinary, platform = 'darwin', h
   return { result, root };
 };
 
-test('persists the bundled binary when settings has no opencodeBinary', async () => {
-  const { result, root } = await persistWithRoot({ settings: { lightThemeId: 'dark' }, bundledBinary: '/app/resources/opencode-cli/opencode' });
+test('clears the bundled binary when an older build persisted it in settings', async () => {
+  const { result, root } = await clearWithRoot({
+    settings: { lightThemeId: 'dark', opencodeBinary: '/app/resources/opencode-cli/opencode' },
+    bundledBinary: '/app/resources/opencode-cli/opencode',
+  });
   assert.equal(result, true);
-  assert.deepEqual(root, { lightThemeId: 'dark', opencodeBinary: '/app/resources/opencode-cli/opencode' });
+  assert.deepEqual(root, { lightThemeId: 'dark' });
 });
 
-test('replaces the legacy user-directory deployment path', async () => {
+test('clears the legacy user-directory deployment path', async () => {
   const legacy = resolveLegacyMaduoduoDeploymentPaths({ platform: 'darwin', home: '/home/user', env: {} });
-  const { result, root } = await persistWithRoot({
+  const { result, root } = await clearWithRoot({
     settings: { opencodeBinary: legacy.binary },
     bundledBinary: '/app/resources/opencode-cli/opencode',
   });
   assert.equal(result, true);
-  assert.equal(root.opencodeBinary, '/app/resources/opencode-cli/opencode');
+  assert.equal(root.opencodeBinary, undefined);
 });
 
-test('replaces a stale bundled app path after the app moved', async () => {
-  const { result, root } = await persistWithRoot({
+test('clears a stale bundled app path after the app moved', async () => {
+  const { result, root } = await clearWithRoot({
     settings: { opencodeBinary: '/Volumes/Maduoduo/Maduoduo.app/Contents/Resources/opencode-cli/opencode' },
     bundledBinary: '/Applications/Maduoduo.app/Contents/Resources/opencode-cli/opencode',
   });
   assert.equal(result, true);
-  assert.equal(root.opencodeBinary, '/Applications/Maduoduo.app/Contents/Resources/opencode-cli/opencode');
+  assert.equal(root.opencodeBinary, undefined);
 });
 
-test('replaces a stale Windows bundled app path after the app moved', async () => {
-  const { result, root } = await persistWithRoot({
+test('clears a stale Windows bundled app path after the app moved', async () => {
+  const { result, root } = await clearWithRoot({
     settings: { opencodeBinary: 'C:\\Temp\\Maduoduo\\resources\\opencode-cli\\opencode.exe' },
     bundledBinary: 'C:\\Program Files\\Maduoduo\\resources\\opencode-cli\\opencode.exe',
     platform: 'win32',
   });
   assert.equal(result, true);
-  assert.equal(root.opencodeBinary, 'C:\\Program Files\\Maduoduo\\resources\\opencode-cli\\opencode.exe');
+  assert.equal(root.opencodeBinary, undefined);
 });
 
 test('preserves a user-configured custom binary and skips writes', async () => {
-  const { result, root } = await persistWithRoot({
+  const { result, root } = await clearWithRoot({
     settings: { opencodeBinary: '/custom/bin/opencode' },
     bundledBinary: '/app/resources/opencode-cli/opencode',
   });
@@ -71,27 +74,27 @@ test('preserves a user-configured custom binary and skips writes', async () => {
   assert.equal(root.opencodeBinary, '/custom/bin/opencode');
 });
 
-test('does not rewrite when the bundled binary is already configured', async () => {
-  const { result, root } = await persistWithRoot({
+test('skips writes when settings has no opencodeBinary', async () => {
+  const { result, root } = await clearWithRoot({
+    settings: { lightThemeId: 'dark' },
+    bundledBinary: '/app/resources/opencode-cli/opencode',
+  });
+  assert.equal(result, false);
+  assert.deepEqual(root, { lightThemeId: 'dark' });
+});
+
+test('skips settings writes when the machine policy pins opencodeBinary', async () => {
+  const { result, root } = await clearWithRoot({
     settings: { opencodeBinary: '/app/resources/opencode-cli/opencode' },
     bundledBinary: '/app/resources/opencode-cli/opencode',
+    readPolicy: pinnedPolicy,
   });
   assert.equal(result, false);
   assert.equal(root.opencodeBinary, '/app/resources/opencode-cli/opencode');
 });
 
-test('skips settings writes when the machine policy pins opencodeBinary', async () => {
-  const { result, root } = await persistWithRoot({
-    settings: {},
-    bundledBinary: '/app/resources/opencode-cli/opencode',
-    readPolicy: pinnedPolicy,
-  });
-  assert.equal(result, false);
-  assert.equal(root.opencodeBinary, undefined);
-});
-
 test('skips malformed settings instead of overwriting them', () => {
-  assert.equal(shouldPersistMaduoduoOpenCodeBinary({
+  assert.equal(shouldClearLegacyMaduoduoOpenCodeBinary({
     settings: [],
     bundledBinary: '/app/resources/opencode-cli/opencode',
     home: '/home/user',
@@ -99,7 +102,7 @@ test('skips malformed settings instead of overwriting them', () => {
     platform: 'darwin',
     readPolicy: noPolicy,
   }), false);
-  assert.equal(shouldPersistMaduoduoOpenCodeBinary({
+  assert.equal(shouldClearLegacyMaduoduoOpenCodeBinary({
     settings: { opencodeBinary: '/custom/opencode' },
     bundledBinary: '/app/resources/opencode-cli/opencode',
     home: os.homedir(),

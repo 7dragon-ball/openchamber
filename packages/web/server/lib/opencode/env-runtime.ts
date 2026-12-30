@@ -7,7 +7,7 @@ import { clearAppImageArgv0FromProcessEnv } from '../inherited-env.js';
 import { mergePathValues } from './path-utils.js';
 import { WINDOWS_REGISTRY_PATH_KEYS, expandWindowsEnvReferences, parseWindowsRegistryPath, windowsRegistryPathQuery } from './windows-registry-path.js';
 import { bundledOpenCodeServerLaunch, canRunBundledOpenCodeServer, defaultBundledOpenCodeServerDirectories, isBundledOpenCodeServer, isRetiredBundledCliSetting, resolveBundledOpenCodeServer } from './bundled-opencode-server.js';
-import { isBundledOpenCodeCliPath } from './bundled-opencode-cli.js';
+import { isBundledOpenCodeCliPath, resolveBundledOpenCodeCliPath } from './bundled-opencode-cli.js';
 import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import type { ManagedOpenCodeLaunchSpec } from './launch-contract.js';
 
@@ -311,6 +311,8 @@ export const createOpenCodeEnvRuntime = (deps: OpenCodeEnvDependencies) => {
   const isBundledOpenCodePath = (candidate: string | null | undefined) => isBundledOpenCodeServer(candidate, bundledOpenCodeServerDirectories());
 
   const bundledOpenCodeFallback = () => {
+    const bundledCli = resolveBundledOpenCodeCliPath(desktopProcess.resourcesPath, process.platform);
+    if (bundledCli && isExecutable(bundledCli)) { clearWslOpencodeResolution(); state.resolvedOpencodeBinarySource = 'bundled'; return bundledCli; }
     const bundled = resolveBundledOpenCodeServer(bundledOpenCodeServerDirectories());
     if (!bundled || !canRunBundledOpenCodeServer(resolveNodeCliPath)) return null;
     clearWslOpencodeResolution();
@@ -1047,15 +1049,11 @@ export const createOpenCodeEnvRuntime = (deps: OpenCodeEnvDependencies) => {
       }
 
       const normalized = isString(settings.opencodeBinary) ? normalizeOpencodeBinarySetting(settings.opencodeBinary) : null;
-
-      if (normalized === '' || (isString(settings.opencodeBinary) && isRetiredBundledCliSetting(settings.opencodeBinary))) {
-        if (state.resolvedOpencodeBinarySource === 'settings') {
-          delete process.env.OPENCODE_BINARY;
-        }
-        state.resolvedOpencodeBinary = null;
-        state.resolvedOpencodeBinarySource = null;
-        clearWslOpencodeResolution();
-        return null;
+      const retiredBundledCli = normalized !== null && (isBundledOpenCodeCliPath(normalized, desktopProcess.resourcesPath, process.platform) || (isString(settings.opencodeBinary) && isRetiredBundledCliSetting(settings.opencodeBinary)));
+      if (normalized === '' || retiredBundledCli) {
+        if (state.resolvedOpencodeBinarySource === 'settings') delete process.env.OPENCODE_BINARY;
+        state.resolvedOpencodeBinary = null; state.resolvedOpencodeBinarySource = null;
+        clearWslOpencodeResolution(); return null;
       }
 
       const raw = isString(settings.opencodeBinary) ? settings.opencodeBinary.trim() : '';

@@ -9,15 +9,24 @@ const canonicalPath = (candidate: string): string => {
   }
 };
 
+export const resolveBundledOpenCodeCliPath = (
+  resourcesPath: string | undefined,
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+): string | null => {
+  const executable = platform === 'win32' ? 'opencode.exe' : 'opencode';
+  const directory = env.OPENCHAMBER_BUNDLED_OPENCODE_CLI_DIR?.trim()
+    || (resourcesPath ? path.join(resourcesPath, 'opencode-cli') : '');
+  return directory ? path.join(directory, executable) : null;
+};
+
 export const isBundledOpenCodeCliPath = (
   candidate: string | null | undefined,
   resourcesPath: string | undefined,
   platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
 ): boolean => {
   if (!candidate?.trim()) return false;
-  const executable = platform === 'win32' ? 'opencode.exe' : 'opencode';
-  const directory = process.env.OPENCHAMBER_BUNDLED_OPENCODE_CLI_DIR?.trim()
-    || (resourcesPath ? path.join(resourcesPath, 'opencode-cli') : '');
-  if (!directory) return false;
-  return canonicalPath(candidate) === canonicalPath(path.join(directory, executable));
+  const bundled = resolveBundledOpenCodeCliPath(resourcesPath, platform, env);
+  return bundled !== null && canonicalPath(candidate) === canonicalPath(bundled);
 };

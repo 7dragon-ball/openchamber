@@ -27,7 +27,7 @@ const samePath = (left, right, platform) => {
 
 const isBundledCliDeploymentPath = (value) => /(?:^|[\\/])resources[\\/]opencode-cli[\\/]opencode(?:\.exe)?$/i.test(value.trim().replace(/^(["'])(.*)\1$/, '$2'));
 
-export const shouldPersistMaduoduoOpenCodeBinary = ({
+export const shouldClearLegacyMaduoduoOpenCodeBinary = ({
   settings,
   bundledBinary,
   platform = process.platform,
@@ -39,14 +39,14 @@ export const shouldPersistMaduoduoOpenCodeBinary = ({
   const parsed = settingsSchema.safeParse(settings);
   if (!parsed.success) return false;
   const current = (parsed.data.opencodeBinary ?? '').trim();
-  if (!current) return true;
-  if (samePath(current, bundledBinary, platform)) return false;
+  if (!current) return false;
+  if (samePath(current, bundledBinary, platform)) return true;
   const legacy = resolveLegacyMaduoduoDeploymentPaths({ platform, home, env });
   if (samePath(current, legacy.binary, platform)) return true;
-  return isBundledCliDeploymentPath(current) && !samePath(current, bundledBinary, platform);
+  return isBundledCliDeploymentPath(current);
 };
 
-export const persistMaduoduoOpenCodeBinary = async ({
+export const clearLegacyMaduoduoOpenCodeBinary = async ({
   bundledBinary,
   mutateSettingsRoot,
   platform = process.platform,
@@ -54,9 +54,9 @@ export const persistMaduoduoOpenCodeBinary = async ({
   env = process.env,
   readPolicy = readEnterprisePolicy,
 }) => {
-  let persisted = false;
+  let cleared = false;
   await mutateSettingsRoot((root) => {
-    const shouldPersist = shouldPersistMaduoduoOpenCodeBinary({
+    const shouldClear = shouldClearLegacyMaduoduoOpenCodeBinary({
       settings: root,
       bundledBinary,
       platform,
@@ -64,10 +64,10 @@ export const persistMaduoduoOpenCodeBinary = async ({
       env,
       readPolicy,
     });
-    if (!shouldPersist) return root;
-    root.opencodeBinary = bundledBinary;
-    persisted = true;
+    if (!shouldClear) return root;
+    delete root.opencodeBinary;
+    cleared = true;
     return root;
   });
-  return persisted;
+  return cleared;
 };
