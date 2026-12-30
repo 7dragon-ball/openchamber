@@ -41,12 +41,12 @@ export const openCodeProxyI18n = {
     'opencode.proxy.unsupportedNode.description': 'HTTP_PROXY jest ustawione, ale OpenCode działa na Node {version}, który wysyła żądania bezpośrednio. Wywołania modeli, pobieranie stron i zdalne serwery MCP mogą nie działać. Node 22.21 lub 24.5 i nowsze używają proxy.',
   },
   'zh-CN': {
-    'opencode.proxy.unsupportedNode.title': 'OpenCode 无法使用你的代理',
-    'opencode.proxy.unsupportedNode.description': '已设置 HTTP_PROXY，但 OpenCode 运行在 Node {version} 上，它会直接发送请求。模型调用、网页获取和远程 MCP 服务器可能会失败。Node 22.21 或 24.5 及更高版本会使用代理。',
+    'opencode.proxy.unsupportedNode.title': '运行引擎无法使用你的代理',
+    'opencode.proxy.unsupportedNode.description': '已设置 HTTP_PROXY，但运行引擎运行在 Node {version} 上，它会直接发送请求。模型调用、网页获取和远程 MCP 服务器可能会失败。Node 22.21 或 24.5 及更高版本会使用代理。',
   },
   'zh-TW': {
-    'opencode.proxy.unsupportedNode.title': 'OpenCode 無法使用你的代理伺服器',
-    'opencode.proxy.unsupportedNode.description': '已設定 HTTP_PROXY，但 OpenCode 執行於 Node {version}，它會直接傳送請求。模型呼叫、網頁擷取與遠端 MCP 伺服器可能會失敗。Node 22.21 或 24.5 及更新版本會使用代理伺服器。',
+    'opencode.proxy.unsupportedNode.title': '運行引擎無法使用你的代理伺服器',
+    'opencode.proxy.unsupportedNode.description': '已設定 HTTP_PROXY，但運行引擎執行於 Node {version}，它會直接傳送請求。模型呼叫、網頁擷取與遠端 MCP 伺服器可能會失敗。Node 22.21 或 24.5 及更新版本會使用代理伺服器。',
   },
   tr: {
     'opencode.proxy.unsupportedNode.title': 'OpenCode proxy sunucunuzu kullanamıyor',

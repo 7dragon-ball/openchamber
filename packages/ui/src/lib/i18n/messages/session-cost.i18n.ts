@@ -123,7 +123,7 @@ export const sessionCostI18n = {
   'zh-CN': {
     'settings.openchamber.sessionCost.title': '会话费用',
     'settings.openchamber.sessionCost.field.enabled': '会话费用过高时提醒',
-    'settings.openchamber.sessionCost.field.enabledInfo': '当会话及其子智能体的合计费用超过这些金额时，工作状态中的费用会先变黄，再变红。会话运行期间，费用一超过某个金额就会显示提示。金额为 OpenCode 报告的数值，订阅套餐可能不会按此计费。',
+    'settings.openchamber.sessionCost.field.enabledInfo': '当会话及其子智能体的合计费用超过这些金额时，工作状态中的费用会先变黄，再变红。会话运行期间，费用一超过某个金额就会显示提示。金额为运行引擎报告的数值，订阅套餐可能不会按此计费。',
     'settings.openchamber.sessionCost.field.warnAt': '变黄金额',
     'settings.openchamber.sessionCost.field.warnAtAria': '会话费用变黄的金额（美元）',
     'settings.openchamber.sessionCost.field.criticalAt': '变红金额',
@@ -135,7 +135,7 @@ export const sessionCostI18n = {
   'zh-TW': {
     'settings.openchamber.sessionCost.title': '工作階段費用',
     'settings.openchamber.sessionCost.field.enabled': '工作階段費用過高時提醒',
-    'settings.openchamber.sessionCost.field.enabledInfo': '當工作階段及其子 Agent 的合計費用超過這些金額時，工作狀態中的費用會先變黃，再變紅。工作階段執行期間，費用一超過某個金額就會顯示提示。金額為 OpenCode 回報的數值，訂閱方案可能不會依此計費。',
+    'settings.openchamber.sessionCost.field.enabledInfo': '當工作階段及其子 Agent 的合計費用超過這些金額時，工作狀態中的費用會先變黃，再變紅。工作階段執行期間，費用一超過某個金額就會顯示提示。金額為運行引擎回報的數值，訂閱方案可能不會依此計費。',
     'settings.openchamber.sessionCost.field.warnAt': '變黃金額',
     'settings.openchamber.sessionCost.field.warnAtAria': '工作階段費用變黃的金額（美元）',
     'settings.openchamber.sessionCost.field.criticalAt': '變紅金額',
