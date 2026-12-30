@@ -5,11 +5,9 @@
     "variant": "light",
     "description": "Adapted from the classic desktop theme.",
     "version": "1.0.0",
-    "author": "OpenChamber",
-    "tags": [
-      "light",
-      "opencode",
-      "ported"
+    "author": "Maduoduo",
+    "tags": ["light",
+            "ported"
     ]
   },
   "colors": {

@@ -227,7 +227,7 @@ export const settingsDict = {
   'settings.view.search.noResults': 'No matching settings',
   'settings.view.nav.group.general': '{brand}',
   'settings.view.nav.group.projects': 'Workspace',
-  'settings.view.nav.group.opencode': 'OpenCode',
+  'settings.view.nav.group.opencode': 'System',
   'settings.view.nav.group.content': 'Library',
   'settings.page.projects.title': 'Projects',
   'settings.page.remoteInstances.title': 'Machines',
