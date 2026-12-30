@@ -1,11 +1,11 @@
 {
   "metadata": {
     "id": "opencode-light",
-    "name": "OpenCode",
+    "name": "Classic",
     "variant": "light",
-    "description": "Adapted from the OpenCode desktop theme.",
+    "description": "Adapted from the classic desktop theme.",
     "version": "1.0.0",
-    "author": "OpenCode",
+    "author": "OpenChamber",
     "tags": [
       "light",
       "opencode",

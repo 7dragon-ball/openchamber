@@ -227,7 +227,7 @@ function formatUnknownToolDisplayName(toolName: string): string {
 }
 
 const OPENCODE_NAMESPACE_METADATA: ToolMetadata = {
-  displayName: 'OpenCode',
+  displayName: maduoduoProductName,
   category: 'system',
   outputLanguage: 'json',
   inputFields: []
