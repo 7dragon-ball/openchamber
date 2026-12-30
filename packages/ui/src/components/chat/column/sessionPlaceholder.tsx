@@ -18,7 +18,7 @@ export const resolveSessionPlaceholder = ({
     useCompactDraftLayout,
     isDesktopExpandedInput,
     isSessionHydrating,
-    messageCount,
+    hasTimelineContent,
     showsCachedRows,
     sessionIsWorking,
     spaceStopped,
@@ -33,7 +33,7 @@ export const resolveSessionPlaceholder = ({
     useCompactDraftLayout: boolean;
     isDesktopExpandedInput: boolean;
     isSessionHydrating: boolean;
-    messageCount: number;
+    hasTimelineContent: boolean;
     showsCachedRows: boolean;
     sessionIsWorking: boolean;
     spaceStopped: boolean;
@@ -49,7 +49,7 @@ export const resolveSessionPlaceholder = ({
         return <DraftWelcome exiting={draftPresentationExiting} />;
     }
 
-    const showHydrationSkeleton = isSessionHydrating && (messageCount === 0 || (loadStatus === 'error' && !showsCachedRows && !sessionIsWorking));
+    const showHydrationSkeleton = isSessionHydrating && (!hasTimelineContent || (loadStatus === 'error' && !showsCachedRows && !sessionIsWorking));
     if (showHydrationSkeleton) {
         if (spaceStopped && effectiveSessionDirectory) {
             return <SpaceChatPlaceholder directory={effectiveSessionDirectory} />;
@@ -97,7 +97,7 @@ export const resolveSessionPlaceholder = ({
         );
     }
 
-    if (messageCount === 0 && !sessionIsWorking) {
+    if (!hasTimelineContent && !sessionIsWorking) {
         return (
             <div
                 className={cn(

@@ -32,6 +32,7 @@ A hook here owns the lifetime of what it subscribes to. Mechanics that another m
 ### Terminal keepalive
 
 - Terminals are touched once per directory. A terminal inside an isolated space is touched in that space, so its own runtime sees the activity and does not idle-reap a session whose tab is still open.
+- `useQuickPushRecords` loads the shown session's terminal quick-push records from the server on session change, window focus, visibility return and `quick-push-records-changed` events, so every client connected to the same OpenChamber server renders the same records.
 
 ### Project actions on another server
 

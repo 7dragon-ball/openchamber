@@ -16,6 +16,7 @@ import { runQuickPushPublish, type QuickPushPublishPlan } from './publish.js';
 import { runQuickPushSync, type QuickPushFetchRequest } from './sync.js';
 import { runQuickPushTargetPlanner, type QuickPushTargetPlannerInput } from './target.js';
 import { runQuickPushPreflight } from './preflight.js';
+import { quickPushStoredRecordSchema, type QuickPushRecordsStore } from './records.js';
 import {
   QuickPushCommitError,
   QuickPushConflictError,
@@ -31,6 +32,8 @@ import {
 export interface QuickPushRouteDependencies {
   networkOperations?: ReturnType<typeof createNetworkOperations> | undefined;
   getSourceControlBinding?: ReturnType<typeof createBindingService>['get'] | undefined;
+  recordsStore?: QuickPushRecordsStore | undefined;
+  onRecordsChanged?: ((sessionId: string) => void) | undefined;
 }
 
 class QuickPushRouteError extends Error {
@@ -105,6 +108,17 @@ const conflictResolveSchema = z.object({
 const conflictRevertSchema = z.object({
   directory: directorySchema,
   path: z.string().trim().min(1),
+});
+
+const sessionIdSchema = z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/);
+
+const recordsQuerySchema = z.object({
+  sessionId: sessionIdSchema,
+});
+
+const saveRecordSchema = z.object({
+  sessionId: sessionIdSchema,
+  record: quickPushStoredRecordSchema,
 });
 
 const isQuickPushKnownError = (value: unknown): value is
@@ -413,6 +427,34 @@ export function registerQuickPushRoutes(app: Application, deps: QuickPushRouteDe
     try {
       await revertQuickPushConflictResolution(body.directory, body.path);
       return res.json({ success: true });
+    } catch (error) {
+      return sendQuickPushError(res, error);
+    }
+  });
+
+  app.get('/api/git/quick-push/records', async (req, res) => {
+    const query = parseQuery(recordsQuerySchema, req, res);
+    if (!query) return;
+    if (!deps.recordsStore) {
+      return res.status(501).json({ error: 'Quick push records are unavailable', code: 'RUNTIME_UNSUPPORTED' });
+    }
+    try {
+      return res.json({ records: await deps.recordsStore.list(query.sessionId) });
+    } catch (error) {
+      return sendQuickPushError(res, error);
+    }
+  });
+
+  app.post('/api/git/quick-push/records', async (req, res) => {
+    const body = parseBody(saveRecordSchema, req, res);
+    if (!body) return;
+    if (!deps.recordsStore) {
+      return res.status(501).json({ error: 'Quick push records are unavailable', code: 'RUNTIME_UNSUPPORTED' });
+    }
+    try {
+      const record = await deps.recordsStore.save(body.sessionId, body.record);
+      deps.onRecordsChanged?.(body.sessionId);
+      return res.json({ record });
     } catch (error) {
       return sendQuickPushError(res, error);
     }
