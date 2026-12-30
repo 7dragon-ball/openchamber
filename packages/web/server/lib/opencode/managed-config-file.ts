@@ -156,7 +156,7 @@ export const createManagedConfigRuntime = ({
     const includeUsage = settings?.agentUsageToolEnabled === true;
     const includeTerminal = settings?.agentTerminalToolEnabled === true;
     const includeActions = settings?.agentActionsToolEnabled === true;
-    const includeWorkflow = false;
+    const includeWorkflow = settings?.agentWorkflowToolEnabled === true;
 
     const directories = [];
     let permissions: ReturnType<typeof managedPermissionRules> = [];
@@ -269,7 +269,7 @@ export const createManagedConfigRuntime = ({
       content = appendManagedPlugin(content, entry, 'managed plugin');
     }
     if (enabled.policies.length > 0) content = appendManagedPolicies(content, enabled.policies);
-    if (agentToolRuntime) content = appendManagedPermissions(content, managedPermissionRules({ includeControl: true, includeWorkflow: false }));
+    if (agentToolRuntime) content = appendManagedPermissions(content, managedPermissionRules({ includeControl: true, includeWorkflow: true }));
     content = appendManagedSkills(content, enabled.skills);
     for (const [name, command] of Object.entries(enabled.commands)) content = appendManagedCommand(content, name, command);
     return { ...childEnv, OPENCODE_CONFIG_CONTENT: content };

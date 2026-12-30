@@ -275,7 +275,7 @@ export const SETTINGS_REGISTRY = {
     scope: 'instance',
     computed: true,
     parse: parseBoolean,
-    ui: uiStore('agentWorkflowFeatureAvailable', (v) => useUIStore.getState().setAgentWorkflowFeatureAvailable(v), { autoSave: false }),
+    ui: uiStore('agentWorkflowFeatureAvailable', () => useUIStore.getState().setAgentWorkflowFeatureAvailable(false), { autoSave: false }),
   }),
   overviewFeatureAvailable: field({
     scope: 'instance',
