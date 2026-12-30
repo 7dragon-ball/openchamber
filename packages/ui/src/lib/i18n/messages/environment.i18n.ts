@@ -422,7 +422,7 @@ export const environmentI18n = {
   },
   'zh-CN': {
     'settings.environment.user.title': '环境变量',
-    'settings.environment.user.info': '会添加到 OpenCode、Git、终端和项目操作的环境中。值保存在此服务器上，之后不会再显示。项目可以在“项目”中添加自己的变量。',
+    'settings.environment.user.info': '会添加到运行引擎、Git、终端和项目操作的环境中。值保存在此服务器上，之后不会再显示。项目可以在“项目”中添加自己的变量。',
     'settings.environment.user.enterpriseNote': '企业模式：这些变量会传给 Git、终端和项目操作，但不会传给 OpenCode。',
     'settings.environment.user.sharedServiceNote': '共享服务：这些变量会传给 Git、终端和项目操作，但不会传给 OpenCode。',
     'settings.environment.user.restartNote': 'OpenCode 重启后才会应用此更改。',
@@ -464,7 +464,7 @@ export const environmentI18n = {
   },
   'zh-TW': {
     'settings.environment.user.title': '環境變數',
-    'settings.environment.user.info': '會加入 OpenCode、Git、終端機和專案動作的環境中。值保存在此伺服器上，之後不會再顯示。專案可以在「專案」中加入自己的變數。',
+    'settings.environment.user.info': '會加入運行引擎、Git、終端機和專案動作的環境中。值保存在此伺服器上，之後不會再顯示。專案可以在「專案」中加入自己的變數。',
     'settings.environment.user.enterpriseNote': '企業模式：這些變數會傳給 Git、終端機和專案動作，但不會傳給 OpenCode。',
     'settings.environment.user.sharedServiceNote': '共享服務：這些變數會傳給 Git、終端機和專案動作，但不會傳給 OpenCode。',
     'settings.environment.user.restartNote': 'OpenCode 重新啟動後才會套用此變更。',
