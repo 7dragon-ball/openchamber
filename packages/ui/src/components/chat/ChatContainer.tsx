@@ -6,6 +6,7 @@ import { useGlobalSyncStore } from '@/sync/global-sync-store';
 import { useSessionSelector } from '@/sync/sync-context';
 import { useSessionRecordRefresh } from '@/sync/use-sync';
 import { isCachedTranscriptRecord } from '@/sync/transcript-cache';
+import { useGitQuickPushStore } from '@maduoduo/ui/stores/useGitQuickPushStore';
 import ChatEmptyState from './ChatEmptyState';
 import { AutoCompactGate } from './AutoCompactGate';
 import { RunningIndicator } from './RunningIndicator';
@@ -41,6 +42,7 @@ import { useColumnPromptReadOnly } from './column/useColumnPromptReadOnly';
 import { useColumnQuoteNavigation } from './column/useColumnQuoteNavigation';
 import { useColumnSessionActivity, useRetryOverlay } from './column/useColumnSessionActivity';
 import { useColumnSessionLoad } from './column/useColumnSessionLoad';
+import { useQuickPushRecords } from '@/hooks/useQuickPushRecords';
 import { useColumnTimelineScroll } from './column/useColumnTimelineScroll';
 import { useColumnTurnNavigation } from './column/useColumnTurnNavigation';
 import { useComposerPresentation } from './column/useComposerPresentation';
@@ -152,6 +154,8 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
     const isDesktopExpandedInput = isExpandedInput;
     const useCompactDraftLayout = isMobile || isVSCode || chatSurfaceMode === 'mini-chat';
     const sessionBeingCreated = useSessionUIStore((s) => (currentSessionId ? s.pendingDraftSends.has(currentSessionId) : false));
+    const quickPushRecordCount = useGitQuickPushStore((state) => (currentSessionId ? state.records[currentSessionId]?.length ?? 0 : 0));
+    useQuickPushRecords(currentSessionId);
     useSessionRecordRefresh({
         sessionID: currentSessionId ?? null,
         directory: effectiveSessionDirectory ?? null,
@@ -309,7 +313,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         useCompactDraftLayout,
         isDesktopExpandedInput,
         isSessionHydrating,
-        messageCount: allMessages.length,
+        hasTimelineContent: allMessages.length > 0 || quickPushRecordCount > 0,
         showsCachedRows: sessionMessages.some((message) => isCachedTranscriptRecord(message.info)),
         sessionIsWorking,
         spaceStopped,

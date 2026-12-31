@@ -14,7 +14,7 @@ const base: PlaceholderInput = {
   useCompactDraftLayout: false,
   isDesktopExpandedInput: false,
   isSessionHydrating: true,
-  messageCount: 0,
+  hasTimelineContent: false,
   showsCachedRows: false,
   sessionIsWorking: false,
   spaceStopped: false,
@@ -42,11 +42,16 @@ describe("resolveSessionPlaceholder", () => {
   })
 
   test("a failed history read never covers a busy session's live rows", () => {
-    expect(resolveSessionPlaceholder({ ...base, sessionIsWorking: true, messageCount: 2, loadStatus: "error" })).toBeUndefined()
+    expect(resolveSessionPlaceholder({ ...base, sessionIsWorking: true, hasTimelineContent: true, loadStatus: "error" })).toBeUndefined()
   })
 
   test("a busy session that already shows messages keeps rendering its transcript", () => {
-    expect(resolveSessionPlaceholder({ ...base, sessionIsWorking: true, messageCount: 4 })).toBeUndefined()
+    expect(resolveSessionPlaceholder({ ...base, sessionIsWorking: true, hasTimelineContent: true })).toBeUndefined()
+  })
+
+  test("a session whose only timeline entry is a quick-push record renders the transcript", () => {
+    expect(resolveSessionPlaceholder({ ...base, isSessionHydrating: false, hasTimelineContent: true })).toBeUndefined()
+    expect(resolveSessionPlaceholder({ ...base, hasTimelineContent: true })).toBeUndefined()
   })
 
   test("a loaded session with no messages renders no loading or error surface", () => {

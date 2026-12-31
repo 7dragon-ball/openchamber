@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { removalSafety } from './create-command-lock.js';
-import { registerQuickPushRoutes } from './quick-push/routes.js';
 import { registerGitStatusBatchRoute, type NonRepositoryStatus } from './status-batch.js';
 import { registerGitRangeRoutes } from './range-routes.js';
 import { registerGitIndexWriteRoutes } from './index-write-routes.js';
@@ -1057,7 +1056,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   registerGitRangeRoutes(app, getGitLibraries, { networkOperations, getSourceControlBinding });
-  registerQuickPushRoutes(app, { networkOperations, getSourceControlBinding });
 
   app.post('/api/git/stage', async (req, res) => {
     const { stageFiles } = await getGitLibraries();

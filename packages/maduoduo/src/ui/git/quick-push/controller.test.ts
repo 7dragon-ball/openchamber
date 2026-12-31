@@ -108,6 +108,8 @@ const createApi = (overrides: Partial<QuickPushAPI> = {}): QuickPushAPI => ({
   getConflictFile: mock(async () => conflictDetail()),
   resolveConflict: mock(async () => {}),
   revertConflict: mock(async () => {}),
+  listRecords: mock(async () => []),
+  saveRecord: mock(async (_sessionId, record) => record),
   ...overrides,
 });
 

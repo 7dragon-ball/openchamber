@@ -1,5 +1,8 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, mock, test } from 'bun:test';
 
+import type { RuntimeAPIs } from '@/lib/api/types';
+import { registerRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
+import type { QuickPushAPI, QuickPushStoredRecord } from '@maduoduo/shared/quick-push';
 import {
   QUICK_PUSH_SUCCESS_AUTO_DISMISS_MS,
   isQuickPushActiveStage,
@@ -209,5 +212,137 @@ describe('quick push persisted tasks', () => {
     expect(Object.keys(normalized)).toHaveLength(30);
     expect(normalized.s34?.updatedAt).toBe(34);
     expect(normalized.s0).toBeUndefined();
+  });
+});
+
+const unavailable = (): never => {
+  throw new Error('Unexpected runtime capability');
+};
+
+const runtimeAPIsWithQuickPush = (quickPush: QuickPushAPI): RuntimeAPIs => ({
+  get runtime(): never { return unavailable(); },
+  get terminal(): never { return unavailable(); },
+  get git(): never { return unavailable(); },
+  get settings(): never { return unavailable(); },
+  get permissions(): never { return unavailable(); },
+  get notifications(): never { return unavailable(); },
+  get sourceControl(): never { return unavailable(); },
+  files: {
+    listDirectory: unavailable,
+    createDirectory: unavailable,
+    search: unavailable,
+  },
+  quickPush,
+});
+
+const quickPushApi = (overrides: Partial<QuickPushAPI> = {}): QuickPushAPI => ({
+  preflight: unavailable,
+  planCommit: unavailable,
+  planPushTarget: unavailable,
+  commit: unavailable,
+  sync: unavailable,
+  publish: unavailable,
+  getConflictState: unavailable,
+  getConflictFile: unavailable,
+  resolveConflict: unavailable,
+  revertConflict: unavailable,
+  listRecords: mock(async () => []),
+  saveRecord: mock(async (_sessionId: string, saved: QuickPushStoredRecord) => saved),
+  ...overrides,
+});
+
+describe('quick push server records', () => {
+  test('saves terminal records to the server and loads them for an empty client', async () => {
+    const serverRecord: QuickPushStoredRecord = {
+      id: 'ses_server:1',
+      stage: 'noop',
+      directory: '/repo',
+      repoUrl: '',
+      branch: 'main',
+      statusKey: 'gitView.quickPush.status.noContent',
+      error: null,
+      createdAt: 1,
+    };
+    const saveRecord = mock(async (_sessionId: string, saved: QuickPushStoredRecord) => saved);
+    const listRecords = mock(async () => [serverRecord]);
+    registerRuntimeAPIs(runtimeAPIsWithQuickPush(quickPushApi({ saveRecord, listRecords })));
+    try {
+      useGitQuickPushStore.setState({ tasks: { s1: task() }, records: {} });
+      useGitQuickPushStore.getState().updateTask('s1', {
+        stage: 'noop',
+        statusKey: 'gitView.quickPush.status.noContent',
+      });
+      expect(saveRecord).toHaveBeenCalledTimes(1);
+      expect(saveRecord.mock.calls[0]?.[0]).toBe('s1');
+      expect(saveRecord.mock.calls[0]?.[1]).toMatchObject({ stage: 'noop', statusKey: 'gitView.quickPush.status.noContent' });
+
+      useGitQuickPushStore.setState({ tasks: {}, records: {} });
+      await useGitQuickPushStore.getState().loadRecords('ses_server');
+      expect(listRecords).toHaveBeenCalledWith('ses_server');
+      expect(useGitQuickPushStore.getState().records.ses_server).toEqual([serverRecord]);
+    } finally {
+      registerRuntimeAPIs(null);
+    }
+  });
+
+  test('persists a cancelled record when a paused card is closed', () => {
+    const saveRecord = mock(async (_sessionId: string, saved: QuickPushStoredRecord) => saved);
+    registerRuntimeAPIs(runtimeAPIsWithQuickPush(quickPushApi({ saveRecord })));
+    try {
+      useGitQuickPushStore.setState({ tasks: { s1: task({ stage: 'conflict' }) }, records: {} });
+      useGitQuickPushStore.getState().clearTask('s1');
+      expect(saveRecord).toHaveBeenCalledTimes(1);
+      expect(saveRecord.mock.calls[0]?.[1]).toMatchObject({ stage: 'cancelled' });
+    } finally {
+      registerRuntimeAPIs(null);
+    }
+  });
+
+  test('uploads locally restored records missing from the server', async () => {
+    const localRecord: GitQuickPushRecord = {
+      id: 'ses_local:1',
+      stage: 'noop',
+      directory: '/repo',
+      repoUrl: '',
+      branch: 'main',
+      statusKey: 'gitView.quickPush.status.noContent',
+      error: null,
+      createdAt: 1,
+    };
+    const saveRecord = mock(async (_sessionId: string, saved: QuickPushStoredRecord) => saved);
+    const listRecords = mock(async () => []);
+    registerRuntimeAPIs(runtimeAPIsWithQuickPush(quickPushApi({ saveRecord, listRecords })));
+    try {
+      useGitQuickPushStore.setState({ tasks: {}, records: { ses_local: [localRecord] } });
+      await useGitQuickPushStore.getState().loadRecords('ses_local');
+      expect(saveRecord).toHaveBeenCalledWith('ses_local', localRecord);
+      expect(useGitQuickPushStore.getState().records.ses_local).toEqual([localRecord]);
+    } finally {
+      registerRuntimeAPIs(null);
+    }
+  });
+
+  test('keeps local records visible when the server list request fails', async () => {
+    const localRecord: GitQuickPushRecord = {
+      id: 'ses_offline:1',
+      stage: 'failed',
+      directory: '/repo',
+      repoUrl: '',
+      branch: 'main',
+      statusKey: 'gitView.quickPush.status.failed',
+      error: 'offline',
+      createdAt: 1,
+    };
+    const listRecords = mock(async () => {
+      throw new Error('offline');
+    });
+    registerRuntimeAPIs(runtimeAPIsWithQuickPush(quickPushApi({ listRecords })));
+    try {
+      useGitQuickPushStore.setState({ tasks: {}, records: { ses_offline: [localRecord] } });
+      await useGitQuickPushStore.getState().loadRecords('ses_offline');
+      expect(useGitQuickPushStore.getState().records.ses_offline).toEqual([localRecord]);
+    } finally {
+      registerRuntimeAPIs(null);
+    }
   });
 });

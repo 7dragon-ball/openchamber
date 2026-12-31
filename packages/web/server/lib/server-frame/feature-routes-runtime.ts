@@ -27,6 +27,8 @@ import { createExtensionProviders } from '../source-control/extension-providers.
 import { SOURCE_CONTROL_OUTBOUND_PATH, TRACKER_OUTBOUND_PATH } from '@openchamber/sdk';
 import { extensionsPersistPath } from '../guests/persist.js';
 import { createWorktreeInstanceDisposer, registerGitRoutes } from '../git/routes.js';
+import { registerQuickPushRuntimeRoutes } from '../git/quick-push/register-runtime.js';
+import { createEventBroadcaster } from './event-broadcast.js';
 import { registerMachineActivityRoutes } from './machine-activity.js';
 import { registerMagicPromptRoutes } from '../magic-prompts/routes.js';
 import { registerSessionFoldersRoutes } from '../session-folders/routes.js';
@@ -670,16 +672,10 @@ export const createFeatureRoutesRuntime = (dependencies: FeatureRuntimeDependenc
         }
       },
     });
-    const broadcastToEventClients = <Payload>(payload: Payload) => {
-      const clients = getOpenChamberEventClients();
-      for (const client of clients) {
-        try {
-          writeSseEvent(client, payload);
-        } catch {
-          clients.delete(client);
-        }
-      }
-    };
+    const broadcastToEventClients = createEventBroadcaster({
+      getClients: getOpenChamberEventClients,
+      writeEvent: writeSseEvent,
+    });
     const TURN_SETTLE_MS = 3000;
     const settlingDirectories = new Map<string, ReturnType<typeof setTimeout>>();
     const announceTurnFinished = (directory: string) => {
@@ -908,6 +904,7 @@ export const createFeatureRoutesRuntime = (dependencies: FeatureRuntimeDependenc
         broadcastToEventClients({ type: 'openchamber:worktree-changed', properties: { directories, at } });
       },
     }));
+    registerQuickPushRuntimeRoutes(app, { networkOperations, getSourceControlBinding: walkthroughBindingService.get, dataDir: openchamberDataDir, broadcast: broadcastToEventClients });
     registerTrackerRoutes(app, { registry: trackers });
     registerLinearRoutes(app);
     fillScheduledWorktreeBridge(routeDependencies.scheduledWorktreeBridge, {
