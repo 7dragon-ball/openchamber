@@ -93,10 +93,10 @@ describe('getVisibleContextRailSurfaces', () => {
     expect(getVisibleContextRailSurfaces({ ...baseOptions, sourceControlConnected: false, tabs }).some((s) => s.id === 'pr')).toBe(true);
   });
 
-  test('offers Workflows only while the caller says so, and never in VS Code', () => {
-    expect(getVisibleContextRailSurfaces(baseOptions).some((s) => s.id === 'workflows')).toBe(false);
-    expect(getVisibleContextRailSurfaces({ ...baseOptions, workflowsShown: true }).some((s) => s.id === 'workflows')).toBe(true);
-    expect(getVisibleContextRailSurfaces({ ...baseOptions, workflowsShown: true, isVSCode: true }).some((s) => s.id === 'workflows')).toBe(false);
+  test('offers no Workflows surface', () => {
+    expect(CONTEXT_SURFACES.some((surface) => String(surface.id) === 'workflows')).toBe(false);
+    expect(getVisibleContextRailSurfaces(baseOptions).some((s) => String(s.id) === 'workflows')).toBe(false);
+    expect(getVisibleContextRailSurfaces({ ...baseOptions, workflowsShown: true }).some((s) => String(s.id) === 'workflows')).toBe(false);
   });
 
   test('appends installed guest panels except on VS Code', () => {

@@ -4,7 +4,8 @@ import type { Session } from '@/lib/opencode/model';
 import { getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { getPinnedSessionKey, isSessionPinned } from '@/lib/sessionPins';
 import { useGlobalSessionsStore } from './useGlobalSessionsStore';
-import { setPendingPin, useSessionPinnedStore } from './useSessionPinnedStore';
+import { forgetLegacySessionPins, getLegacySessionPinIds, setPendingPin, useSessionPinnedStore } from './useSessionPinnedStore';
+import { getDeferredSafeStorage } from './utils/safeStorage';
 
 const session = (id: string, directory: string, pinned: boolean): Session => ({
   id, projectID: 'project', directory, title: id, cost: 0, tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
@@ -62,5 +63,30 @@ describe('useSessionPinnedStore', () => {
     switchRuntimeEndpoint({ apiBaseUrl: 'https://other.test', runtimeKey: 'other-test' });
     useGlobalSessionsStore.getState().resetForRuntimeSwitch();
     expect(pinned('/repo', 'a')).toBe(false);
+  });
+
+  test('reads 1.0 session-id pins and keeps the old list in step when ids leave it', () => {
+    const storage = getDeferredSafeStorage();
+    storage.setItem('oc.sessions.pinned', JSON.stringify(['legacy-a', 'legacy-b']));
+    try {
+      useGlobalSessionsStore.getState().applySnapshot([
+        session('legacy-a', '/repo', false),
+        session('legacy-b', '/repo', false),
+      ], []);
+
+      expect(pinned('/repo', 'legacy-a')).toBe(true);
+      expect(pinned('/repo', 'legacy-b')).toBe(true);
+      expect(getLegacySessionPinIds().sort()).toEqual(['legacy-a', 'legacy-b']);
+
+      forgetLegacySessionPins(['legacy-a']);
+      expect(pinned('/repo', 'legacy-a')).toBe(false);
+      expect(pinned('/repo', 'legacy-b')).toBe(true);
+      expect(JSON.parse(storage.getItem('oc.sessions.pinned') ?? '[]')).toEqual(['legacy-b']);
+
+      forgetLegacySessionPins(['legacy-b']);
+      expect(storage.getItem('oc.sessions.pinned')).toBeNull();
+    } finally {
+      storage.removeItem('oc.sessions.pinned');
+    }
   });
 });

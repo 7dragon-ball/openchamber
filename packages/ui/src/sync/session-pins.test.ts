@@ -6,6 +6,7 @@ import { switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { isSessionPinned, isSessionPinnedInMetadata } from '@/lib/sessionPins';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { getDeferredSafeStorage } from '@/stores/utils/safeStorage';
 import * as sessionRoutes from './session-archive-batch';
 import { toggleSessionPin } from './session-pins';
 
@@ -66,5 +67,45 @@ describe('toggleSessionPin', () => {
     expect(pinned('a')).toBe(true);
     await expect(pinning).rejects.toThrow();
     expect(pinned('a')).toBe(false);
+  });
+
+  test('moves 1.0 session-id pins into session metadata and clears the old list', async () => {
+    const storage = getDeferredSafeStorage();
+    storage.setItem('oc.sessions.pinned', JSON.stringify(['legacy']));
+    const updates = spyOn(sessionRoutes, 'requestSessionMetadataUpdate').mockImplementation(async (id, patch) => ({
+      outcome: 'updated',
+      metadata: applyPatch(useGlobalSessionsStore.getState().entityById.get(id)?.metadata ?? {}, patch),
+    }));
+    try {
+      useGlobalSessionsStore.getState().resetForRuntimeSwitch();
+      useGlobalSessionsStore.getState().applySnapshot([session('legacy')], []);
+      for (let round = 0; round < 100 && (storage.getItem('oc.sessions.pinned') !== null || !isSessionPinnedInMetadata(useGlobalSessionsStore.getState().entityById.get('legacy'))); round += 1) {
+        await Promise.resolve();
+      }
+      expect(isSessionPinnedInMetadata(useGlobalSessionsStore.getState().entityById.get('legacy'))).toBe(true);
+      expect(pinned('legacy')).toBe(true);
+      expect(updates).toHaveBeenCalledTimes(1);
+      expect(storage.getItem('oc.sessions.pinned')).toBeNull();
+    } finally {
+      storage.removeItem('oc.sessions.pinned');
+    }
+  });
+
+  test('keeps 1.0 session-id pins local when the server cannot store them', async () => {
+    const storage = getDeferredSafeStorage();
+    storage.setItem('oc.sessions.pinned', JSON.stringify(['legacy']));
+    const updates = spyOn(sessionRoutes, 'requestSessionMetadataUpdate').mockResolvedValue({ outcome: 'unavailable', reason: 'offline' });
+    try {
+      useGlobalSessionsStore.getState().resetForRuntimeSwitch();
+      useGlobalSessionsStore.getState().applySnapshot([session('legacy')], []);
+      for (let round = 0; round < 100 && updates.mock.calls.length === 0; round += 1) {
+        await Promise.resolve();
+      }
+      expect(updates).toHaveBeenCalledTimes(1);
+      expect(storage.getItem('oc.sessions.pinned')).toBe(JSON.stringify(['legacy']));
+      expect(isSessionPinnedInMetadata(useGlobalSessionsStore.getState().entityById.get('legacy'))).toBe(false);
+    } finally {
+      storage.removeItem('oc.sessions.pinned');
+    }
   });
 });

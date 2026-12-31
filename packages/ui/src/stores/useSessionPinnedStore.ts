@@ -32,9 +32,9 @@ const parsePinnedSessionKey = (key: string): LegacyPin | null => {
 };
 
 const legacyStorageSchema = z.object({ version: z.literal(2), sessions: z.record(z.string(), z.number()) });
+const legacySessionIdsSchema = z.array(z.string().trim().min(1));
 
 const readLegacyPins = (): Map<string, LegacyPin> => {
-  storage.removeItem(LEGACY_STORAGE_KEY);
   const raw = storage.getItem(STORAGE_KEY);
   if (raw === null) return new Map();
   try {
@@ -48,6 +48,37 @@ const readLegacyPins = (): Map<string, LegacyPin> => {
   } catch {
     storage.removeItem(STORAGE_KEY);
     return new Map();
+  }
+};
+
+let legacySessionIdsRaw: string | null = null;
+let legacySessionIdsLoaded = false;
+let legacySessionIds = new Set<string>();
+
+const readLegacySessionIds = (): Set<string> => {
+  const raw = storage.getItem(LEGACY_STORAGE_KEY);
+  if (legacySessionIdsLoaded && raw === legacySessionIdsRaw) return legacySessionIds;
+  legacySessionIdsRaw = raw;
+  legacySessionIdsLoaded = true;
+  if (raw === null) {
+    legacySessionIds = new Set();
+    return legacySessionIds;
+  }
+  try {
+    const parsed = legacySessionIdsSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) {
+      storage.removeItem(LEGACY_STORAGE_KEY);
+      legacySessionIdsRaw = null;
+      legacySessionIds = new Set();
+      return legacySessionIds;
+    }
+    legacySessionIds = new Set(parsed.data);
+    return legacySessionIds;
+  } catch {
+    storage.removeItem(LEGACY_STORAGE_KEY);
+    legacySessionIdsRaw = null;
+    legacySessionIds = new Set();
+    return legacySessionIds;
   }
 };
 
@@ -66,8 +97,10 @@ const isPinnedInMetadata = (session: Session): boolean => {
 const derivePinnedIds = (): Set<string> => {
   const runtimeKey = getRuntimeKey();
   const ids = new Set<string>();
+  const pinnedSessionIds = readLegacySessionIds();
   for (const session of useGlobalSessionsStore.getState().activeSessions) {
-    if (!session.directory || !isPinnedInMetadata(session)) continue;
+    if (!session.directory) continue;
+    if (!isPinnedInMetadata(session) && !pinnedSessionIds.has(session.id)) continue;
     const key = getPinnedSessionKey(runtimeKey, session.directory, session.id);
     if (key) ids.add(key);
   }
@@ -112,5 +145,23 @@ export const forgetLegacyPins = (keys: readonly string[]): void => {
   if (!changed) return;
   if (legacyPins.size === 0) storage.removeItem(STORAGE_KEY);
   else storage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, sessions: Object.fromEntries([...legacyPins.keys()].map((key) => [key, 0])) }));
+  publishPinnedIds();
+};
+
+export const getLegacySessionPinIds = (): string[] => [...readLegacySessionIds()];
+
+export const forgetLegacySessionPins = (sessionIds: readonly string[]): void => {
+  const current = readLegacySessionIds();
+  let changed = false;
+  for (const sessionId of sessionIds) changed = current.delete(sessionId) || changed;
+  if (!changed) return;
+  if (current.size === 0) {
+    legacySessionIdsRaw = null;
+    storage.removeItem(LEGACY_STORAGE_KEY);
+  } else {
+    const serialized = JSON.stringify([...current]);
+    legacySessionIdsRaw = serialized;
+    storage.setItem(LEGACY_STORAGE_KEY, serialized);
+  }
   publishPinnedIds();
 };

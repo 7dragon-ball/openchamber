@@ -1552,13 +1552,13 @@ so every client of the server sees it; VS Code keeps it in its own metadata
 store. `useSessionPinnedStore` derives the pinned keys (runtime, directory,
 session) from the global session list and overlays a click until the server
 answers (`sync/session-pins.ts`, which reverts it and the caller toasts on
-failure). Older versions kept pins in this device's storage
-(`oc.sessions.pinned.v2`); those count as pinned until the first complete
-session list of their server, when they move into metadata, a pin whose
-session is gone is dropped, and one that fails to write stays for the next
-load. The phone's display menu has both toggles. VS Code
-shows no section toggles, so it has no Pinned zone and its In work rows stay on
-one line.
+failure). Older versions kept pins in this device's storage: the 1.0
+`oc.sessions.pinned` list of session ids and 2.0's `oc.sessions.pinned.v2`
+composite keys. Both count as pinned until the first complete session list of
+their server, when they move into metadata; a pin whose session is gone is
+dropped, and one that fails to write stays for the next load. The phone's
+display menu has both toggles. VS Code shows no section toggles, so it has no
+Pinned zone and its In work rows stay on one line.
 
 ## Search
 

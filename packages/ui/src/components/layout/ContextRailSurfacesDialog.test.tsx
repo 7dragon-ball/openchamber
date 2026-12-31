@@ -68,7 +68,7 @@ describe('rail panel arrangement dialog', () => {
       }
     };
     ({ ContextRailSurfacesDialog } = await import('./ContextRailSurfacesDialog'));
-    // The full registry, Workflows included, as in a build that has workflows.
+    // The full rail registry as installed in this build.
     useUIStore.setState({ contextRailOrder: [...defaultOrder], contextRailHiddenSurfaces: [], agentWorkflowFeatureAvailable: true, agentWorkflowToolEnabled: true });
     closeCount = 0;
     const container = document.createElement('div');
@@ -85,9 +85,7 @@ describe('rail panel arrangement dialog', () => {
     restoreGlobals();
   });
 
-  test('does not name Workflows in a build without workflows', async () => {
-    expect(order()).toContain('workflows');
-    await act(async () => useUIStore.setState({ agentWorkflowFeatureAvailable: false }));
+  test('does not name Workflows', () => {
     expect(order()).not.toContain('workflows');
   });
 
