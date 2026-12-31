@@ -62,7 +62,7 @@ export function useComposerLanguage({
     const { composerText, confirmedMentionsRef } = draftText;
     const { composerRef } = editorState;
     const { pendingPastedAttachmentFilenamesRef } = attachmentWork;
-    const { isMobile, currentTheme } = preferences;
+    const { currentTheme } = preferences;
     const { largeTextPasteScopeRef } = largePasteScope;
 
     const knownAgentNames = React.useMemo(
@@ -93,11 +93,7 @@ export function useComposerLanguage({
         ? EMPTY_COMPOSER_SKILLS
         : selectAvailableSkillsForDirectory(s, commandsTarget.directory));
 
-    const knownSlashNames = React.useMemo(() => {
-        const names = reservedComposerCommandNames(availableCommands);
-        if (isMobile || isVSCodeRuntime()) names.delete('handoff-review');
-        return names;
-    }, [availableCommands, isMobile]);
+    const knownSlashNames = React.useMemo(() => reservedComposerCommandNames(availableCommands), [availableCommands]);
 
     const knownSkillNames = React.useMemo(
         () => new Set(availableSkills.map((skill) => skill.name.toLowerCase())),

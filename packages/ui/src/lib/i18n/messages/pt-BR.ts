@@ -4318,4 +4318,9 @@ export const dict: Record<I18nKey, string> = {
   "chat.composerStats.panel.ofTokens": "~{used} / {window}",
   "chat.composerStats.duration.seconds": "{value}s",
   "chat.composerStats.duration.minutes": "{minutes}min {seconds}s",
+  "sessions.sidebar.project.actions.pinProject": "Fixar projeto",
+  "sessions.sidebar.project.actions.unpinProject": "Desafixar projeto",
+  "sessions.sidebar.session.menu.summarizeToNewSession": "Resumir em uma nova sessão",
+  "sessions.sidebar.session.menu.summarizeToNewSessionFailed": "Não foi possível resumir em uma nova sessão",
+  "sessions.sidebar.session.menu.runFusion": "Executar fusion",
 };

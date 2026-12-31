@@ -22,7 +22,6 @@ export type GitHeaderActionSources = {
   openIdentityMenu: () => void;
   openUpdateBranch: () => void;
   openReintegrateCommits: () => void;
-  startReview: () => void;
   openWalkthrough: () => void;
   openPullRequest: () => void;
   selectRepository?: (directory: string) => void;
@@ -45,7 +44,6 @@ export function useGitHeaderActions(sources: GitHeaderActionSources) {
     onIdentityMenuOpen: useStableCallback(sources.openIdentityMenu),
     onOpenUpdateBranch: useStableCallback(sources.openUpdateBranch),
     onOpenReintegrateCommits: useStableCallback(sources.openReintegrateCommits),
-    onStartReview: useStableCallback(sources.startReview),
     onOpenWalkthrough: useStableCallback(sources.openWalkthrough),
     onOpenPullRequest: useStableCallback(sources.openPullRequest),
     onSelectRepository: useStableCallback((directory: string) => {

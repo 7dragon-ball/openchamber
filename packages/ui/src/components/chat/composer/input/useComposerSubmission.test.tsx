@@ -154,7 +154,6 @@ function Probe({ text, sessionPhase, queuedMessages = [] }: ProbeProps) {
             chatDraftIdentity: identity,
             immediateBtwSubmitRef: { current: null },
             sendHeldByMissingFolder: () => false,
-            setReviewDialogOpen: () => {},
             consumePendingSyntheticParts: () => null,
             isPromotedBtwSession: false,
             projectActionsRef: { current: null },

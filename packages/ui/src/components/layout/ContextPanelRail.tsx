@@ -27,7 +27,6 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
-import { Icon } from '@/components/icon/Icon';
 
 const restrictToVerticalRail: Modifier = ({ transform, draggingNodeRect, containerNodeRect }) => {
   let y = transform.y;
@@ -88,7 +87,6 @@ import { useGuestBadgeStore } from '@/lib/guests/badge-store';
 import { useGuestListeningStore } from '@/lib/guests/microphone';
 import { isPluginContextPanelMode, pluginIdFromMode } from '@/lib/surfaces/modes';
 import { railDockOf, shownContextModes, zoneOfMode } from '@/lib/workspace/zones';
-import { ContextRailSurfacesDialog } from './ContextRailSurfacesDialog';
 import { ContextRailTooltipDetails } from './ContextRailUsage';
 import { ZoneMoveMenuItems } from './ZoneMoveMenuItems';
 import { startZoneDragGesture, type ZoneDragGesture } from './zoneDrag';
@@ -396,7 +394,6 @@ export const ContextPanelRail: React.FC = () => {
     closeContextZone(directoryKey, zoneOfMode(contextSurfaceZones, 'pr'));
   }, [closeContextZone, contextSurfaceZones, directoryKey, defaultInstanceAuthChecked, hasTrackerItems, shownModes, sourceControlConnected]);
 
-  const [isSurfacesDialogOpen, setIsSurfacesDialogOpen] = React.useState(false);
 
   const railRef = React.useRef<HTMLElement | null>(null);
   const zoneGestureRef = React.useRef<ZoneDragGesture | null>(null);
@@ -581,22 +578,6 @@ export const ContextPanelRail: React.FC = () => {
       </ScrollShadow>
       <ScrollShadowBands surface="var(--background)" size={RAIL_SCROLL_FADE_PX} orientation={horizontal ? 'horizontal' : 'vertical'} />
       </div>
-      <Tooltip delayDuration={RAIL_TOOLTIP_DELAY_MS}>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            aria-label={t('contextRail.configure.open')}
-            onClick={() => setIsSurfacesDialogOpen(true)}
-            className="oc-quiet-icon flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-foreground"
-          >
-            <Icon name="list-settings" className="size-[1.0625rem]" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side={tooltipSide} sideOffset={8}>
-          {t('contextRail.configure.open')}
-        </TooltipContent>
-      </Tooltip>
-      <ContextRailSurfacesDialog open={isSurfacesDialogOpen} onOpenChange={setIsSurfacesDialogOpen} />
     </nav>
   );
 };

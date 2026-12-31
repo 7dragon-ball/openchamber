@@ -33,8 +33,6 @@ interface DiffViewOptionsMenuProps {
   foldedReview?: {
     toolbarRef: React.RefObject<HTMLElement | null>;
     step: string;
-    onStartReview?: () => void;
-    reviewSubmitting?: boolean;
     onOpenWalkthrough?: () => void;
   };
 }
@@ -77,19 +75,13 @@ export const DiffViewOptionsMenu: React.FC<DiffViewOptionsMenuProps> = ({
         <TooltipContent side="bottom" sideOffset={6}>{t('diffView.actions.viewOptions')}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="min-w-52">
-        {folded?.onStartReview ? (
-          <DropdownMenuItem className="flex items-center gap-2" disabled={folded.reviewSubmitting} onClick={folded.onStartReview}>
-            <Icon name={folded.reviewSubmitting ? 'loader-4' : 'search-eye'} className={folded.reviewSubmitting ? 'size-4 animate-spin' : 'size-4'} />
-            <span className="min-w-0 truncate typography-ui-label text-foreground">{t('chat.work.reviewHint.aiReview')}</span>
-          </DropdownMenuItem>
-        ) : null}
         {walkthroughItem ? (
           <DropdownMenuItem className="flex items-center gap-2" onClick={walkthroughItem}>
             <Icon name="route" className="size-4" />
             <span className="min-w-0 truncate typography-ui-label text-foreground">{t('walkthrough.action.open')}</span>
           </DropdownMenuItem>
         ) : null}
-        {walkthroughItem || folded?.onStartReview ? <DropdownMenuSeparator /> : null}
+        {walkthroughItem ? <DropdownMenuSeparator /> : null}
         {unreviewedOnly !== undefined && (
           <DropdownMenuCheckboxItem checked={unreviewedOnly} onCheckedChange={onChangeUnreviewedOnly} closeOnClick>
             <Icon name="filter-3" className="size-4" />

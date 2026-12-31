@@ -4316,4 +4316,9 @@ export const dict: Record<I18nKey, string> = {
   'chat.composerStats.panel.ofTokens': '~{used} / {window}',
   'chat.composerStats.duration.seconds': '{value}초',
   'chat.composerStats.duration.minutes': '{minutes}분 {seconds}초',
+  'sessions.sidebar.project.actions.pinProject': '프로젝트 고정',
+  'sessions.sidebar.project.actions.unpinProject': '프로젝트 고정 해제',
+  'sessions.sidebar.session.menu.summarizeToNewSession': '새 세션으로 요약',
+  'sessions.sidebar.session.menu.summarizeToNewSessionFailed': '새 세션으로 요약하지 못했습니다',
+  'sessions.sidebar.session.menu.runFusion': 'fusion 실행',
 };

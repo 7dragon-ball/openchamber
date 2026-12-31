@@ -221,7 +221,7 @@ yields once the panel is released wider than it fits beside.
 
 The overlay form stays inside the chat column in `ChatContainer`.
 
-### Why the header carries context, Open In and the project action
+### Why the header carries context and Open In
 
 The card yields whenever a rail panel needs its room. The header shows context
 fill and any positive total cost unless the inline card shows its Session
@@ -229,8 +229,8 @@ section; the overlay form leaves the header's readout in place.
 The header tooltip splits the cost between the session and its subagents.
 When the Session section is visible in the card, its context row shows the
 fill and any positive total cost, along with its cache-warming switch
-and the note after compaction. Open In and the project action stay in the
-header, which already shows their names in the buttons' tooltips.
+and the note after compaction. Open In stays in the header, which already shows
+its name in the button's tooltip.
 
 ### Why the card docks beside the panel instead of floating over the chat
 
@@ -1140,14 +1140,7 @@ so a press never ends in silence.
 
 ### Project actions
 
-The panel shows no project action; the header button runs or stops the shown
-one. The project's own actions come first and auto-discovery last, so with
-nothing picked the button offers the first configured action, or
-auto-discovery when there is none. The pick is stored per runtime and project
-(`lib/projectActionSelection.ts`) and survives remounts and restarts; a pick
-that no longer names an action falls back to the first one. A running action
-takes the button over an idle pick, and pressing it acts on the action it
-shows, through the same shared-setup trust prompt as the menu.
+The panel shows no project action; `ProjectActionsDialog` and the command palette list the project's actions and run or stop them. The project's own actions come first and auto-discovery last. A running action shows its run state in those views, and starting one goes through the same shared-setup trust prompt as the menu.
 
 Auto-discovery reuses a personal action when its name identifies a dev server or its command runs a conventional dev script. A shared action needs a matching script command as well as the same trust confirmation as choosing it from the menu: renaming an already trusted shared action does not change its trust hash. Arbitrary `start` substrings and unrelated `start:*` scripts must not launch through discovery.
 
@@ -1155,15 +1148,11 @@ Auto-discovery reuses a personal action when its name identifies a dev server or
 (`useProjectActionsRunner`) in `MainLayout` for the project
 `useProjectActionsContext` resolves. A managed
 Chat resolves to none. A draft waiting for a new space has no actions until the
-space runs, then runs them in the space (`useDraftRemoteTarget`). Three views read that runner through
+space runs, then runs them in the space (`useDraftRemoteTarget`). Two views read that runner through
 `projectActionsRunnerContext`:
 
-- the header's button (`HeaderProjectControls`): the shown action's
-  run state as one icon, the preview globe while it serves a page, the action
-  list on right click. It observes the run listing while mounted,
-  so a run another client started never shows as Run;
 - `ProjectActionsDialog`, opened by `open_project_actions` (`mod+alt+r`). It
-  lists the actions with their state, opens with the button's action highlighted,
+  lists the actions with their state, opens with the shown action highlighted,
   and Enter picks the action and runs or stops it;
 - the command palette's search-only "Run: name" / "Stop: name" entries and its
   "Project actions" entry.
@@ -1177,8 +1166,7 @@ focus or online recovery. Hidden/offline clients wait for recovery.
 
 ### Why events and not polling
 
-The header is nearly always mounted, so a five-second listing loop generated
-idle requests even when no action ran. Terminal create, exit, restart and removal
+The dialog and command palette observe the run listing only while they are on screen, so a five-second listing loop generated idle requests even when no action ran. Terminal create, exit, restart and removal
 invalidate the list through the existing realtime control stream. A fresh list
 on connection or visibility recovery also discovers runs started on another
 client during a disconnect, while failed reads preserve the last known state.

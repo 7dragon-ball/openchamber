@@ -3,8 +3,6 @@ import { useSelectedTurnDiff } from '@/hooks/useSelectedTurnDiff';
 import { useLastTurnDiff } from './useLastTurnDiff';
 import type { DiffViewProps, DiffScope, FileEntry } from './diffView/types';
 import { ChangeRequestReviewContext } from '@/components/review/useChangeRequestReview';
-import { ReviewFlowDialog } from '@/components/session/ReviewFlowDialog';
-import { useReviewFlowStart } from '@/components/session/useReviewFlowStart';
 import { useUIStore } from '@/stores/useUIStore';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useNestedGitDirectory } from '@/hooks/useNestedGitDirectory';
@@ -105,7 +103,6 @@ export const DiffView: React.FC<DiffViewProps> = ({
     const [scrollRequestNonce, setScrollRequestNonce] = React.useState(0);
     const [fileDiffRefreshNonce, setFileDiffRefreshNonce] = React.useState<Map<string, number>>(() => new Map());
     const [workingTreeRevision, setWorkingTreeRevision] = React.useState(0);
-    const [reviewDialogOpen, setReviewDialogOpen] = React.useState(false);
     const [activeDiffScope, setActiveDiffScope] = React.useState<DiffScope>(
         diffScope === null && !isVSCodeRuntime() ? 'branch' : diffScope ?? 'working'
     );
@@ -141,7 +138,6 @@ export const DiffView: React.FC<DiffViewProps> = ({
     const activeDiffStaged = forcedStaged ?? displayFileStaged;
     const isMobileLayout = isMobile || screenWidth <= 768;
     const isTreeMode = diffFileListMode === 'tree' && !isMobileLayout;
-    const showReviewAction = Boolean(currentSessionId) && activeDiffScope !== 'turn' && activeDiffScope !== 'commit' && activeDiffScope !== 'pr' && !isMobileLayout && !isVSCodeRuntime();
     const showWalkthroughAction = activeDiffScope !== 'turn' && !isMobileLayout && !isVSCodeRuntime();
     const showFileSidebar = !hideStackedFileSidebar && !isMobileLayout && screenWidth >= 1024;
     const diffScrollRef = React.useRef<HTMLElement | null>(null);
@@ -299,8 +295,6 @@ export const DiffView: React.FC<DiffViewProps> = ({
             setDisplayFileStaged(false);
         }
     }, [changedFiles, displayFile]);
-    const closeReviewDialog = React.useCallback(() => setReviewDialogOpen(false), []);
-    const { submitting: reviewFlowSubmitting, start: handleStartReviewFlow } = useReviewFlowStart(currentSessionId, rootDirectory, closeReviewDialog);
     const { scrollToFile } = useDiffViewScrollAlignment({ getFileSection, diffScrollRef, diffContentRef,
         pendingScrollTargetRef, visible, shouldPinAfterAlignRef,
         setPinnedStackedTarget, pendingScrollFrameRef, pinSelectedFileHeaderToTopOnNavigate, scrollRequestNonce,
@@ -733,28 +727,6 @@ export const DiffView: React.FC<DiffViewProps> = ({
                             labelClassName="diff-toolbar__review-label"
                         />
                     ) : null}
-                    {changedFiles.length > 0 && showReviewAction && (
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <span className="inline-flex flex-shrink-0">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => setReviewDialogOpen(true)}
-                                        disabled={reviewFlowSubmitting}
-                                        className="diff-toolbar__review-button h-7 flex-shrink-0 gap-1.5 px-2"
-                                        aria-label={t('diffView.actions.reviewAria')}
-                                    >
-                                        {reviewFlowSubmitting
-                                            ? <Icon name="loader-4" className="size-4 animate-spin" />
-                                            : <Icon name="search-eye" className="size-4 text-[var(--primary-text)]" />}
-                                        <span className="diff-toolbar__review-label typography-ui-label">{t('chat.work.reviewHint.aiReview')}</span>
-                                    </Button>
-                                </span>
-                            </TooltipTrigger>
-                            <TooltipContent side="bottom" sideOffset={6}>{t('contextTooltips.diff.review')}</TooltipContent>
-                        </Tooltip>
-                    )}
                     {showWalkthroughButton && (
                         <Tooltip>
                             <TooltipTrigger asChild>
@@ -773,13 +745,6 @@ export const DiffView: React.FC<DiffViewProps> = ({
                         </Tooltip>
                     )}
                 </DiffViewToolbar>
-                <ReviewFlowDialog
-                    open={reviewDialogOpen}
-                    onOpenChange={setReviewDialogOpen}
-                    projectDirectory={effectiveDirectory ?? null}
-                    submitting={reviewFlowSubmitting}
-                    onConfirm={handleStartReviewFlow}
-                />
                 {renderContent()}
             </div>
         </ChangeRequestReviewContext.Provider>

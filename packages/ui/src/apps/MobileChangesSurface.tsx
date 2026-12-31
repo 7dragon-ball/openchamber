@@ -68,8 +68,6 @@ import { useGitBaseBranchStore } from '@/stores/useGitBaseBranchStore';
 import { usePullRequestSelectionStore } from '@/stores/usePullRequestSelectionStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useLastTurnDiff } from '@/components/views/useLastTurnDiff';
-import { ReviewFlowDialog } from '@/components/session/ReviewFlowDialog';
-import { useReviewFlowStart } from '@/components/session/useReviewFlowStart';
 import { cn } from '@/lib/utils';
 import { fileDiffFromPatch, isBinaryPatch } from '@/lib/diff/patchFileDiff';
 import { parseDiffFromFile } from '@pierre/diffs';
@@ -354,12 +352,6 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
     error: turnDiffError,
     retry: retryTurnDiff,
   } = useLastTurnDiff(turnSessionId, turnDirectory || undefined, { enabled: visible && mode === 'turn', live: true, from: selectedTurn?.turnId });
-  const [reviewDialogOpen, setReviewDialogOpen] = React.useState(false);
-  const closeReviewDialog = React.useCallback(() => {
-    setReviewDialogOpen(false);
-    onNavigatedToChat?.();
-  }, [onNavigatedToChat]);
-  const reviewFlow = useReviewFlowStart(currentSessionId, rootDirectory, closeReviewDialog);
   const comparisonSource = React.useMemo<GitComparisonSource | null>(() => {
     if (mode === 'pr') return prComparison.diffUnavailable ? null : selectedPr;
     if (mode === 'branch' && currentBranch && branchComparison.base) return { kind: 'branch', baseRef: branchComparison.base, headRef: currentBranch };
@@ -1159,27 +1151,7 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
         {visible && mode === 'pr' && changeRequestReview && reviewProvider ? (
           <ReviewSubmitButton review={changeRequestReview} provider={reviewProvider} className={walkthroughTarget ? undefined : 'ms-auto'} />
         ) : null}
-        {mode === 'working' && currentSessionId && (status?.files?.length ?? 0) > 0 ? (
-          <Button
-            variant="outline"
-            className={cn('shrink-0', !walkthroughTarget && 'ms-auto')}
-            disabled={reviewFlow.submitting}
-            onClick={() => setReviewDialogOpen(true)}
-            aria-label={t('diffView.actions.reviewAria')}
-            style={{ touchAction: 'manipulation' }}
-          >
-            <Icon name={reviewFlow.submitting ? 'loader-4' : 'search-eye'} className={cn('size-4', reviewFlow.submitting && 'animate-spin')} />
-            {t('chat.work.reviewHint.aiReview')}
-          </Button>
-        ) : null}
       </header>
-      <ReviewFlowDialog
-        open={reviewDialogOpen}
-        onOpenChange={setReviewDialogOpen}
-        projectDirectory={rootDirectory || null}
-        submitting={reviewFlow.submitting}
-        onConfirm={reviewFlow.start}
-      />
       {mode === 'working' && isGitRepo === true && (
         <div className="flex shrink-0 items-center gap-2 px-3 py-2">
           <div className="min-w-0 flex-1">

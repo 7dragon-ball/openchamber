@@ -26,7 +26,7 @@ type ActionCommandContext = Pick<ReturnType<typeof useComposerDraftText>, 'setMe
     & Pick<ReturnType<typeof useComposerColumn>, 'openTimelineDialog'>
     & Pick<ReturnType<typeof useI18n>, 't'>
     & Pick<ReturnType<typeof useComposerDraftHistory>, 'persistDraftImmediately' | 'messageHistory'>
-    & Pick<ReturnType<typeof useComposerSessionScope>, 'chatDraftIdentity' | 'isBtwActive' | 'setReviewDialogOpen' | 'currentDirectory'>
+    & Pick<ReturnType<typeof useComposerSessionScope>, 'chatDraftIdentity' | 'isBtwActive' | 'currentDirectory'>
     & Pick<ReturnType<typeof useComposerExpansion>, 'setExpandedInput'>
     & Pick<ReturnType<typeof useComposerPreferences>, 'isMobile'>
     & Pick<ChatInputProps, 'scrollToBottom'>
@@ -42,7 +42,7 @@ type ActionCommandContext = Pick<ReturnType<typeof useComposerDraftText>, 'setMe
 export async function runComposerActionCommand({
     setMessage, confirmedMentionsRef, persistDraftImmediately, chatDraftIdentity, messageHistory,
     setPromptHistorySearch, isBtwActive, setExpandedInput, isMobile, composerRef, currentSessionId,
-    scrollToBottom, openTimelineDialog, setReviewDialogOpen, currentProviderId, currentModelId,
+    scrollToBottom, openTimelineDialog, currentProviderId, currentModelId,
     currentAgentName, currentVariant, t, currentDirectory, getSubmitErrorMessage, commandPlan,
     capturedSendConfig, restoreComposerText,
 }: ActionCommandContext) {
@@ -63,8 +63,6 @@ export async function runComposerActionCommand({
                 scrollToBottom?.();
             } else if (actionName === 'timeline') {
                 openTimelineDialog();
-            } else if (actionName === 'handoff-review') {
-                setReviewDialogOpen(true);
             } else if (actionName === 'fork') {
                 const forkOutcome = await runForkCommand(currentSessionId, commandPlan.command.argument, {
                     providerID: capturedSendConfig?.providerID ?? currentProviderId,

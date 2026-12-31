@@ -11,10 +11,9 @@ import { useWalkthroughStore } from '@/stores/useWalkthroughStore';
 interface SessionReviewHintRowProps {
   sessionId: string | null;
   directory?: string;
-  onAIReview: () => void;
 }
 
-export const SessionReviewHintRow: React.FC<SessionReviewHintRowProps> = React.memo(({ sessionId, directory, onAIReview }) => {
+export const SessionReviewHintRow: React.FC<SessionReviewHintRowProps> = React.memo(({ sessionId, directory }) => {
   const { t } = useI18n();
   const session = useSession(sessionId ?? '', directory);
   const status = useSessionStatus(sessionId ?? '', directory);
@@ -35,21 +34,6 @@ export const SessionReviewHintRow: React.FC<SessionReviewHintRowProps> = React.m
     <div className="flex oc-composer-row items-center gap-2 border-b border-edge ps-3 pe-1.5">
       <Icon name="file-edit" className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{t('chat.work.reviewHint.text')}</span>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onAIReview}
-            onMouseDown={(event) => event.preventDefault()}
-            className="shrink-0 text-foreground/80 hover:bg-transparent hover:text-foreground"
-          >
-            {t('chat.work.reviewHint.aiReview')}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="top" sideOffset={6}>{t('contextTooltips.chat.aiReview')}</TooltipContent>
-      </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button

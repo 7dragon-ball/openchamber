@@ -46,8 +46,6 @@ import { Button } from '@/components/ui/button';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useUIStore, type PendingDiffScope } from '@/stores/useUIStore';
 import { useWalkthroughStore } from '@/stores/useWalkthroughStore';
-import { ReviewFlowDialog } from '@/components/session/ReviewFlowDialog';
-import { useReviewFlowStart } from '@/components/session/useReviewFlowStart';
 import { useLastTurnDiff } from './useLastTurnDiff';
 import { useChangeRequestTerm } from '@/lib/source-control/providers/registry';
 import { useDiffViewEditor } from './diffView/useDiffViewEditor';
@@ -349,14 +347,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
     diffFileLayout[path] ?? (diffLayoutPreference === 'side-by-side' ? 'side-by-side' : 'inline')
   ), [diffFileLayout, diffLayoutPreference]);
 
-  const [reviewDialogOpen, setReviewDialogOpen] = React.useState(false);
   const [unreviewedOnly, setUnreviewedOnly] = React.useState(false);
-  const closeReviewDialog = React.useCallback(() => setReviewDialogOpen(false), []);
-  const { submitting: reviewFlowSubmitting, start: handleStartReviewFlow } = useReviewFlowStart(
-    currentSessionId,
-    currentDirectory ?? null,
-    closeReviewDialog,
-  );
   const { count: lastTurnCount } = useLastTurnDiff(currentSessionId, currentDirectory ?? undefined, {
     enabled: isActive && activeScope === 'working',
     live: true,
@@ -1693,7 +1684,6 @@ const GitViewBody: React.FC<GitViewProps> = ({
   const effectiveDiffLayout: 'inline' | 'side-by-side' = diffLayoutPreference === 'side-by-side' ? 'side-by-side' : 'inline';
   const totalWorkingFileCount = changeEntries.length;
   const hasWorkingChanges = totalWorkingFileCount > 0;
-  const showWorkingReviewAction = hasWorkingChanges && Boolean(currentSessionId) && !isMobile && !isVSCodeRuntime();
   const showWorkingWalkthroughAction = hasWorkingChanges && !isMobile && !isVSCodeRuntime();
 
   const { scopeControl: workingScopeControl, trailingControls: workingTrailingControls } = useWorkingHeaderControls({
@@ -1717,7 +1707,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
     configureRepository: () => setRepositoryConfigurationOpen(true),
     openIdentityMenu: () => void refreshIdentityAccounts(sourceControl, profiles.map((profile) => profile.account)),
     openUpdateBranch: () => setIsUpdateBranchDialogOpen(true), openReintegrateCommits: () => setIsIntegrateCommitsDialogOpen(true),
-    startReview: () => setReviewDialogOpen(true), openWalkthrough: openWorkingWalkthrough,
+    openWalkthrough: openWorkingWalkthrough,
     openPullRequest: () => { if (gitDirectory) openContextPanelTab(panelDirectory ?? gitDirectory, { mode: 'pr' }); },
     selectRepository: selectHeaderRepository,
   });
@@ -1868,8 +1858,6 @@ const GitViewBody: React.FC<GitViewProps> = ({
             onOpenReintegrateCommits={integrateCommitsProps || integrateConflicts.conflicts.length > 0 ? headerActions.onOpenReintegrateCommits : undefined}
             scopeControl={workingScopeControl}
             trailingControls={workingTrailingControls}
-            onStartReview={showWorkingReviewAction ? headerActions.onStartReview : undefined}
-            reviewSubmitting={reviewFlowSubmitting}
             onOpenWalkthrough={showWorkingWalkthroughAction ? headerActions.onOpenWalkthrough : undefined}
             pullRequest={prChipStatus?.changeRequest ?? prChipStatus?.pr ?? null}
             pullRequestProvider={prChipStatus?.changeRequest?.provider ?? null}
@@ -1948,8 +1936,6 @@ const GitViewBody: React.FC<GitViewProps> = ({
           activeDiffScope={activeScope}
           onScopeChange={handleScopeChange}
           totalWorkingFileCount={totalWorkingFileCount}
-          onStartReview={currentSessionId ? () => setReviewDialogOpen(true) : undefined}
-          reviewSubmitting={reviewFlowSubmitting}
           onCopyCommitHash={handleCopyCommitHash}
           onCommitConflict={handleCommitConflict}
           onCommitActionSuccess={handleCommitActionSuccess}
@@ -1964,14 +1950,6 @@ const GitViewBody: React.FC<GitViewProps> = ({
         onOpenChange={setRepositoryConfigurationOpen}
         directory={isActive ? gitDirectory ?? '' : ''}
       /> : null}
-
-      <ReviewFlowDialog
-        open={reviewDialogOpen}
-        onOpenChange={setReviewDialogOpen}
-        projectDirectory={gitDirectory ?? currentDirectory ?? null}
-        submitting={reviewFlowSubmitting}
-        onConfirm={handleStartReviewFlow}
-      />
 
       <Dialog
         open={isUpdateBranchDialogOpen}

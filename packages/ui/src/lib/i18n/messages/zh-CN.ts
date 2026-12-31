@@ -4317,4 +4317,9 @@ export const dict: Record<I18nKey, string> = {
   'chat.composerStats.panel.ofTokens': '~{used} / {window}',
   'chat.composerStats.duration.seconds': '{value}秒',
   'chat.composerStats.duration.minutes': '{minutes}分{seconds}秒',
+  'sessions.sidebar.project.actions.pinProject': '置顶项目',
+  'sessions.sidebar.project.actions.unpinProject': '取消置顶项目',
+  'sessions.sidebar.session.menu.summarizeToNewSession': '汇总到新会话',
+  'sessions.sidebar.session.menu.summarizeToNewSessionFailed': '汇总到新会话失败',
+  'sessions.sidebar.session.menu.runFusion': '运行融合',
 };

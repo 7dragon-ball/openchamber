@@ -4268,4 +4268,9 @@ export const dict = {
   'settings.openchamber.visual.option.imageExportTarget.file.label': "Salva su file",
   'settings.openchamber.visual.option.imageExportTarget.clipboard.label': "Copia negli appunti",
   'settings.openchamber.visual.option.imageExportTarget.both.label': "Fai entrambe le cose",
+  'sessions.sidebar.project.actions.pinProject': 'Pin project',
+  'sessions.sidebar.project.actions.unpinProject': 'Unpin project',
+  'sessions.sidebar.session.menu.summarizeToNewSession': 'Summarize into new session',
+  'sessions.sidebar.session.menu.summarizeToNewSessionFailed': 'Failed to summarize session into a new session',
+  'sessions.sidebar.session.menu.runFusion': 'Run fusion',
 };

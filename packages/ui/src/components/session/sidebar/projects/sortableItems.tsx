@@ -12,19 +12,13 @@ import {
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { Icon } from '@/components/icon/Icon';
-import { cn, getRevealLabelKey } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import type { FileManager } from '@/lib/api/files-api';
-import { copyTextToClipboard } from '@/lib/clipboard';
-import { toast } from '@/components/ui';
 import { PROJECT_ICON_MAP, resolveProjectColor, ProjectIconImage } from '@/lib/projectMeta';
 import { useThemeSystem } from '@/contexts/useThemeSystem';
 import { useI18n } from '@/lib/i18n';
 import { CrossfadeZoneHeader } from './CrossfadeZoneHeaders';
 import { useProjectFolderMissing } from './useProjectFolderMissing';
-import { openMachineWorkDialog } from '@/components/machine-work/machineWorkDialogState';
-import { useHasPairedMachines } from '@/hooks/useMachines';
-import { traitsOf } from '@/lib/locations/traits';
-import { machinePathOf } from '@/lib/locations/location';
 import { ProjectMachineMark } from '../works/MachineStatus';
 
 type ProjectIdentityProps = {
@@ -127,6 +121,7 @@ interface SortableProjectItemProps extends ProjectIdentityProps {
   sortGroup?: string;
   projectDescription: string;
   isCollapsed: boolean;
+  isPinned?: boolean;
   isRepo: boolean;
   hideDirectoryControls: boolean;
   mobileVariant: boolean;
@@ -142,6 +137,7 @@ interface SortableProjectItemProps extends ProjectIdentityProps {
   onOpenFolder?: () => void;
   fileManager?: FileManager;
   onRenameStart?: () => void;
+  onTogglePinned?: () => void;
   onArchiveAll?: () => void;
   onClose?: () => void;
   children?: React.ReactNode;
@@ -154,25 +150,9 @@ interface SortableProjectItemProps extends ProjectIdentityProps {
   onProjectSelect?: (projectId: string) => void;
 }
 
-const NewSessionMenu: React.FC<{ onNewSession: () => void; onNewLead: (() => void) | undefined; children: React.ReactNode }> = ({ onNewSession, onNewLead, children }) => {
-  const { t } = useI18n();
+const NewSessionMenu: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const position = 'absolute inset-e-0.5 top-1/2 z-10 -translate-y-1/2';
-  if (!onNewLead) return <div className={position}>{children}</div>;
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger render={<div className={position} />}>{children}</ContextMenuTrigger>
-      <ContextMenuContent className="min-w-[160px]">
-        <ContextMenuItem onClick={onNewSession}>
-          <Icon name="add" className="me-1.5 h-4 w-4" />
-          {t('sessions.sidebar.project.actions.newSession')}
-        </ContextMenuItem>
-        <ContextMenuItem onClick={onNewLead}>
-          <Icon name="lead" className="me-1.5 h-4 w-4" />
-          {t('sessions.sidebar.project.actions.newLead')}
-        </ContextMenuItem>
-      </ContextMenuContent>
-    </ContextMenu>
-  );
+  return <div className={position}>{children}</div>;
 };
 
 export const SortableProjectItem: React.FC<SortableProjectItemProps> = ({
@@ -187,22 +167,18 @@ export const SortableProjectItem: React.FC<SortableProjectItemProps> = ({
   projectIconImage,
   projectIconBackground,
   isCollapsed,
+  isPinned = false,
   isRepo,
   hideDirectoryControls,
   mobileVariant,
   alwaysShowActions,
   onToggle,
   onNewSession,
-  onNewLead,
   onNewWorktreeSession,
-  onManageWorktrees,
-  onManageSpaces,
-  onOpenSourceBoard,
-  onNewFolder,
   onOpenFolder,
   fileManager,
   onRenameStart,
-  onArchiveAll,
+  onTogglePinned,
   onClose,
   children,
   showCreateButtons = true,
@@ -237,95 +213,31 @@ export const SortableProjectItem: React.FC<SortableProjectItemProps> = ({
     setOpenSidebarMenuKey(open ? menuInstanceKey : null);
   }, [menuInstanceKey, setOpenSidebarMenuKey]);
 
-  const handleCopyPath = React.useCallback(() => {
-    if (!projectDirectory) return;
-    void copyTextToClipboard(machinePathOf(projectDirectory))
-      .then((result) => {
-        if (result.ok) {
-          toast.success(t('sessions.sidebar.project.copyPath.success'));
-          return;
-        }
-        toast.error(t('sessions.sidebar.project.copyPath.error'));
-      })
-      .catch(() => toast.error(t('sessions.sidebar.project.copyPath.error')));
-  }, [projectDirectory, t]);
-
-  const hasMachines = useHasPairedMachines();
-  const canSendToMachine = hasMachines && !hideDirectoryControls && Boolean(projectDirectory) && !traitsOf(projectDirectory).ownServer;
   const renderProjectMenuItems = (Item: React.ElementType) => (
     <>
-      {showCreateButtons && !isRepo && !hideDirectoryControls && onNewSession && (
-        <Item onClick={onNewSession}>
-          <Icon name="add" className="me-1.5 h-4 w-4" />
-          {t('sessions.sidebar.project.actions.newSession')}
-        </Item>
-      )}
-      {showCreateButtons && !hideDirectoryControls && onNewLead && (
-        <Item onClick={onNewLead}>
-          <Icon name="lead" className="me-1.5 h-4 w-4" />
-          {t('sessions.sidebar.project.actions.newLead')}
-        </Item>
-      )}
-      {isRepo && !hideDirectoryControls && onManageWorktrees && (
-        <Item onClick={onManageWorktrees}>
-          <Icon name="git-branch" className="me-1.5 h-4 w-4" />
-          {t('sessions.sidebar.project.actions.manageWorktrees')}
-        </Item>
-      )}
-      {isRepo && !hideDirectoryControls && onManageSpaces && (
-        <Item onClick={onManageSpaces}>
-          <Icon name="instance" className="me-1.5 h-4 w-4" />
-          {t('spaces.page.menuItem')}
-        </Item>
-      )}
-      {isRepo && !hideDirectoryControls && onOpenSourceBoard && (
-        <Item onClick={onOpenSourceBoard}>
-          <Icon name="git-pull-request" className="me-1.5 h-4 w-4" />
-          {t('sourceBoard.title')}
-        </Item>
-      )}
-      {canSendToMachine && projectDirectory && (
-        <Item onClick={() => openMachineWorkDialog({ kind: 'use-project', directory: projectDirectory, label: projectLabel })}>
-          <Icon name="server" className="me-1.5 h-4 w-4" />
-          {t('machineWork.send.menu')}
-        </Item>
-      )}
-      {!hideDirectoryControls && onNewFolder && (
-        <Item onClick={onNewFolder}>
-          <Icon name="folder-add" className="me-1.5 h-4 w-4" />
-          {t('sessions.sidebar.folders.newFolderEllipsis')}
-        </Item>
-      )}
-      {onOpenFolder && (
-        <Item onClick={onOpenFolder}>
-          <Icon name="folder-received" className="me-1.5 h-4 w-4" />
-          {t(fileManager === 'finder' ? 'common.revealPath.finder'
-            : fileManager === 'explorer' ? 'sessions.sidebar.project.actions.showInExplorer'
-            : fileManager === 'other' ? 'sessions.sidebar.project.actions.showInFileManager'
-            : getRevealLabelKey())}
-        </Item>
-      )}
-      {projectDirectory && (
-        <Item onClick={handleCopyPath}>
-          <Icon name="link" className="me-1.5 h-4 w-4" />
-          {t('sessions.sidebar.project.actions.copyPath')}
-        </Item>
-      )}
       {onRenameStart ? (
         <Item onClick={onRenameStart}>
           <Icon name="pencil-ai" className="me-1.5 h-4 w-4" />
-          {t('sessions.sidebar.project.actions.edit')}
+          {t('sessions.sidebar.session.menu.rename')}
         </Item>
       ) : null}
-      {onArchiveAll && (
-        <Item onClick={onArchiveAll}>
-          <Icon name="archive" className="me-1.5 h-4 w-4" />
-          {t('sessions.sidebar.project.actions.archiveAll')}
+      {onOpenFolder ? (
+        <Item onClick={onOpenFolder}>
+          <Icon name="folder-received" className="me-1.5 h-4 w-4" />
+          {t(fileManager === 'explorer' ? 'sessions.sidebar.project.actions.showInExplorer'
+            : fileManager === 'other' ? 'sessions.sidebar.project.actions.showInFileManager'
+            : 'directoryExplorerDialog.actions.openInFinder')}
         </Item>
-      )}
+      ) : null}
+      {onTogglePinned ? (
+        <Item onClick={onTogglePinned}>
+          <Icon name={isPinned ? 'unpin' : 'pushpin'} className="me-1.5 h-4 w-4" />
+          {t(isPinned ? 'sessions.sidebar.project.actions.unpinProject' : 'sessions.sidebar.project.actions.pinProject')}
+        </Item>
+      ) : null}
       {onClose ? (
         <Item onClick={onClose} className="text-destructive focus:text-destructive">
-          <Icon name="close" className="me-1.5 h-4 w-4" />
+          <Icon name="close-circle" className="me-1.5 h-4 w-4" />
           {t('sessions.sidebar.project.actions.closeProject')}
         </Item>
       ) : null}
@@ -540,7 +452,7 @@ export const SortableProjectItem: React.FC<SortableProjectItemProps> = ({
               </div>
 
               {showCreateButtons && onNewSession ? (
-                <NewSessionMenu onNewSession={onNewSession} onNewLead={hideDirectoryControls ? undefined : onNewLead}>
+                <NewSessionMenu>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <button
