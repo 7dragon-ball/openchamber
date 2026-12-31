@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createSettingsRuntime } from '../../settings/settings-runtime.js';
+import { hasOnlyStartupProfileDefaults } from '../../settings/settings-profile-sync.js';
 import { nodeCompression } from '../compression.js';
 import { createSyncEngine } from '../engine.js';
 import { startFakeSyncServer } from '../test-support/fake-sync-server.js';
@@ -70,6 +71,12 @@ const machine = async (name, checkpoint) => {
 };
 
 describe('profile adapter', () => {
+  it('treats both legacy and current default themes as startup defaults', () => {
+    expect(hasOnlyStartupProfileDefaults({ lightThemeId: 'jetbrains-light', darkThemeId: 'flexoki-dark' })).toBe(true);
+    expect(hasOnlyStartupProfileDefaults({ lightThemeId: 'openchamber-light', darkThemeId: 'openchamber-dark' })).toBe(true);
+    expect(hasOnlyStartupProfileDefaults({ lightThemeId: 'openchamber-light', darkThemeId: 'flexoki-dark' })).toBe(false);
+  });
+
   it('reads back exactly what it applied', async () => {
     const a = await machine('a');
     const b = await machine('b');

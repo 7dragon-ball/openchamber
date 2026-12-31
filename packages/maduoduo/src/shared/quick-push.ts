@@ -173,6 +173,33 @@ export interface QuickPushPushTargetInput {
   preferredModelID?: string;
 }
 
+export type QuickPushRecordStage = 'success' | 'noop' | 'failed' | 'cancelled';
+
+export type QuickPushStepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+
+export interface QuickPushStep {
+  key: 'check' | 'commit' | 'sync' | 'push';
+  status: QuickPushStepStatus;
+}
+
+export type QuickPushI18nParams = Record<string, string | number | boolean | null | undefined>;
+
+export interface QuickPushStoredRecord {
+  id: string;
+  stage: QuickPushRecordStage;
+  directory: string;
+  repoUrl: string;
+  branch: string;
+  statusKey: string;
+  statusParams?: QuickPushI18nParams;
+  steps?: QuickPushStep[];
+  error: string | null;
+  errorKey?: string;
+  errorParams?: QuickPushI18nParams;
+  createdAt: number;
+  contextSharedAt?: number;
+}
+
 export interface QuickPushAPI {
   preflight(directory: string): Promise<QuickPushPreflightResult>;
   planCommit(input: QuickPushCommitPlanInput): Promise<QuickPushCommitPlan>;
@@ -184,4 +211,6 @@ export interface QuickPushAPI {
   getConflictFile(directory: string, path: string): Promise<QuickPushConflictFileDetail>;
   resolveConflict(directory: string, path: string, resolution: { side: QuickPushConflictResolutionSide; content?: string }): Promise<void>;
   revertConflict(directory: string, path: string): Promise<void>;
+  listRecords(sessionId: string): Promise<QuickPushStoredRecord[]>;
+  saveRecord(sessionId: string, record: QuickPushStoredRecord): Promise<QuickPushStoredRecord>;
 }

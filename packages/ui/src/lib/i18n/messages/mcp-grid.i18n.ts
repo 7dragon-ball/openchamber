@@ -153,7 +153,7 @@ export const mcpGridI18n = {
     'settings.mcp.grid.status.pending': '连接中',
     'settings.mcp.grid.status.blockedByPolicy': '已被策略阻止',
     'settings.mcp.grid.scope.project': '项目',
-    'settings.mcp.grid.runtimeProvided': '由 OpenCode 提供',
+    'settings.mcp.grid.runtimeProvided': '由运行引擎提供',
     'settings.mcp.page.back': '所有服务器',
   },
   'zh-TW': {
@@ -166,7 +166,7 @@ export const mcpGridI18n = {
     'settings.mcp.grid.status.pending': '連線中',
     'settings.mcp.grid.status.blockedByPolicy': '已被原則封鎖',
     'settings.mcp.grid.scope.project': '專案',
-    'settings.mcp.grid.runtimeProvided': '由 OpenCode 提供',
+    'settings.mcp.grid.runtimeProvided': '由運行引擎提供',
     'settings.mcp.page.back': '所有伺服器',
   },
   ar: {

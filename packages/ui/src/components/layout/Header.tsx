@@ -45,9 +45,8 @@ import { MoveSessionDialog } from '@/components/session/MoveSessionDialog';
 import { HeaderSessionActionsMenuItems } from './HeaderSessionActionsMenuItems';
 import { dropdownSessionMenuSlots } from '@/components/session/sidebar/sessions/sessionMenuSlots';
 import { useSessionMarkdownExport } from '@/components/session/sidebar/sessions/useSessionMarkdownExport';
-import { HeaderProjectControls } from './HeaderProjectControls';
-import { DESKTOP_HEADER_ICON_BUTTON_CLASS, DESKTOP_HEADER_QUIET_ICON_BUTTON_CLASS } from './headerIconButtonClass';
-import { canUseElectronDesktopIPC, getMiniChatRuntimeArgs, invokeDesktop, isDesktopShell, isVSCodeRuntime, startDesktopWindowDrag } from '@/lib/desktop';
+import { DESKTOP_HEADER_ICON_BUTTON_CLASS } from './headerIconButtonClass';
+import { invokeDesktop, isDesktopShell, isVSCodeRuntime, startDesktopWindowDrag } from '@/lib/desktop';
 import { Icon } from "@/components/icon/Icon";
 import { getInlineStartSide, useI18n } from '@/lib/i18n';
 import { useShallow } from 'zustand/react/shallow';
@@ -113,7 +112,6 @@ export const Header: React.FC = () => {
     }
     return isDesktopShell();
   });
-  const hasElectronDesktopIPC = React.useMemo(() => canUseElectronDesktopIPC(), []);
   const isTabletStandalonePwa = useTabletStandalonePwaRuntime();
   const [isDesktopWindowFullscreen, setIsDesktopWindowFullscreen] = React.useState(false);
 
@@ -161,25 +159,6 @@ export const Header: React.FC = () => {
 
   const isVSCode = React.useMemo(() => isVSCodeRuntime(), []);
   const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
-  const workStatusPanelVisible = useUIStore((state) => state.workStatusPanelVisible);
-  const workStatusPanelEnabled = useUIStore((state) => state.workStatusPanelEnabled);
-  const setWorkStatusPanelEnabled = useUIStore((state) => state.setWorkStatusPanelEnabled);
-  const workStatusPanelFits = useUIStore((state) => state.workStatusPanelFits);
-  const workStatusOverlayOpen = useUIStore((state) => state.workStatusOverlayOpen);
-  const setWorkStatusOverlayOpen = useUIStore((state) => state.setWorkStatusOverlayOpen);
-
-  const workStatusPanelShownInline = workStatusPanelEnabled && workStatusPanelFits;
-  const workStatusToggleActive = workStatusPanelShownInline || workStatusOverlayOpen;
-  const handleWorkStatusToggle = React.useCallback(() => {
-    if (workStatusPanelEnabled && !workStatusPanelFits) {
-      setWorkStatusOverlayOpen(!workStatusOverlayOpen);
-      return;
-    }
-    setWorkStatusPanelEnabled(!workStatusPanelEnabled);
-  }, [setWorkStatusOverlayOpen, setWorkStatusPanelEnabled, workStatusOverlayOpen, workStatusPanelEnabled, workStatusPanelFits]);
-
-
-
   const currentSessionSnapshot = currentSessionId
     ? currentGlobalSession ?? null
     : null;
@@ -299,7 +278,6 @@ export const Header: React.FC = () => {
     return normalize(state.newSessionDraft.bootstrapPendingDirectory ?? state.newSessionDraft.directoryOverride ?? '');
   });
   const draftTarget = useSessionUIStore((state) => state.newSessionDraft.target);
-  const draftProjectId = useSessionUIStore((state) => state.newSessionDraft.selectedProjectId);
   const selectedSessionDirectory = useSessionUIStore((state) => state.currentSessionDirectory);
   const homeDirectory = useAppDirectoryStore((state) => state.homeDirectory);
 
@@ -331,7 +309,7 @@ export const Header: React.FC = () => {
     ? draftTarget === 'chat'
     : isChatDirectoryForHome(sessionDirectory || selectedSessionDirectory, homeDirectory);
 
-  const showHeaderMetaRow = !isChatContext && !workStatusPanelVisible
+  const showHeaderMetaRow = !isChatContext
     && Boolean(activeProjectLabel || currentBranchLabel || spaceIdOfLocation(openDirectory) || nodeIdOfLocation(openDirectory) || (!isNewSessionDraftOpen && worktreeBadgeKind));
 
 
@@ -487,33 +465,6 @@ export const Header: React.FC = () => {
   }, [guestPage, isArchiveSurfaceOpen, isIntegrationsCatalogSurfaceOpen, overviewRunTitle, runOverviewKey, isScheduledSurfaceOpen, isSourceBoardSurfaceOpen, isOverviewSurfaceOpen, isUsageStatsSurfaceOpen, spacesSurfaceProjectId, surfaceProjectLabel, t, worktreesSurfaceProjectId]);
 
 
-  const handleOpenDraftMiniChat = React.useCallback(() => {
-    void invokeDesktop('desktop_open_draft_mini_chat_window', {
-      directory: isChatContext ? '' : draftDirectory,
-      projectId: isChatContext ? null : draftProjectId,
-      ...getMiniChatRuntimeArgs(),
-    }).catch((error) => {
-      console.warn('[header] failed to open draft mini chat window', error);
-    });
-  }, [draftDirectory, draftProjectId, isChatContext]);
-
-  const handleOpenCurrentMiniChat = React.useCallback(() => {
-    if (isNewSessionDraftOpen) {
-      handleOpenDraftMiniChat();
-      return;
-    }
-    if (!currentSessionId) {
-      return;
-    }
-    void invokeDesktop('desktop_open_session_mini_chat_window', {
-      sessionId: currentSessionId,
-      directory: sessionDirectory || normalize(selectedSessionDirectory || '') || worktreeDirectory,
-      ...getMiniChatRuntimeArgs(),
-    }).catch((error) => {
-      console.warn('[header] failed to open session mini chat window', error);
-    });
-  }, [currentSessionId, handleOpenDraftMiniChat, isNewSessionDraftOpen, selectedSessionDirectory, sessionDirectory, worktreeDirectory]);
-  const showMiniChatHeaderAction = hasElectronDesktopIPC && (isNewSessionDraftOpen || Boolean(currentSessionId));
 
 
 
@@ -975,55 +926,6 @@ export const Header: React.FC = () => {
         {activeSurfaceHeader || isVSCode || !sessionTabsEnabled ? <div className="flex-1" /> : null}
 
         <div className="flex shrink-0 items-center gap-2">
-          {!isVSCode && !activeSurfaceHeader ? (
-            <HeaderProjectControls buttonClassName={DESKTOP_HEADER_QUIET_ICON_BUTTON_CLASS} />
-          ) : null}
-          {showMiniChatHeaderAction ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={isNewSessionDraftOpen ? t('header.actions.newMiniChatAria') : t('header.actions.openSessionMiniChatAria')}
-                  onClick={handleOpenCurrentMiniChat}
-                  className={DESKTOP_HEADER_QUIET_ICON_BUTTON_CLASS}
-                >
-                  <Icon name="picture-in-picture-2" className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                <TooltipLabelWithShortcut label={isNewSessionDraftOpen ? t('header.actions.newMiniChat') : t('header.actions.openSessionMiniChat')} shortcut={isNewSessionDraftOpen ? formatShortcutForDisplay(getEffectiveShortcutCombo('new_mini_chat', shortcutOverrides), '') : undefined} />
-              </TooltipContent>
-            </Tooltip>
-          ) : null}
-          {!isVSCode ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  data-work-status-toggle="true"
-                  aria-pressed={workStatusToggleActive}
-                  aria-label={t('header.workStatusPanel.toggleAria')}
-                  onClick={handleWorkStatusToggle}
-                  className={cn(
-                    DESKTOP_HEADER_QUIET_ICON_BUTTON_CLASS,
-                    workStatusToggleActive && 'oc-selected text-interactive-selection-foreground hover:text-interactive-selection-foreground',
-                  )}
-                >
-                  <Icon name="panel-card" className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {workStatusPanelEnabled && !workStatusPanelFits
-                  ? (workStatusOverlayOpen
-                    ? t('header.workStatusPanel.hide')
-                    : t('header.workStatusPanel.showOverlay'))
-                  : workStatusPanelEnabled
-                    ? t('header.workStatusPanel.hide')
-                    : t('header.workStatusPanel.show')}
-              </TooltipContent>
-            </Tooltip>
-          ) : null}
-
           <WindowsWindowControls visible={endEdgeOwnedByInWindowControls} position={windowControlsSide} />
         </div>
       </div>

@@ -28,6 +28,7 @@ import { useSessionMultiSelectStore } from '@/stores/useSessionMultiSelectStore'
 import { updateDesktopSettings } from '@/lib/persistence';
 import { useKeybinds } from '@/hooks/useKeybind';
 import { useSessionProjectViewState } from './sidebar/projects/useSessionProjectViewState';
+import { usePinnedProjectOrder } from './sidebar/list/usePinnedProjectOrder';
 import { useProjectRepoStatus } from './sidebar/projects/useProjectRepoStatus';
 import { ProjectEditDialog } from '@/components/layout/ProjectEditDialog';
 import { UpdateDialog } from '@/components/ui/UpdateDialog';
@@ -518,10 +519,10 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
   }
   previousSidebarRenderSourcesRef.current = sidebarRenderSources;
 
-  const sortedProjects = React.useMemo(
+  const sortedProjects = usePinnedProjectOrder(React.useMemo(
     () => [...sortProjectsByOrder(normalizedProjects, projectSortOrder, manualProjectOrder), ...machineProjects],
     [machineProjects, normalizedProjects, projectSortOrder, manualProjectOrder],
-  );
+  ));
   const projectView = useSessionProjectViewState({ isVSCode, projects: sortedProjects });
 
   useKeybinds({

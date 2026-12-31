@@ -248,6 +248,10 @@ export const sanitizeContextPanelTabs = (tabs: unknown): ContextPanelTab[] => {
       continue;
     }
 
+    if (candidate.mode === 'notes') {
+      continue;
+    }
+
     const targetPath = normalizeContextTargetPath(typeof candidate.targetPath === 'string' ? candidate.targetPath : null);
     const targetDirectory = contextPanelModeKeepsTargetDirectory(candidate.mode)
       ? normalizeContextTargetDirectory(candidate.targetDirectory)

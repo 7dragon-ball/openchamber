@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type ThemeVariant = 'light' | 'dark';
+type ThemeVariant = 'light' | 'dark';
 
 export const useThemeVariantTabStore = create<{
   variant: ThemeVariant | null;

@@ -52,7 +52,7 @@ type Dependencies = {
     inlineContext: Pick<ReturnType<typeof useComposerInlineContext>, 'hasDrafts' | 'inlineDraftTarget'>;
     referenceActions: Pick<ReturnType<typeof useComposerReferenceActions>, 'openAttachmentByName'>;
     sendAvailability: Pick<ReturnType<typeof useComposerSendAvailability>, 'hasContent' | 'pendingFirstSend' | 'isPageWaiting'>;
-    sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'newSessionDraftOpen' | 'isBtwActive' | 'isBtwPanelVisible' | 'hasPendingForm' | 'currentSessionId' | 'currentSessionDirectoryForSync' | 'currentDirectory' | 'setReviewDialogOpen' | 'sessionFolder' | 'trustPausedDirectory' | 'btwComposerSessionId' | 'inputMode'>;
+    sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'newSessionDraftOpen' | 'isBtwActive' | 'isBtwPanelVisible' | 'hasPendingForm' | 'currentSessionId' | 'currentSessionDirectoryForSync' | 'currentDirectory' | 'sessionFolder' | 'trustPausedDirectory' | 'btwComposerSessionId' | 'inputMode'>;
     queueState: Pick<ReturnType<typeof useComposerQueueState>, 'queuedMessages' | 'parentMessageQueueTarget' | 'followUpBehavior'>;
     draftTarget: Pick<ReturnType<typeof useComposerDraftTarget>, 'showDraftTargetSelectors' | 'messageWaitsForSpace' | 'unavailableDraftMachine'>;
     selection: Pick<ReturnType<typeof useComposerSelection>, 'currentAgentName' | 'effectiveBtwSelection' | 'agentStatus' | 'currentProviderId' | 'currentModelId'>;
@@ -78,7 +78,7 @@ export function useComposerRows({
     const { hasContent, pendingFirstSend, isPageWaiting } = sendAvailability;
     const {
         newSessionDraftOpen, isBtwActive, isBtwPanelVisible, hasPendingForm, currentSessionId,
-        currentSessionDirectoryForSync, currentDirectory, setReviewDialogOpen, sessionFolder,
+        currentSessionDirectoryForSync, currentDirectory, sessionFolder,
         trustPausedDirectory, btwComposerSessionId, inputMode,
     } = sessionScope;
     const { queuedMessages, parentMessageQueueTarget, followUpBehavior } = queueState;
@@ -120,13 +120,10 @@ export function useComposerRows({
         />
     ) : null;
 
-    const openReviewDialog = React.useCallback(() => setReviewDialogOpen(true), [setReviewDialogOpen]);
-
     const reviewHintRow = !isBtwActive && !newSessionDraftOpen && !isMobile ? (
         <SessionReviewHintRow
             sessionId={currentSessionId}
             directory={currentSessionDirectoryForSync ?? currentDirectory}
-            onAIReview={openReviewDialog}
         />
     ) : null;
 

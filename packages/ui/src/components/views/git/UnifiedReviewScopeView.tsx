@@ -65,8 +65,6 @@ interface UnifiedReviewScopeViewProps {
   activeDiffScope: Exclude<DiffScope, 'working' | 'staged' | 'all'>;
   onScopeChange: (scope: PendingDiffScope, options?: { remember?: boolean }) => void;
   totalWorkingFileCount: number;
-  onStartReview?: () => void;
-  reviewSubmitting?: boolean;
   onCopyCommitHash: (hash: string) => void;
   onCommitConflict: (result: CommitConflictResult) => void;
   onCommitActionSuccess: () => void;
@@ -96,8 +94,6 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
   activeDiffScope,
   onScopeChange,
   totalWorkingFileCount,
-  onStartReview,
-  reviewSubmitting = false,
   onCopyCommitHash,
   onCommitConflict,
   onCommitActionSuccess,
@@ -372,7 +368,6 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
 
   const showWalkthroughButton = changedFiles.length > 0 && activeDiffScope !== 'turn' && !isVSCodeRuntime()
     && (activeDiffScope !== 'pr' || Boolean(pullRequestContext));
-  const showReviewButton = Boolean(currentSessionId && onStartReview) && activeDiffScope === 'branch' && changedFiles.length > 0 && !isVSCodeRuntime();
 
   const openWalkthrough = React.useCallback(() => {
     const directory = effectiveDirectory ?? '';
@@ -723,27 +718,6 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
             <ReviewSubmitButton review={changeRequestReview} provider={reviewProvider} />
           ) : null}
 
-          {showReviewButton ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={onStartReview}
-                  disabled={reviewSubmitting}
-                  className="git-header__review-button h-7 shrink-0 gap-1.5 px-2"
-                  aria-label={t('diffView.actions.reviewAria')}
-                >
-                  {reviewSubmitting
-                    ? <Icon name="loader-4" className="size-4 animate-spin" />
-                    : <Icon name="search-eye" className="size-4 text-[var(--primary-text)]" />}
-                  <span className="git-header__review-label typography-ui-label">{t('chat.work.reviewHint.aiReview')}</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={6}>{t('contextTooltips.diff.review')}</TooltipContent>
-            </Tooltip>
-          ) : null}
-
           {showWalkthroughButton ? (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -777,8 +751,6 @@ export const UnifiedReviewScopeView: React.FC<UnifiedReviewScopeViewProps> = ({
             foldedReview={{
               toolbarRef,
               step: GIT_PANEL_REVIEW_MENU_STEP,
-              onStartReview: showReviewButton ? onStartReview : undefined,
-              reviewSubmitting,
               onOpenWalkthrough: showWalkthroughButton ? openWalkthrough : undefined,
             }}
           />

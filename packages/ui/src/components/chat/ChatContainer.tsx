@@ -1,5 +1,4 @@
 import React from 'react';
-import { createPortal } from 'react-dom';
 import type { Session } from '@/lib/opencode/model';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
@@ -7,6 +6,7 @@ import { useGlobalSyncStore } from '@/sync/global-sync-store';
 import { useSessionSelector } from '@/sync/sync-context';
 import { useSessionRecordRefresh } from '@/sync/use-sync';
 import { isCachedTranscriptRecord } from '@/sync/transcript-cache';
+import { useGitQuickPushStore } from '@maduoduo/ui/stores/useGitQuickPushStore';
 import ChatEmptyState from './ChatEmptyState';
 import { AutoCompactGate } from './AutoCompactGate';
 import { RunningIndicator } from './RunningIndicator';
@@ -20,7 +20,6 @@ import { useI18n } from '@/lib/i18n';
 import { isVSCodeRuntime } from '@/lib/desktop';
 import { SEMANTIC_TYPOGRAPHY, VSCODE_TYPOGRAPHY, getScaledTypographyStyle } from '@/lib/typography';
 import { ChatSearchBar } from './search/ChatSearchBar';
-import { WorkStatusPanel } from './work-status/WorkStatusPanel';
 import { TimelineDialog } from './TimelineDialog';
 import { FormDockModeContext, resolveFormDockMode, resolveFormsInChat } from './formsInChat';
 import { ChatColumnProviders } from './column/ChatColumnProviders';
@@ -43,11 +42,11 @@ import { useColumnPromptReadOnly } from './column/useColumnPromptReadOnly';
 import { useColumnQuoteNavigation } from './column/useColumnQuoteNavigation';
 import { useColumnSessionActivity, useRetryOverlay } from './column/useColumnSessionActivity';
 import { useColumnSessionLoad } from './column/useColumnSessionLoad';
+import { useQuickPushRecords } from '@/hooks/useQuickPushRecords';
 import { useColumnTimelineScroll } from './column/useColumnTimelineScroll';
 import { useColumnTurnNavigation } from './column/useColumnTurnNavigation';
 import { useComposerPresentation } from './column/useComposerPresentation';
 import { useStatusOverlayHeight } from './column/useStatusOverlayHeight';
-import { useWorkStatusPlacement } from './column/useWorkStatusPlacement';
 
 type ChatContainerProps = {
     active?: boolean;
@@ -154,28 +153,9 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
     const initError = useGlobalSyncStore((s) => s.error);
     const isDesktopExpandedInput = isExpandedInput;
     const useCompactDraftLayout = isMobile || isVSCode || chatSurfaceMode === 'mini-chat';
-    const {
-        attachColumnRoot,
-        isManagedChatContext,
-        workStatusDirectory,
-        workStatusPanelMountable,
-        showWorkStatusPanel,
-        workStatusHost,
-        workStatusOverlayMountable,
-        showWorkStatusOverlay,
-        workStatusReserved,
-        workStatusRoomyBesidePanel,
-    } = useWorkStatusPlacement({
-        pinned,
-        isMobile,
-        isVSCode,
-        chatSurfaceMode,
-        draftOpen,
-        newSessionDraft,
-        effectiveSessionDirectory,
-        columnRootRef,
-    });
     const sessionBeingCreated = useSessionUIStore((s) => (currentSessionId ? s.pendingDraftSends.has(currentSessionId) : false));
+    const quickPushRecordCount = useGitQuickPushStore((state) => (currentSessionId ? state.records[currentSessionId]?.length ?? 0 : 0));
+    useQuickPushRecords(currentSessionId);
     useSessionRecordRefresh({
         sessionID: currentSessionId ?? null,
         directory: effectiveSessionDirectory ?? null,
@@ -333,7 +313,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         useCompactDraftLayout,
         isDesktopExpandedInput,
         isSessionHydrating,
-        messageCount: allMessages.length,
+        hasTimelineContent: allMessages.length > 0 || quickPushRecordCount > 0,
         showsCachedRows: sessionMessages.some((message) => isCachedTranscriptRecord(message.info)),
         sessionIsWorking,
         spaceStopped,
@@ -394,7 +374,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
 
     return (
         <div
-            ref={attachColumnRoot}
+            ref={columnRootRef}
             data-chat-column={pinned ? 'pinned' : 'main'}
             data-chat-session-id={pinned ? currentSessionId ?? undefined : undefined}
             data-chat-working={pinned && sessionIsWorking ? 'true' : undefined}
@@ -471,16 +451,6 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
                     />
                     </FormDockModeContext.Provider>
 
-                    {workStatusOverlayMountable ? (
-                        <WorkStatusPanel
-                            overlay
-                            visible={showWorkStatusOverlay}
-                            sessionId={currentSessionId ?? null}
-                            directory={workStatusDirectory ?? null}
-                            repositoryEnabled={!isManagedChatContext}
-                        />
-                    ) : null}
-
                     <TimelineDialog
                         open={isTimelineDialogOpen}
                         onOpenChange={setTimelineDialogOpen}
@@ -493,17 +463,6 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
                     />
                 </div>
             </ChatColumnProviders>
-            {workStatusPanelMountable && workStatusHost ? createPortal(
-                <WorkStatusPanel
-                    visible={showWorkStatusPanel}
-                    reserved={workStatusReserved}
-                    besidePanel={workStatusRoomyBesidePanel}
-                    sessionId={currentSessionId ?? null}
-                    directory={workStatusDirectory ?? null}
-                    repositoryEnabled={!isManagedChatContext}
-                />,
-                workStatusHost,
-            ) : null}
         </div>
     );
 };

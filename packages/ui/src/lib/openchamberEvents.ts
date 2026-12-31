@@ -28,6 +28,7 @@ import { classifyStreamPayload } from '@/sync/event-pipeline';
 import { dispatchAppearanceChangedEvent, type AppearanceChangedEvent } from './appearanceEvents';
 import { signalEventFor, type SignalEvent } from './openchamberSignalEvents';
 import { accountChangedPropertiesSchema, type AccountChanged } from './account/status';
+import { parseEnvelope } from './openchamberEventEnvelope';
 import { accountKeysListSchema, syncSnapshotSchema, type AccountKeys, type SyncSnapshot } from './account/storage';
 
 type ScheduledTaskRanEvent = {
@@ -86,6 +87,9 @@ type SessionFoldersChangedEvent = { type: 'session-folders-changed' } & z.infer<
 
 const sessionDraftsChangedSchema = z.object({ updatedAt: z.number().finite() });
 type SessionDraftsChangedEvent = { type: 'session-drafts-changed' } & z.infer<typeof sessionDraftsChangedSchema>;
+
+const quickPushRecordsChangedSchema = z.object({ sessionId: z.string().min(1) });
+type QuickPushRecordsChangedEvent = { type: 'quick-push-records-changed' } & z.infer<typeof quickPushRecordsChangedSchema>;
 
 const browserProviderResetSchema = z.object({
   guestId: z.string().min(1),
@@ -227,6 +231,7 @@ type OpenChamberEvent =
   | ReceivedPageChangedEvent
   | SessionFoldersChangedEvent
   | SessionDraftsChangedEvent
+  | QuickPushRecordsChangedEvent
   | AgentMemoryChangedEvent
   | ({ type: 'account-changed' } & AccountChanged)
   | { type: 'account-keys-changed'; accounts: AccountKeys[] }
@@ -341,24 +346,6 @@ const resetHeartbeatTimer = () => {
     cleanupSource();
     scheduleReconnect();
   }, controlStreamSilenceLimitMs());
-};
-
-const parseEnvelope = (raw: string): { type: string; properties: unknown } | null => {
-  if (!raw || raw.trim().length === 0) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(raw);
-    const type = typeof parsed?.type === 'string' ? parsed.type : '';
-    const properties = parsed?.properties;
-    if (!type) {
-      return null;
-    }
-    return { type, properties };
-  } catch {
-    return null;
-  }
 };
 
 const getEventProperties = (properties: unknown): Record<string, unknown> | null => {
@@ -617,6 +604,12 @@ const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) =
   if (envelope.type === 'openchamber:session-drafts-changed') {
     const parsed = sessionDraftsChangedSchema.safeParse(envelope.properties);
     if (parsed.success) for (const listener of listeners) listener({ type: 'session-drafts-changed', ...parsed.data });
+    return;
+  }
+
+  if (envelope.type === 'openchamber:quick-push-records-changed') {
+    const parsed = quickPushRecordsChangedSchema.safeParse(envelope.properties);
+    if (parsed.success) for (const listener of listeners) listener({ type: 'quick-push-records-changed', ...parsed.data });
     return;
   }
 

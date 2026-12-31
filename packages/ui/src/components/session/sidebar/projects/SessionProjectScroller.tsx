@@ -73,6 +73,7 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import { isSessionInWork } from '@/lib/sessionWorkMetadata';
 import { useOpenProjectOnBoard } from '@/components/sourceBoard/openTrackerItem';
 import { useProjectsInSidebarOrder } from '../list/useProjectsInSidebarOrder';
+import { useProjectPinnedStore } from '@/stores/useProjectPinnedStore';
 import { useResumeOpenCodeFolder } from '@/components/projects/useOpenCodeTrustPause';
 import { machinePathOf } from '@/lib/locations/location';
 import { traitsOf } from '@/lib/locations/traits';
@@ -201,6 +202,8 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
 
   const projectPickerProjects = React.useMemo(() => model.projectSections.map((section) => section.project), [model.projectSections]);
   const orderedPickerProjects = useProjectsInSidebarOrder(projectPickerProjects, model.singleProjectMode);
+  const pinnedProjectIds = useProjectPinnedStore((state) => state.ids);
+  const togglePinnedProject = useProjectPinnedStore((state) => state.toggle);
   const projectPickerOptions = React.useMemo(() => [
     ...orderedPickerProjects.filter((project) => !traitsOf(project.normalizedPath).foreignDisk),
     ...orderedPickerProjects.filter((project) => traitsOf(project.normalizedPath).foreignDisk),
@@ -399,7 +402,7 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
         projectDescription={formatPathForDisplay(machinePathOf(project.normalizedPath), view.homeDirectory)}
         projectDirectory={project.normalizedPath}
         projectIcon={project.icon} projectColor={project.color} projectIconImage={project.iconImage} projectIconBackground={project.iconBackground}
-        isCollapsed={row.collapsed} isRepo={Boolean(model.projectRepoStatus.get(project.id))}
+        isCollapsed={row.collapsed} isPinned={pinnedProjectIds.has(project.id)} isRepo={Boolean(model.projectRepoStatus.get(project.id))}
         hideDirectoryControls={view.hideDirectoryControls}
         mobileVariant={view.mobileVariant} alwaysShowActions={view.alwaysShowActions}
         statusIndicator={row.collapsed
@@ -455,7 +458,7 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
           ? () => openProjectFolder(project.normalizedPath)
           : undefined}
         onRenameStart={registered ? () => actions.openProjectEditDialog(project.id) : undefined}
-        onArchiveAll={() => void requestArchiveAll(label, row.section.groups)}
+        onTogglePinned={() => togglePinnedProject(project.id)}
         onClose={registered ? () => actions.removeProject(project.id) : undefined}
         showCreateButtons
       />;

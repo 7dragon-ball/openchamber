@@ -2,7 +2,14 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { I18nKey, I18nParams } from '@/lib/i18n';
+import type {
+  QuickPushRecordStage,
+  QuickPushStep,
+  QuickPushStepStatus,
+  QuickPushStoredRecord,
+} from '@maduoduo/shared/quick-push';
 import { getSafeSessionStorage } from '@/stores/utils/safeStorage';
+import { getQuickPushAPI } from '../git/quick-push/api';
 
 export type GitQuickPushStage =
   | 'checking'
@@ -17,12 +24,9 @@ export type GitQuickPushStage =
   | 'failed'
   | 'ready-to-continue';
 
-export type GitQuickPushStepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+export type GitQuickPushStepStatus = QuickPushStepStatus;
 
-export interface GitQuickPushStep {
-  key: 'check' | 'commit' | 'sync' | 'push';
-  status: GitQuickPushStepStatus;
-}
+export type GitQuickPushStep = QuickPushStep;
 
 export interface GitQuickPushTask {
   id: string;
@@ -41,22 +45,13 @@ export interface GitQuickPushTask {
   updatedAt: number;
 }
 
-export type GitQuickPushRecordStage = 'success' | 'noop' | 'failed' | 'cancelled';
+export type GitQuickPushRecordStage = QuickPushRecordStage;
 
-export interface GitQuickPushRecord {
-  id: string;
-  stage: GitQuickPushRecordStage;
-  directory: string;
-  repoUrl: string;
-  branch: string;
+export interface GitQuickPushRecord extends Omit<QuickPushStoredRecord, 'statusKey' | 'statusParams' | 'errorKey' | 'errorParams'> {
   statusKey: I18nKey;
   statusParams?: I18nParams;
-  steps?: GitQuickPushStep[];
-  error: string | null;
   errorKey?: I18nKey;
   errorParams?: I18nParams;
-  createdAt: number;
-  contextSharedAt?: number;
 }
 
 interface GitQuickPushStore {
@@ -66,6 +61,7 @@ interface GitQuickPushStore {
   updateTask: (sessionId: string, patch: Partial<GitQuickPushTask>) => void;
   clearTask: (sessionId: string) => void;
   markRecordsContextShared: (sessionId: string, recordIds: string[]) => void;
+  loadRecords: (sessionId: string) => Promise<void>;
 }
 
 const RUNNING_STAGES: GitQuickPushStage[] = ['checking', 'committing', 'syncing', 'pushing'];
@@ -244,25 +240,41 @@ const normalizePersistedTasks = (value: unknown): Record<string, GitQuickPushTas
   );
 };
 
+const persistRecord = (sessionId: string, record: GitQuickPushRecord) => {
+  const quickPush = getQuickPushAPI();
+  if (!quickPush) return;
+  void quickPush.saveRecord(sessionId, record).catch(() => undefined);
+};
+
+const toClientRecord = (record: QuickPushStoredRecord): GitQuickPushRecord => {
+  const { statusKey, errorKey, ...rest } = record;
+  // SAFETY: server records are round-tripped from records typed by this client's I18nKey fields.
+  const base: GitQuickPushRecord = { ...rest, statusKey: statusKey as I18nKey };
+  if (errorKey === undefined) return base;
+  // SAFETY: server records are round-tripped from records typed by this client's I18nKey fields.
+  return { ...base, errorKey: errorKey as I18nKey };
+};
+
 export const useGitQuickPushStore = create<GitQuickPushStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       tasks: {},
       records: {},
       upsertTask: (sessionId, task) => set((state) => ({
         tasks: { ...state.tasks, [sessionId]: task },
       })),
-      updateTask: (sessionId, patch) => set((state) => {
-        const current = state.tasks[sessionId];
-        if (!current) return state;
+      updateTask: (sessionId, patch) => {
+        const current = get().tasks[sessionId];
+        if (!current) return;
         const next: GitQuickPushTask = { ...current, ...patch, updatedAt: Date.now() };
         if (!isRecordStage(next.stage) || current.stage === next.stage) {
-          return {
+          set((state) => ({
             tasks: {
               ...state.tasks,
               [sessionId]: next,
             },
-          };
+          }));
+          return;
         }
         const record: GitQuickPushRecord = {
           id: `${sessionId}:${next.updatedAt}`,
@@ -278,29 +290,33 @@ export const useGitQuickPushStore = create<GitQuickPushStore>()(
           errorParams: next.errorParams,
           createdAt: next.updatedAt,
         };
-        const existing = state.records[sessionId] ?? [];
-        return {
-          tasks: {
-            ...state.tasks,
-            [sessionId]: next,
-          },
-          records: {
-            ...state.records,
-            [sessionId]: [...existing, record].slice(-MAX_RECORDS_PER_SESSION),
-          },
-        };
-      }),
-      clearTask: (sessionId) => set((state) => {
-        const task = state.tasks[sessionId];
-        if (!task) return state;
-        const nextTasks = { ...state.tasks };
+        set((state) => {
+          const existing = state.records[sessionId] ?? [];
+          return {
+            tasks: {
+              ...state.tasks,
+              [sessionId]: next,
+            },
+            records: {
+              ...state.records,
+              [sessionId]: [...existing, record].slice(-MAX_RECORDS_PER_SESSION),
+            },
+          };
+        });
+        persistRecord(sessionId, record);
+      },
+      clearTask: (sessionId) => {
+        const task = get().tasks[sessionId];
+        if (!task) return;
+        const nextTasks = { ...get().tasks };
         delete nextTasks[sessionId];
         const shouldRecordCancelled = task.stage === 'conflict'
           || task.stage === 'blocked'
           || task.stage === 'ready-to-continue'
           || task.stage === 'reconciling';
         if (!shouldRecordCancelled) {
-          return { tasks: nextTasks };
+          set({ tasks: nextTasks });
+          return;
         }
         const createdAt = Date.now();
         const record: GitQuickPushRecord = {
@@ -315,29 +331,80 @@ export const useGitQuickPushStore = create<GitQuickPushStore>()(
           error: null,
           createdAt,
         };
-        const existing = state.records[sessionId] ?? [];
-        return {
+        const existing = get().records[sessionId] ?? [];
+        set({
           tasks: nextTasks,
           records: {
-            ...state.records,
+            ...get().records,
             [sessionId]: [...existing, record].slice(-MAX_RECORDS_PER_SESSION),
           },
-        };
-      }),
-      markRecordsContextShared: (sessionId, recordIds) => set((state) => {
-        const records = state.records[sessionId];
-        if (!records || recordIds.length === 0) return state;
+        });
+        persistRecord(sessionId, record);
+      },
+      markRecordsContextShared: (sessionId, recordIds) => {
+        const records = get().records[sessionId];
+        if (!records || recordIds.length === 0) return;
         const ids = new Set(recordIds);
         const now = Date.now();
-        let changed = false;
+        const changed: GitQuickPushRecord[] = [];
         const next = records.map((record) => {
           if (!ids.has(record.id) || record.contextSharedAt) return record;
-          changed = true;
-          return { ...record, contextSharedAt: now };
+          const updated = { ...record, contextSharedAt: now };
+          changed.push(updated);
+          return updated;
         });
-        if (!changed) return state;
-        return { records: { ...state.records, [sessionId]: next } };
-      }),
+        if (changed.length === 0) return;
+        set((state) => ({ records: { ...state.records, [sessionId]: next } }));
+        for (const record of changed) persistRecord(sessionId, record);
+      },
+      loadRecords: async (sessionId) => {
+        const quickPush = getQuickPushAPI();
+        if (!quickPush) return;
+        const localRecords = get().records[sessionId] ?? [];
+        let serverRecords: QuickPushStoredRecord[] | null = null;
+        try {
+          serverRecords = await quickPush.listRecords(sessionId);
+        } catch {
+          serverRecords = null;
+        }
+        const serverById = new Map<string, QuickPushStoredRecord>();
+        for (const record of serverRecords ?? []) serverById.set(record.id, record);
+        const merged = new Map<string, GitQuickPushRecord>();
+        for (const record of serverRecords ?? []) merged.set(record.id, toClientRecord(record));
+        for (const record of localRecords) {
+          const existing = merged.get(record.id);
+          if (!existing) merged.set(record.id, record);
+          else if (record.contextSharedAt !== undefined && existing.contextSharedAt === undefined) {
+            merged.set(record.id, { ...existing, contextSharedAt: record.contextSharedAt });
+          }
+        }
+        const mergedList = [...merged.values()]
+          .sort((left, right) => left.createdAt - right.createdAt)
+          .slice(-MAX_RECORDS_PER_SESSION);
+        if (serverRecords !== null) {
+          const mergedIds = new Set(mergedList.map((record) => record.id));
+          const missing = localRecords.filter((record) => {
+            if (!mergedIds.has(record.id)) return false;
+            const serverRecord = serverById.get(record.id);
+            if (!serverRecord) return true;
+            return record.contextSharedAt !== undefined && serverRecord.contextSharedAt === undefined;
+          });
+          if (missing.length > 0) {
+            await Promise.allSettled(missing.map((record) => quickPush.saveRecord(sessionId, record)));
+          }
+        }
+        set((state) => {
+          const mergedMap = new Map<string, GitQuickPushRecord>();
+          for (const record of mergedList) mergedMap.set(record.id, record);
+          for (const record of state.records[sessionId] ?? []) {
+            if (!mergedMap.has(record.id)) mergedMap.set(record.id, record);
+          }
+          const next = [...mergedMap.values()]
+            .sort((left, right) => left.createdAt - right.createdAt)
+            .slice(-MAX_RECORDS_PER_SESSION);
+          return { records: { ...state.records, [sessionId]: next } };
+        });
+      },
     }),
     {
       name: 'git-quick-push-store',
@@ -345,10 +412,12 @@ export const useGitQuickPushStore = create<GitQuickPushStore>()(
       partialize: (state) => ({ tasks: state.tasks, records: state.records }),
       merge: (persistedState, currentState) => {
         if (!persistedState || typeof persistedState !== 'object') return currentState;
+        // SAFETY: persisted state is the JSON written by this store's persist middleware.
+        const persistedRecords = (persistedState as { records?: unknown }).records;
         return {
           ...currentState,
           tasks: normalizePersistedTasks((persistedState as { tasks?: unknown }).tasks),
-          records: normalizePersistedRecords((persistedState as { records?: unknown }).records),
+          records: normalizePersistedRecords(persistedRecords),
         };
       },
     },

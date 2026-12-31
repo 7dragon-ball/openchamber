@@ -56,10 +56,6 @@ export const resolveSessionFolderOwnerKey = (
     : getAuthoritativeSessionFolderOwnerKey(session, owner)
 );
 
-export const getWorkFolderScope = (ownerKey: string | null | undefined): string | null => (
-  ownerKey?.startsWith(WORK_FOLDER_OWNER_PREFIX) ? ownerKey.slice(WORK_FOLDER_OWNER_PREFIX.length) : null
-);
-
 export const getSessionFolderScopes = (
   group: Pick<SessionGroup, 'folderScopes' | 'folderScopeKey' | 'directory'>,
 ): SessionGroupFolderScope[] => {

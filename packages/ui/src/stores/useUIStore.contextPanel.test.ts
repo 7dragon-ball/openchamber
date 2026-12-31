@@ -1169,13 +1169,13 @@ describe('useUIStore zone sizes', () => {
       isOpen: true,
       expanded: false,
       widthByMode: { git: 500, terminal: 700, diff: 900 },
-      heightByMode: { notes: 250, terminal: 400 },
+      heightByMode: { pages: 250, terminal: 400 },
       touchedAt: 1,
       activeTabId: 'git',
-      tabs: [tab('git', 'git'), tab('terminal', 'terminal'), tab('notes', 'notes'), tab('diff', 'diff')],
+      tabs: [tab('git', 'git'), tab('terminal', 'terminal'), tab('pages', 'pages'), tab('diff', 'diff')],
       zones: {
         left: { isOpen: true, expanded: false, activeTabId: 'terminal' },
-        bottom: { isOpen: false, expanded: false, activeTabId: 'notes' },
+        bottom: { isOpen: false, expanded: false, activeTabId: 'pages' },
       },
     } });
 

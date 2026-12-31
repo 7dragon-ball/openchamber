@@ -4316,6 +4316,11 @@ export const dict = {
   'chat.composerStats.panel.ofTokens': '~{used} / {window}',
   'chat.composerStats.duration.seconds': '{value}s',
   'chat.composerStats.duration.minutes': '{minutes}m {seconds}s',
+  'sessions.sidebar.project.actions.pinProject': 'Pin project',
+  'sessions.sidebar.project.actions.unpinProject': 'Unpin project',
+  'sessions.sidebar.session.menu.summarizeToNewSession': 'Summarize into new session',
+  'sessions.sidebar.session.menu.summarizeToNewSessionFailed': 'Failed to summarize session into a new session',
+  'sessions.sidebar.session.menu.runFusion': 'Run fusion',
 } as const;
 
 export type I18nKey = keyof typeof dict;

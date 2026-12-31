@@ -1,15 +1,13 @@
 {
   "metadata": {
     "id": "opencode-dark",
-    "name": "OpenCode",
+    "name": "Classic",
     "variant": "dark",
-    "description": "Adapted from the OpenCode desktop theme.",
+    "description": "Adapted from the classic desktop theme.",
     "version": "1.0.0",
-    "author": "OpenCode",
-    "tags": [
-      "dark",
-      "opencode",
-      "ported"
+    "author": "Maduoduo",
+    "tags": ["dark",
+            "ported"
     ]
   },
   "colors": {

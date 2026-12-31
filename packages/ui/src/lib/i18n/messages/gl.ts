@@ -4269,4 +4269,9 @@ export const dict: LocaleDictionary = {
   "settings.openchamber.visual.option.imageExportTarget.file.label": "Gardar nun ficheiro",
   "settings.openchamber.visual.option.imageExportTarget.clipboard.label": "Copiar ao portapapeis",
   "settings.openchamber.visual.option.imageExportTarget.both.label": "Facelo todo",
+  'sessions.sidebar.project.actions.pinProject': 'Pin project',
+  'sessions.sidebar.project.actions.unpinProject': 'Unpin project',
+  'sessions.sidebar.session.menu.summarizeToNewSession': 'Summarize into new session',
+  'sessions.sidebar.session.menu.summarizeToNewSessionFailed': 'Failed to summarize session into a new session',
+  'sessions.sidebar.session.menu.runFusion': 'Run fusion',
 };

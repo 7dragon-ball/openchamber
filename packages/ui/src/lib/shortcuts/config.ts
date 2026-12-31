@@ -479,12 +479,6 @@ const SHORTCUT_GROUPS = {
       settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.open_archive.label',
     },
     {
-      id: 'open_notes',
-      defaultBinding: UNASSIGNED_SHORTCUT,
-      customizable: true,
-      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.open_notes.label',
-    },
-    {
       id: 'open_todos',
       defaultBinding: UNASSIGNED_SHORTCUT,
       customizable: true,

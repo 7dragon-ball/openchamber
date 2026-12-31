@@ -275,7 +275,7 @@ export const SETTINGS_REGISTRY = {
     scope: 'instance',
     computed: true,
     parse: parseBoolean,
-    ui: uiStore('agentWorkflowFeatureAvailable', (v) => useUIStore.getState().setAgentWorkflowFeatureAvailable(v), { autoSave: false }),
+    ui: uiStore('agentWorkflowFeatureAvailable', () => useUIStore.getState().setAgentWorkflowFeatureAvailable(false), { autoSave: false }),
   }),
   overviewFeatureAvailable: field({
     scope: 'instance',
@@ -347,7 +347,6 @@ export const SETTINGS_REGISTRY = {
     parse: parseBoolean,
     ui: uiStore('workStatusSectionOrderExplicit', (value) => useUIStore.setState({ workStatusSectionOrderExplicit: value })),
   }),
-  workStatusPanelEnabled: field({ scope: 'profile', parse: parseBoolean, ui: uiStore('workStatusPanelEnabled', (v) => useUIStore.getState().setWorkStatusPanelEnabled(v)) }),
   workStatusHiddenSections: field({
     scope: 'profile',
     parse: parseWorkStatusHiddenSections,

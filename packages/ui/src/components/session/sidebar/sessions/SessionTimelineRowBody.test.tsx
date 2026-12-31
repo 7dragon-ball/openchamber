@@ -79,7 +79,7 @@ test('covered row metadata stays invisible while its menu is open and returns wh
   for (const open of [false, true, false]) {
     const layout = resolveSessionRowActionLayout({
       isVSCode: false, alwaysShowActions: false, archivedBucket: false,
-      mobileVariant: false, canTrackWork: false, isTimelineRow: true,
+      mobileVariant: false, canTrackWork: true, isTimelineRow: true,
       isOneLineTimelineRow: true, isSessionMenuOpen: open,
     });
     stylesheet.textContent = utilities.build(layout.coveredMetaFadeClass.split(' '));

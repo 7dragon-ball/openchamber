@@ -1857,7 +1857,7 @@ const getOpenCodeCompatibility = async () => {
     return describeOpenCodeCompatibility(version, 'external', false);
   }
   const binary = ensureOpencodeCliEnv();
-  const installation = isBundledOpenCodePath(binary) ? 'bundled' : 'managed';
+  const installation = isBundledOpenCodePath(binary) || openCodeEnvRuntime.isBundledOpenCodeCliPath(binary) ? 'bundled' : 'managed';
   const version = await readOpenCodeCliVersion(resolveManagedOpenCodeLaunchSpec(binary)).catch(() => null);
   const pinnedByPolicy = Boolean(readEnterprisePolicy().opencodeBinary);
   return describeOpenCodeCompatibility(version, installation, supportsOpenCodeV2Install() && !pinnedByPolicy, binary || null);
@@ -1873,7 +1873,7 @@ const getOpenCodeUpgradeCapability = () => {
     isSharedService: getSharedServiceCliBinary() !== null,
     hasManagedProcess: Boolean(openCodeProcess),
     activeBinary,
-    isBundledBinary: isBundledOpenCodePath,
+    isBundledBinary: (binary) => isBundledOpenCodePath(binary) || openCodeEnvRuntime.isBundledOpenCodeCliPath(binary),
     pinnedByPolicy: Boolean(readEnterprisePolicy().opencodeBinary),
   });
 };

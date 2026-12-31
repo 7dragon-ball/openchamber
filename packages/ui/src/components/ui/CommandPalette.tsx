@@ -37,7 +37,6 @@ import {
   addProject,
   openArchive,
   openMultiRun,
-  openNotes,
   openOverview,
   openTodos,
   pinCurrentSession,
@@ -379,15 +378,6 @@ export const CommandPalette: React.FC = () => {
         shortcutId: 'open_archive',
         searchText: t('commandPalette.item.openArchive'),
         onSelect: run(openArchive),
-      },
-      {
-        id: 'open-notes',
-        secondary: true,
-        title: t('commandPalette.item.openNotes'),
-        icon: <Icon name="sticky-note" className="me-2 h-4 w-4" />,
-        shortcutId: 'open_notes',
-        searchText: t('commandPalette.item.openNotes'),
-        onSelect: run(openNotes),
       },
       {
         id: 'open-todos',

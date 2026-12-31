@@ -39,11 +39,9 @@ itself, routing and following the main window live in `lib/contextWindow`
 mounts no zones, panes, drop overlay or fit arbiter, and keeps only the
 closed right zone, whose slot holds the work-status card. In the rail's place
 it shows `DetachedPanelRail`: a pressed button that brings the panel window
-to the front, and in the slot of the detach control a button that brings the
-panel back to this window, so the panel is never out of reach from the chat
-window. The rail and
-the zone header (`ContextZoneWindowButtons`) carry the control that detaches
-the panel; in the panel window the rail's control sends it back.
+to the front, and a button that brings the panel back to this window, so the
+panel is never out of reach from the chat window. The main window's rail and
+zone header no longer offer a detach control.
 
 - The three zone cards in the panel window start at one top edge and share
   one header height: the center card takes no top gutter (the side cards
@@ -289,17 +287,17 @@ so it survives the sidebar closing and reopening. A folder change remounts the t
   element. Portalled menus and focused rename fields hold the sidebar open;
   matching roles inside the app root do not, because ordinary page controls use
   them too. Document exit handles a sidebar that slides under a stationary pointer.
-- Project actions share one runner above header, dialog and palette, preserving
+- Project actions share one runner above dialog and palette, preserving
   output watches across views. Run observation is reference-counted, detects
-  other clients' runs and pauses while hidden; a running action wins the header
-  pick so its Stop control remains reachable.
+  other clients' runs and pauses while hidden; a running action shows its Stop
+  control in those views.
 - Action settings and trust belong to the project, while execution and discovery
   use the session checkout. Session lookup uses the store's own directory key
   normalization to avoid Windows path mismatches. Transient fetch failure retains
   known actions, and an unavailable saved pick falls back to the first action.
 - A run an agent started through its tool comes from the server's listing with
   `agentSessionId` in its purpose; the run carries `startedByAgent` while it runs,
-  and the header, menu and dialog mark it, so the user does not start a second
+  and the menu and dialog mark it, so the user does not start a second
   copy. The user can still stop it from here.
 - Repository actions require shared-setup trust before execution; declining runs
   nothing. The action chooser sets its highlight only on opening so updates

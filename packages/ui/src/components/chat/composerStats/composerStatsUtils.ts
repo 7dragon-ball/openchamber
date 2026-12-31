@@ -2,6 +2,7 @@ import type { Part } from '@/lib/opencode/model';
 import { usageRecord } from '@/lib/usage-analytics';
 
 import type { ComposerStatsMessageRecord } from '@/lib/contextUsageStats';
+import { computeCacheHitRate } from '@/stores/utils/tokenUtils';
 
 export {
     deriveContextStats,
@@ -99,6 +100,20 @@ export const deriveActivityStats = (messages: ComposerStatsMessageRecord[]): Ses
  * reasoning 已含在 output，不重复计数；cache.write 作为元数据桶展示但
  * 不计入 totalTokens。
  */
+const usageStatsFromBuckets = (buckets: TokenBuckets): SessionUsageStats | null => {
+    const totalInput = buckets.uncachedInput + buckets.cacheRead + buckets.cacheWrite;
+    const totalTokens = buckets.uncachedInput + buckets.output + buckets.cacheRead;
+    if (totalInput === 0 && buckets.output === 0) return null;
+
+    const hitRate = computeCacheHitRate({
+        input: buckets.uncachedInput,
+        cache: { read: buckets.cacheRead, write: buckets.cacheWrite },
+    });
+    const cachePercent = hitRate.hasInput ? Math.round(hitRate.percent * 10) / 10 : 0;
+
+    return { buckets, totalInput, totalTokens, cachePercent, hasCache: hitRate.hasInput };
+};
+
 export const deriveUsageStats = (messages: ComposerStatsMessageRecord[]): SessionUsageStats | null => {
     const buckets: TokenBuckets = { uncachedInput: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
     let seen = false;
@@ -114,27 +129,27 @@ export const deriveUsageStats = (messages: ComposerStatsMessageRecord[]): Sessio
         buckets.output += usage.output;
     }
 
-    if (!seen) return null;
-    const totalInput = buckets.uncachedInput + buckets.cacheRead + buckets.cacheWrite;
-    const totalTokens = buckets.uncachedInput + buckets.output + buckets.cacheRead;
-    if (totalInput === 0 && buckets.output === 0) return null;
+    return seen ? usageStatsFromBuckets(buckets) : null;
+};
 
-    // 诚实取整：四舍五入会得到 100 而实际未满 100 时，加小数位显示 99.9%。
-    const rawPercent = totalInput > 0 ? (buckets.cacheRead / totalInput) * 100 : null;
-    let cachePercent = 0;
-    let hasCache = false;
-    if (rawPercent !== null) {
-        hasCache = true;
-        const rounded = Math.round(rawPercent);
-        if (rounded >= 100 && rawPercent < 100) {
-            const scaled = Math.round(rawPercent * 10) / 10;
-            cachePercent = scaled >= 100 ? 99.99 : scaled;
-        } else {
-            cachePercent = rounded;
-        }
-    }
+type SessionTokenSnapshot = {
+    input?: number;
+    output?: number;
+    cache?: { read?: number; write?: number };
+};
 
-    return { buckets, totalInput, totalTokens, cachePercent, hasCache };
+const tokenCount = (value: number | undefined): number => (
+    value !== undefined && Number.isFinite(value) && value > 0 ? value : 0
+);
+
+export const deriveUsageStatsFromTokens = (tokens: SessionTokenSnapshot | null | undefined): SessionUsageStats | null => {
+    if (!tokens) return null;
+    return usageStatsFromBuckets({
+        uncachedInput: tokenCount(tokens.input),
+        cacheRead: tokenCount(tokens.cache?.read),
+        cacheWrite: tokenCount(tokens.cache?.write),
+        output: tokenCount(tokens.output),
+    });
 };
 
 /** {总token} tok：紧凑 K/M（缩放后 ≥100 取整，<100 一位小数） */

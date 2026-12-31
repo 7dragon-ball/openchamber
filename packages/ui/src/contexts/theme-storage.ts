@@ -10,9 +10,13 @@ type StoredThemePreferences = {
 };
 
 const THEME_PREFERENCES_KEY_PREFIX = 'openchamber.theme.v2:';
+const THEME_DEFAULTS_MIGRATION_KEY = 'openchamber.theme.defaultsMigratedToJetBrains';
 
 export const getThemePreferencesStorageKey = (runtimeKey: string): string =>
   `${THEME_PREFERENCES_KEY_PREFIX}${encodeURIComponent(runtimeKey)}`;
+
+const getThemeDefaultsMigrationKey = (runtimeKey: string): string =>
+  `${THEME_DEFAULTS_MIGRATION_KEY}:${encodeURIComponent(runtimeKey)}`;
 
 const THEME_MODES: readonly ThemeMode[] = ['light', 'dark', 'system'];
 
@@ -51,12 +55,35 @@ const readLocalStorageItem = (key: string): string | null => {
   }
 };
 
+const mapLegacyDefaultThemeId = (themeId: string): string => {
+  if (themeId === 'openchamber-light') return DEFAULT_LIGHT_THEME_ID;
+  if (themeId === 'openchamber-dark') return DEFAULT_DARK_THEME_ID;
+  return themeId;
+};
+
 export const readThemePreferencesForRuntime = (runtimeKey: string): StoredThemePreferences | null => {
   if (isTransientRuntimeKey(runtimeKey)) {
     return null;
   }
   const raw = readLocalStorageItem(getThemePreferencesStorageKey(runtimeKey));
-  return raw ? parseStoredThemePreferences(raw) : null;
+  const parsed = raw ? parseStoredThemePreferences(raw) : null;
+  if (!parsed) return null;
+  const migrationKey = getThemeDefaultsMigrationKey(runtimeKey);
+  if (readLocalStorageItem(migrationKey) === '1') return parsed;
+  const migrated = {
+    ...parsed,
+    lightThemeId: mapLegacyDefaultThemeId(parsed.lightThemeId),
+    darkThemeId: mapLegacyDefaultThemeId(parsed.darkThemeId),
+  };
+  try {
+    localStorage.setItem(migrationKey, '1');
+  } catch {
+    void 0;
+  }
+  if (migrated.lightThemeId !== parsed.lightThemeId || migrated.darkThemeId !== parsed.darkThemeId) {
+    writeThemePreferencesForRuntime(runtimeKey, migrated);
+  }
+  return migrated;
 };
 
 export const writeThemePreferencesForRuntime = (runtimeKey: string, preferences: StoredThemePreferences): void => {

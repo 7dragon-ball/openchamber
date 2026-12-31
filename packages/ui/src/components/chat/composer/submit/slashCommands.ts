@@ -115,7 +115,6 @@ const LOCAL_ACTION_COMMANDS = new Set([
     'undo',
     'redo',
     'timeline',
-    'handoff-review',
     'compact',
     'fork',
 ]);

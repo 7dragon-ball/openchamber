@@ -27,7 +27,6 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
-import { Icon } from '@/components/icon/Icon';
 
 const restrictToVerticalRail: Modifier = ({ transform, draggingNodeRect, containerNodeRect }) => {
   let y = transform.y;
@@ -88,10 +87,6 @@ import { useGuestBadgeStore } from '@/lib/guests/badge-store';
 import { useGuestListeningStore } from '@/lib/guests/microphone';
 import { isPluginContextPanelMode, pluginIdFromMode } from '@/lib/surfaces/modes';
 import { railDockOf, shownContextModes, zoneOfMode } from '@/lib/workspace/zones';
-import { ContextRailSurfacesDialog } from './ContextRailSurfacesDialog';
-import { useContextPanelDetach } from './useContextPanelDetach';
-import { isContextWindow } from '@/lib/contextWindow/role';
-import { returnPanelToOwner } from '@/lib/contextWindow/panel';
 import { ContextRailTooltipDetails } from './ContextRailUsage';
 import { ZoneMoveMenuItems } from './ZoneMoveMenuItems';
 import { startZoneDragGesture, type ZoneDragGesture } from './zoneDrag';
@@ -241,13 +236,10 @@ export const ContextPanelRail: React.FC = () => {
   const { t, direction } = useI18n();
   const horizontal = useUIStore((state) => railDockOf(state.contextSurfaceZones) === 'bottom');
   const tooltipSide = horizontal ? 'top' : 'left';
-  const inContextWindow = isContextWindow();
-  const detachPanel = useContextPanelDetach();
   const effectiveDirectory = useEffectiveDirectory();
   const directoryKey = effectiveDirectory ? normalizeContextPanelDirectoryKey(effectiveDirectory) : '';
 
   const panelState = useUIStore((state) => (directoryKey ? state.contextPanelByDirectory[directoryKey] : undefined));
-  const workStatusPanelVisible = useUIStore((state) => state.workStatusPanelVisible);
   const contextRailOrder = useUIStore((state) => state.contextRailOrder);
   const contextRailHiddenSurfaces = useUIStore((state) => state.contextRailHiddenSurfaces);
   const setContextRailOrder = useUIStore((state) => state.setContextRailOrder);
@@ -375,7 +367,7 @@ export const ContextPanelRail: React.FC = () => {
       return surface.id === 'pr' ? { ...surface, ...trackerRailIcon(repositoryProvider === 'none' ? null : trackerDescriptor) } : surface;
     });
   }, [contextRailHiddenSurfaces, contextRailOrder, guestSurfaces, lead, receivedPagesShown, repositoryProvider, screenWidth, sourceControlConnected, subagentsShown, tabs, trackerDescriptor, workflowsShown]);
-  const showsGitBadge = !workStatusPanelVisible && surfaces.some((surface) => surface.id === 'git');
+  const showsGitBadge = surfaces.some((surface) => surface.id === 'git');
   const repositories = useProjectRepositories(gitRoot, { visible: showsGitBadge, background: true });
   const changedFilesCount = showsGitBadge ? countChangedFiles(repositories) : 0;
   const { gitDirectory } = repositories;
@@ -402,7 +394,6 @@ export const ContextPanelRail: React.FC = () => {
     closeContextZone(directoryKey, zoneOfMode(contextSurfaceZones, 'pr'));
   }, [closeContextZone, contextSurfaceZones, directoryKey, defaultInstanceAuthChecked, hasTrackerItems, shownModes, sourceControlConnected]);
 
-  const [isSurfacesDialogOpen, setIsSurfacesDialogOpen] = React.useState(false);
 
   const railRef = React.useRef<HTMLElement | null>(null);
   const zoneGestureRef = React.useRef<ZoneDragGesture | null>(null);
@@ -520,7 +511,6 @@ export const ContextPanelRail: React.FC = () => {
       <DndContext sensors={sensors} collisionDetection={collisionDetection} modifiers={[horizontal ? restrictToHorizontalRail : restrictToVerticalRail]} onDragStart={handleDragStart} onDragCancel={handleDragCancel} onDragEnd={handleDragEnd}>
         {groups.map((group, groupIndex) => (
           <React.Fragment key={contextSurfaceGroup(group[0])}>
-          {groupIndex > 0 ? <div aria-hidden="true" className={cn('shrink-0', horizontal ? 'w-1.5' : 'h-1.5')} /> : null}
           <div className={cn('flex items-center gap-2', horizontal ? 'flex-row' : 'flex-col')}>
           <SortableContext items={groupIds[groupIndex]} strategy={sortingStrategy}>
           {group.map((surface) => {
@@ -588,39 +578,6 @@ export const ContextPanelRail: React.FC = () => {
       </ScrollShadow>
       <ScrollShadowBands surface="var(--background)" size={RAIL_SCROLL_FADE_PX} orientation={horizontal ? 'horizontal' : 'vertical'} />
       </div>
-      {detachPanel.available || inContextWindow ? (
-        <Tooltip delayDuration={RAIL_TOOLTIP_DELAY_MS}>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              aria-label={inContextWindow ? t('contextPanel.window.return') : t('contextPanel.window.open')}
-              onClick={inContextWindow ? returnPanelToOwner : detachPanel.detach}
-              className="oc-quiet-icon flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-foreground"
-            >
-              <Icon name={inContextWindow ? 'picture-in-picture-2' : 'external-link'} className="size-[1.0625rem]" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side={tooltipSide} sideOffset={8}>
-            {inContextWindow ? t('contextPanel.window.return') : t('contextPanel.window.open')}
-          </TooltipContent>
-        </Tooltip>
-      ) : null}
-      <Tooltip delayDuration={RAIL_TOOLTIP_DELAY_MS}>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            aria-label={t('contextRail.configure.open')}
-            onClick={() => setIsSurfacesDialogOpen(true)}
-            className="oc-quiet-icon flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:text-foreground"
-          >
-            <Icon name="list-settings" className="size-[1.0625rem]" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side={tooltipSide} sideOffset={8}>
-          {t('contextRail.configure.open')}
-        </TooltipContent>
-      </Tooltip>
-      <ContextRailSurfacesDialog open={isSurfacesDialogOpen} onOpenChange={setIsSurfacesDialogOpen} />
     </nav>
   );
 };

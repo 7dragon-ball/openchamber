@@ -14,6 +14,7 @@ import type {
   QuickPushPublishOutcome,
   QuickPushPushTarget,
   QuickPushPushTargetInput,
+  QuickPushStoredRecord,
   QuickPushSyncInput,
   QuickPushSyncResult,
 } from '@maduoduo/shared/quick-push';
@@ -55,7 +56,7 @@ const postJson = async <Result>(path: string, body: string): Promise<Result> => 
   return await response.json() as Result;
 };
 
-const getJson = async <Result>(path: string, query: { directory: string; path?: string }): Promise<Result> => {
+const getJson = async <Result>(path: string, query: Record<string, string>): Promise<Result> => {
   const response = await runtimeFetch(path, { query });
   if (!response.ok) {
     throw await errorFrom(response, `Quick push request failed (${response.status})`);
@@ -107,5 +108,19 @@ export const createWebQuickPushAPI = (): QuickPushAPI => ({
       `${API_BASE}/conflict-revert`,
       JSON.stringify({ directory, path }),
     );
+  },
+  listRecords: async (sessionId: string) => {
+    const body = await getJson<{ records: QuickPushStoredRecord[] }>(
+      `${API_BASE}/records`,
+      { sessionId },
+    );
+    return body.records;
+  },
+  saveRecord: async (sessionId: string, record: QuickPushStoredRecord) => {
+    const body = await postJson<{ record: QuickPushStoredRecord }>(
+      `${API_BASE}/records`,
+      JSON.stringify({ sessionId, record }),
+    );
+    return body.record;
   },
 });

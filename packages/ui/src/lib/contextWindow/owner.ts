@@ -232,7 +232,7 @@ const openPanelWindow = async (id: string): Promise<'opened' | 'blocked' | 'fail
   return 'opened';
 };
 
-export const detachContextPanel = async (options: { restoreFrom?: ReadonlySet<string> } = {}): Promise<'opened' | 'blocked' | 'failed' | 'unavailable'> => {
+const detachContextPanel = async (options: { restoreFrom?: ReadonlySet<string> } = {}): Promise<'opened' | 'blocked' | 'failed' | 'unavailable'> => {
   if (!owner) return 'unavailable';
   if (useContextWindowStore.getState().detached) {
     revealPanelWindow();

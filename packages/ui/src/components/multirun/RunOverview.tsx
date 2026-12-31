@@ -25,6 +25,7 @@ import { loadLaneFirstPrompt } from '@/lib/multirun/laneData';
 import { keepRunMember } from '@/lib/multirun/keep';
 import { fusionModeFor, NoFusionOutputsError, startRunFusion } from '@/lib/multirun/fusion';
 import { resolveFusionJudge } from '@/lib/multirun/autoFusion';
+import { consumeRunFusionRequest, subscribeRunFusionRequest } from '@/lib/multirun/fusionRequest';
 import { RUN_LAUNCHER_ID } from '@/lib/multirun/launcher';
 import { addLaneToRun, archiveRun, detachFromRun, renameRun } from '@/lib/multirun/runActions';
 import { AgentSelector } from './AgentSelector';
@@ -161,6 +162,13 @@ function RunOverviewContent({ runKey }: { runKey: string }): React.ReactNode {
   }, [currentModelId, currentProviderId, judge.length, offer, run?.autoFusion, spaceProviders]);
 
   const seenFusionsRef = React.useRef<{ runKey: string; ids: ReadonlySet<string> } | null>(null);
+  React.useEffect(() => {
+    const applyRequest = () => {
+      if (consumeRunFusionRequest(runKey)) setBar({ kind: 'fuse', excluded: new Set() });
+    };
+    applyRequest();
+    return subscribeRunFusionRequest(applyRequest);
+  }, [runKey]);
   const fusionIds = run?.fusions.map((fusion) => fusion.sessionId).join('\n') ?? null;
   React.useEffect(() => {
     if (fusionIds === null) return;

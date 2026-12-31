@@ -16,8 +16,8 @@ const openchamberDarkTheme = withPrColors(requireTheme(openchamberDarkRaw));
 const openchamberLowContrastLightTheme = withPrColors(requireTheme(openchamberLowContrastLightRaw));
 const openchamberLowContrastDarkTheme = withPrColors(requireTheme(openchamberLowContrastDarkRaw));
 
-export const DEFAULT_LIGHT_THEME_ID = 'openchamber-light' as const;
-export const DEFAULT_DARK_THEME_ID = 'openchamber-dark' as const;
+export const DEFAULT_LIGHT_THEME_ID = 'jetbrains-light' as const;
+export const DEFAULT_DARK_THEME_ID = 'flexoki-dark' as const;
 
 export const themes: Theme[] = [
   openchamberLightTheme,

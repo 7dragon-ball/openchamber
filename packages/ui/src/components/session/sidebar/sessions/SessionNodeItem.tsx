@@ -109,7 +109,6 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
   const hidePinnedMarker = rowKey !== undefined && isPinnedZoneRowKey(rowKey);
 
   const {
-    isCurrentSession,
     isActive,
     chatCovered,
     sessionDirectory,
@@ -277,7 +276,7 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
     );
   }
 
-  const { alwaysActionPaddingClass, vscodeAlwaysActionPaddingClass, showQuickArchiveAction } = actionLayout;
+  const { alwaysActionPaddingClass, vscodeAlwaysActionPaddingClass } = actionLayout;
   const liveStateMark = isSessionActionPending
     ? <SessionActionSpinner aiRenaming={isAiRenaming} />
     : showStatusMarker && !waitingOnUser ? <SessionActivityIndicator state={turnActivity ?? (isFailed ? 'failed' : 'unread')} tooltip /> : null;
@@ -365,9 +364,7 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
       endBadges={badgesAtRowEnd ? rowBadges : null}
       doneHint={showDoneHint ? <DoneHintMark /> : null}
       metaActionsRoomClass={actionLayout.endBadgeActionsRoomClass}
-      metaPaddingClass={isTimelineRow && alwaysShowActions && !vscodeRoomBesideBadges
-        ? (showQuickArchiveAction ? 'pe-13' : 'pe-7')
-        : undefined}
+      metaPaddingClass={isTimelineRow && alwaysShowActions && !vscodeRoomBesideBadges ? 'pe-7' : undefined}
       hideMetaOnHoverClass={alwaysShowActions && !isVSCode ? '' : actionLayout.coveredMetaFadeClass}
       actionsReserveClass={actionLayout.actionsReserveClass}
       actionsMaskClass={actionLayout.actionsMaskClass}
@@ -470,16 +467,12 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
             layout={actionLayout}
             session={session}
             sessionTitle={sessionTitle}
-            archivedBucket={archivedBucket}
-            isCurrentSession={isCurrentSession}
             isTimelineRow={isTimelineRow}
             isOneLineTimelineRow={isOneLineTimelineRow}
             alwaysShowActions={alwaysShowActions}
             isVSCode={isVSCode}
             isInWork={isInWork}
             toggleWork={toggleWork}
-            setOpenSidebarMenuKey={setOpenSidebarMenuKey}
-            handleDeleteSession={handleDeleteSession}
             isMenuOpen={menus.isMenuOpen}
             isSessionMenuOpen={isSessionMenuOpen}
             onMenuOpenChange={menus.handleMenuOpenChange}

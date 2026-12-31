@@ -397,7 +397,7 @@ const sshEditorOpenResultSchema = z.discriminatedUnion('opened', [
   }),
 ]);
 
-export type SshEditorOpenResult = z.infer<typeof sshEditorOpenResultSchema>;
+type SshEditorOpenResult = z.infer<typeof sshEditorOpenResultSchema>;
 
 export const openDesktopProjectInAppOverSsh = async (projectPath: string, appId: string): Promise<SshEditorOpenResult> => {
   const invoke = getInvoke();

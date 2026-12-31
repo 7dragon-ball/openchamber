@@ -135,6 +135,7 @@ import { contextMenuItems, createCopyLinkMenuHook } from './context-menu-clipboa
 import { cancelInterruptedDownloads } from './download-interrupt.mjs';
 import { createCopyMenuAction } from './menu-copy-action.mjs';
 import { DEFAULT_MADUODUO_BUILD_PROFILE_ID, readMaduoduoPackagedProfile } from './maduoduo-build-profile.mjs';
+import { clearLegacyMaduoduoOpenCodeBinary } from './maduoduo-settings.mjs';
 import { createFileDownloadSink } from './file-download-sink.mjs';
 import { replaceFileWithRetry } from './windows-file-replace.mjs';
 import {
@@ -1356,16 +1357,15 @@ const spawnLocalServer = async () => {
 
   if (app.isPackaged) {
     try {
-      const { installBundledMaduoduoRuntime } = await import('@openchamber/web/server/lib/maduoduo/runtime-install.js');
+      const { installBundledMaduoduoRuntime, cleanupLegacyMaduoduoWrapper } = await import('@openchamber/web/server/lib/maduoduo/runtime-install.js');
       const runtime = installBundledMaduoduoRuntime({ resourcesPath: process.resourcesPath });
-      log.info('[electron] Maduoduo runtime installed', {
-        opencodeBinary: runtime.opencodeBinary,
-        bundledVersion: runtime.bundledVersion,
-        previousVersion: runtime.previousVersion,
-        alreadyCurrent: runtime.alreadyCurrent,
-        databaseBackupDir: runtime.databaseBackupDir,
-        legacyServices: runtime.legacyServices,
-      });
+      try {
+        await clearLegacyMaduoduoOpenCodeBinary({ bundledBinary: runtime.opencodeBinary, readSettingsRoot, mutateSettingsRoot });
+        cleanupLegacyMaduoduoWrapper({ logger: log });
+      } catch (error) {
+        log.warn('[electron] could not clear legacy OpenCode path:', error);
+      }
+      log.info('[electron] Maduoduo runtime installed', { opencodeBinary: runtime.opencodeBinary, legacyServices: runtime.legacyServices });
     } catch (error) {
       log.error('[electron] Maduoduo runtime installation failed; continuing with OpenCode detection', error);
     }

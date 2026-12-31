@@ -4316,4 +4316,9 @@ export const dict: LocaleDictionary = {
   'chat.composerStats.panel.ofTokens': '~{used} / {window}',
   'chat.composerStats.duration.seconds': '{value}s',
   'chat.composerStats.duration.minutes': '{minutes}min {seconds}s',
+  'sessions.sidebar.project.actions.pinProject': 'Epingler le projet',
+  'sessions.sidebar.project.actions.unpinProject': 'Desepingler le projet',
+  'sessions.sidebar.session.menu.summarizeToNewSession': 'Résumer dans une nouvelle session',
+  'sessions.sidebar.session.menu.summarizeToNewSessionFailed': 'Échec du résumé dans une nouvelle session',
+  'sessions.sidebar.session.menu.runFusion': 'Exécuter la fusion',
 };

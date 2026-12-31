@@ -1175,7 +1175,7 @@ describe('updateDesktopSettings', () => {
     expect(useUIStore.getState().workStatusHiddenSections).toEqual(['telemetry']);
     expect(useUIStore.getState().workStatusHiddenSectionsExplicit).toBe(true);
     // An unrelated partial save response must not re-enable a hidden section.
-    await updateDesktopSettings({ workStatusPanelEnabled: useUIStore.getState().workStatusPanelEnabled });
+    await updateDesktopSettings({ showReasoningTraces: false });
     expect(useUIStore.getState().workStatusHiddenSections).toEqual(['telemetry']);
   });
 

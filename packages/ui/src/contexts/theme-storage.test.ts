@@ -343,3 +343,79 @@ describe('settings sync resolution', () => {
     ).toBeNull();
   });
 });
+
+describe('legacy default theme migration', () => {
+  test('migrates each runtime old defaults once and keeps later user choices', () => {
+    writeThemePreferencesForRuntime('runtime-migrate', {
+      themeMode: 'system',
+      lightThemeId: 'openchamber-light',
+      darkThemeId: 'openchamber-dark',
+    });
+
+    expect(readThemePreferencesForRuntime('runtime-migrate')).toEqual({
+      themeMode: 'system',
+      lightThemeId: DEFAULT_LIGHT_THEME_ID,
+      darkThemeId: DEFAULT_DARK_THEME_ID,
+    });
+    writeThemePreferencesForRuntime('runtime-migrate', {
+      themeMode: 'system',
+      lightThemeId: 'openchamber-light',
+      darkThemeId: 'openchamber-dark',
+    });
+    expect(readThemePreferencesForRuntime('runtime-migrate')).toEqual({
+      themeMode: 'system',
+      lightThemeId: 'openchamber-light',
+      darkThemeId: 'openchamber-dark',
+    });
+
+    writeThemePreferencesForRuntime('runtime-other', {
+      themeMode: 'dark',
+      lightThemeId: 'openchamber-light',
+      darkThemeId: 'openchamber-dark',
+    });
+    expect(readThemePreferencesForRuntime('runtime-other')).toEqual({
+      themeMode: 'dark',
+      lightThemeId: DEFAULT_LIGHT_THEME_ID,
+      darkThemeId: DEFAULT_DARK_THEME_ID,
+    });
+    expect(readThemePreferencesForRuntime('runtime-migrate')).toEqual({
+      themeMode: 'system',
+      lightThemeId: 'openchamber-light',
+      darkThemeId: 'openchamber-dark',
+    });
+  });
+
+  test('keeps non-default themes and themeMode unchanged', () => {
+    writeThemePreferencesForRuntime('runtime-custom', {
+      themeMode: 'light',
+      lightThemeId: 'linear-light',
+      darkThemeId: 'opencode-dark',
+    });
+
+    expect(readThemePreferencesForRuntime('runtime-custom')).toEqual({
+      themeMode: 'light',
+      lightThemeId: 'linear-light',
+      darkThemeId: 'opencode-dark',
+    });
+  });
+
+  test('settings sync preserves user-selected classic light and dark ids', () => {
+    expect(resolveThemePreferencesFromSettingsSync(
+      {
+        adoptTheme: true,
+        settings: {
+          useSystemTheme: false,
+          themeId: 'openchamber-dark',
+          themeVariant: 'dark',
+          lightThemeId: 'openchamber-light',
+          darkThemeId: 'openchamber-dark',
+        },
+      },
+      { themeMode: 'system', lightThemeId: DEFAULT_LIGHT_THEME_ID, darkThemeId: DEFAULT_DARK_THEME_ID },
+    )).toEqual({
+      themeMode: 'dark',
+      lightThemeId: 'openchamber-light',
+      darkThemeId: 'openchamber-dark',
+    });
+  });
+});

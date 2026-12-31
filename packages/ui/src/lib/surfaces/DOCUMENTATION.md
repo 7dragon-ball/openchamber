@@ -69,21 +69,12 @@ Full-screen extension pages are separate from this rail registry. `contributes.p
   session sidebar's drag holds it too.
 - Rail order is user-reorderable and persisted globally in
   `useUIStore.contextRailOrder`; `sortContextSurfaces` applies it on top of the
-  registry's default order and appends any missing surfaces.
-  `ContextRailSurfacesDialog` edits this same order with drag handles beside
-  the visibility checkboxes (`SettingsSortableVisibilityList`, which the phone's
-  workspace tab settings also use; those tabs keep their own per-device order
-  and hidden set, `lib/mobileWorkspaceTabs.ts`, and an extension that opted
-  its panel into the phone is one of them under the same `plugin:<id>` id),
-  including hidden panels. Mouse, touch and keyboard
-  drops update the rail immediately; visibility changes and "Show all" preserve
-  the order. Dialog reorders retain saved ids of unavailable extensions at the
-  end of the preference. Escape cancels a drag before closing the dialog.
+  registry's default order and appends any missing surfaces. The rail no
+  longer exposes a configure button or surface-visibility dialog.
 - `getVisibleContextRailSurfaces` is the single visibility filter shared by the
   rail and the global surface-switch shortcut (`switch_context_surface` in
   `lib/shortcuts`): it drops surfaces the user hid
-  (`useUIStore.contextRailHiddenSurfaces`, edited from the rail's trailing
-  configure button — `ContextRailSurfacesDialog`),
+  (`useUIStore.contextRailHiddenSurfaces`),
   drops the walkthrough on VS Code and below `WALKTHROUGH_MIN_WIDTH`, hides the Tracker
   unless a source-control account is connected (signed in from Settings →
   Integrations) or an item is open in it, and hides `has-content` surfaces

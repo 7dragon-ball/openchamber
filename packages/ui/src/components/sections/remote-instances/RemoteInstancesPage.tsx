@@ -414,6 +414,7 @@ const normalizeForSave = (instance: DesktopSshInstance): DesktopSshInstance => {
   };
 };
 
+const DEVICE_PAIRING_ENABLED = false;
 
 export const RemoteInstancesPage: React.FC = () => {
   const { t } = useI18n();
@@ -941,7 +942,6 @@ export const RemoteInstancesPage: React.FC = () => {
     };
   }, [refreshStatuses, selectedId]);
 
-
   const status = selectedId ? statusesById[selectedId] : null;
   const statusPhase = status?.phase;
   const isReady = statusPhase === 'ready';
@@ -1398,10 +1398,10 @@ export const RemoteInstancesPage: React.FC = () => {
     return (
       <SettingsPageLayout title={t('settings.page.remoteInstances.title')} namedBySidebar>
         <MachinesSection key={`${runtimeKey}:${machinesRevision}`} windows={desktopWindows} onAdd={openAddMachine} canAdd={showInstanceManagement || remoteMachines}
-          onConnectPhone={deviceAuth ? () => void showPairingDialog(true) : undefined} webAdding={webAdding} onWebAddingDone={() => setWebAdding(false)} />
+          onConnectPhone={deviceAuth && DEVICE_PAIRING_ENABLED ? () => void showPairingDialog(true) : undefined} webAdding={webAdding} onWebAddingDone={() => setWebAdding(false)} />
         {directError && addMachine === null && !directEditingId ? <p role="alert" className="typography-meta text-[var(--status-error)]">{directError}</p> : null}
         <ThisComputerSection />
-        {deviceAuth ? (
+        {deviceAuth && DEVICE_PAIRING_ENABLED ? (
           <SettingsSection
             title={t('settings.machines.devices.title')}
             info={t('settings.remoteInstances.clientAuth.description')}

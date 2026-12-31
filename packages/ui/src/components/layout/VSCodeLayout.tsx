@@ -39,10 +39,7 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useSessionListSync } from '@/components/session/sidebar/list/useSessionListSync';
 import { RunOverview } from '@/components/multirun/RunOverview';
 import { RunAutoFusion } from '@/lib/multirun/autoFusion';
-import { WORK_STATUS_COLUMN_WIDTH } from '@/components/chat/work-status/useWorkStatusVisibility';
-import { beginLayoutAnimation, LAYOUT_ANIMATION_EASING } from '@/lib/layoutAnimation';
-import { useLayoutAnimationMs } from '@/hooks/useLayoutAnimationMs';
-import { setChatCovered, setWorkStatusHost, useRightSlotStore } from './rightSlot';
+import { setChatCovered } from './rightSlot';
 import { useVSCodeSidebarResize } from './useVSCodeSidebarResize';
 import { useVSCodeInitialSession } from './useVSCodeInitialSession';
 
@@ -417,7 +414,6 @@ export const VSCodeLayout: React.FC = () => {
         <div className="flex flex-col h-full">
           <VSCodeHeader
             title={activeSessionTitle || t('vscodeLayout.title.chat')}
-            showWorkStatus
             showContextUsage
             enableSessionSwitcher
           />
@@ -458,7 +454,6 @@ export const VSCodeLayout: React.FC = () => {
               sessionsSidebarOpen={sessionsSidebarOpen}
               onToggleSessionsSidebar={toggleSessionsSidebar}
               showArchiveToggle
-              showWorkStatus
               showContextUsage
               enableSessionSwitcher
             />
@@ -474,7 +469,6 @@ export const VSCodeLayout: React.FC = () => {
               hidden={currentView !== 'chat'}
               showBack
               onBack={handleBackToSessions}
-              showWorkStatus
               showContextUsage
               enableSessionSwitcher
             />
@@ -491,19 +485,10 @@ export const VSCodeLayout: React.FC = () => {
 
 const VSCodeChatArea: React.FC<{ active: boolean }> = ({ active }) => {
   const runOverviewOpen = useUIStore((state) => state.runOverviewKey !== null);
-  const reserved = useRightSlotStore((state) => state.workStatusReserved);
-  const layoutAnimationMs = useLayoutAnimationMs();
   React.useEffect(() => {
     setChatCovered(runOverviewOpen);
     return () => setChatCovered(false);
   }, [runOverviewOpen]);
-  const column = reserved && !runOverviewOpen;
-  const columnRef = React.useRef(column);
-  React.useLayoutEffect(() => {
-    if (columnRef.current === column) return;
-    columnRef.current = column;
-    beginLayoutAnimation(layoutAnimationMs);
-  }, [column, layoutAnimationMs]);
 
   return (
     <div className="relative flex min-h-0 flex-1 overflow-hidden" data-chat-area="true">
@@ -512,16 +497,6 @@ const VSCodeChatArea: React.FC<{ active: boolean }> = ({ active }) => {
           <ChatView active={active} />
         </ErrorBoundary>
         <ErrorBoundary><RunOverview /></ErrorBoundary>
-      </div>
-      <div
-        className="relative h-full shrink-0 overflow-clip transition-[width] motion-reduce:transition-none"
-        style={{
-          width: column ? WORK_STATUS_COLUMN_WIDTH : 0,
-          transitionDuration: `${layoutAnimationMs}ms`,
-          transitionTimingFunction: LAYOUT_ANIMATION_EASING,
-        }}
-      >
-        <div ref={setWorkStatusHost} className={cn('absolute inset-y-0 inset-e-0 flex', runOverviewOpen && 'invisible')} />
       </div>
     </div>
   );
@@ -535,7 +510,6 @@ interface VSCodeHeaderProps {
   showArchiveToggle?: boolean;
   onNewSession?: () => void;
   onSettings?: () => void;
-  showWorkStatus?: boolean;
   sessionsSidebarOpen?: boolean;
   onToggleSessionsSidebar?: () => void;
   showContextUsage?: boolean;
@@ -545,7 +519,7 @@ interface VSCodeHeaderProps {
 }
 
 
-const VSCodeHeader: React.FC<VSCodeHeaderProps> = ({ title, showBack, onBack, onArchiveAll, showArchiveToggle = Boolean(onArchiveAll), onNewSession, onSettings, showWorkStatus, sessionsSidebarOpen = false, onToggleSessionsSidebar, showContextUsage, enableSessionSwitcher, hidden = false, borderless }) => {
+const VSCodeHeader: React.FC<VSCodeHeaderProps> = ({ title, showBack, onBack, onArchiveAll, showArchiveToggle = Boolean(onArchiveAll), onNewSession, onSettings, sessionsSidebarOpen = false, onToggleSessionsSidebar, showContextUsage, enableSessionSwitcher, hidden = false, borderless }) => {
   const { t } = useI18n();
   const showArchivedSessions = useSessionDisplayStore((state) => state.showArchivedSessions);
   const toggleArchivedSessions = useSessionDisplayStore((state) => state.toggleArchivedSessions);
@@ -554,21 +528,6 @@ const VSCodeHeader: React.FC<VSCodeHeaderProps> = ({ title, showBack, onBack, on
   const { totalCost: sessionTotalCost } = useSubagentCostRollup(currentSessionId ?? null);
   const currentSessionMessages = useSessionMessages(currentSessionId ?? '');
   const currentSessionMessagesResolved = useSessionMessagesResolved(currentSessionId ?? '');
-  const workStatusPanelEnabled = useUIStore((state) => state.workStatusPanelEnabled);
-  const setWorkStatusPanelEnabled = useUIStore((state) => state.setWorkStatusPanelEnabled);
-  const workStatusPanelFits = useUIStore((state) => state.workStatusPanelFits);
-  const workStatusOverlayOpen = useUIStore((state) => state.workStatusOverlayOpen);
-  const setWorkStatusOverlayOpen = useUIStore((state) => state.setWorkStatusOverlayOpen);
-  const workStatusOverlayForm = workStatusPanelEnabled && !workStatusPanelFits;
-  const workStatusToggleActive = workStatusOverlayForm ? workStatusOverlayOpen : workStatusPanelEnabled;
-  const handleWorkStatusToggle = () => {
-    if (workStatusOverlayForm) setWorkStatusOverlayOpen(!workStatusOverlayOpen);
-    else setWorkStatusPanelEnabled(!workStatusPanelEnabled);
-  };
-  const workStatusToggleTitle = workStatusToggleActive
-    ? t('header.workStatusPanel.hide')
-    : t(workStatusOverlayForm ? 'header.workStatusPanel.showOverlay' : 'header.workStatusPanel.show');
-
   const updateSessionTitle = useSessionUIStore((state) => state.updateSessionTitle);
   const sessionTitle = useDirectorySync(
     React.useCallback((state) => (
@@ -774,24 +733,6 @@ const VSCodeHeader: React.FC<VSCodeHeaderProps> = ({ title, showBack, onBack, on
           aria-label={t('vscodeLayout.actions.newSessionAria')}
         >
           <Icon name="add" className="h-5 w-5" />
-        </button>
-      )}
-      {showWorkStatus && (
-        <button
-          type="button"
-          data-work-status-toggle="true"
-          onClick={handleWorkStatusToggle}
-          className={cn(
-            'inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            workStatusToggleActive
-              ? 'oc-selected text-interactive-selection-foreground'
-              : 'text-muted-foreground hover:bg-interactive-hover/60 hover:text-foreground',
-          )}
-          aria-label={t('header.workStatusPanel.toggleAria')}
-          aria-pressed={workStatusToggleActive}
-          title={workStatusToggleTitle}
-        >
-          <Icon name="panel-card" className="h-4 w-4" />
         </button>
       )}
       {onSettings && (

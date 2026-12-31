@@ -11,7 +11,7 @@ const upgradeStatusResponse = z.object({
   available: z.boolean().nullable().optional(),
   currentVersion: z.string().nullable().optional(),
   latestVersion: z.string().nullable().optional(),
-  upgrade: z.object({ supported: z.boolean().nullable().optional() }).nullable().optional(),
+  upgrade: z.object({ supported: z.boolean().nullable().optional(), reason: z.string().nullable().optional() }).nullable().optional(),
 });
 
 const upgradeResponse = z.object({
@@ -25,6 +25,7 @@ export type OpenCodeUpgradeStatus = {
   availableVersion: string | null;
   latestVersionLookupFailed: boolean;
   supported: boolean;
+  reason: string | null;
 };
 
 export async function fetchOpenCodeUpgradeStatus(): Promise<OpenCodeUpgradeStatus> {
@@ -40,6 +41,7 @@ export async function fetchOpenCodeUpgradeStatus(): Promise<OpenCodeUpgradeStatu
     availableVersion,
     latestVersionLookupFailed: isOpenCodeLatestVersionLookupFailed(status),
     supported: isOpenCodeUpgradeSupported(status),
+    reason: status.upgrade?.reason ?? null,
   };
 }
 

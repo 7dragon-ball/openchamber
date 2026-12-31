@@ -138,16 +138,10 @@ search results is filtered here.
   loader, without bootstrapping a directory. A complete global snapshot or complete
   active-directory coverage stops loading independently of initialization. Archived
   groups require global coverage. Directory failures keep their retry/access actions.
-- Root session right-click and overflow menus expose `Move to`: a submenu
-  that opens with `Another project…` (the Move session dialog), then lists the
-  canonical primary and linked worktree destinations, with the current
-  target disabled, and a separate `New worktree...` action. Opening the submenu
-  refreshes the worktree topology. Moving transfers the full idle subtree. Clean
-  and non-Git sources move session-only; a dirty Git source prompts to move only
-  the session, move all source changes, or cancel. Descendants move first without
-  changes and roll back session-only if a later descendant fails. The root moves
-  last and carries source changes once, which prevents rollback from replaying the
-  transferred patch into the source.
+- Root session right-click and overflow menus match the 1.0 item set: Rename,
+  Mini Chat on desktop, Pin/Unpin, Archive, Export Markdown, Summarize into
+  new session, Run fusion for multi-run sessions, and Delete. Moving a session
+  or filing it into folders is no longer offered from this menu.
 - Failure cleanup: a worktree created for the move is removed only after a
   definite failure. When the change-carrying request fails without confirming
   its outcome, that worktree is KEPT (it may hold the only copy of the user's
@@ -451,16 +445,9 @@ Session-row permission and form badges read the relevant directory-store buckets
 
 A session row's menu and the header's session menus (a tab's, the title's)
 are one component, `sessions/SessionActionsMenuItems.tsx`; each surface
-supplies rename, its dialogs and where the session sits. A header menu has no
-row, so `sessions/sessionMenuPlacement.ts` resolves the row's placement with
-the ownership index and folder rule the row model uses
-(`resolveSessionFolderOwnerKey`), and `Move to` reads the worktree targets
-through the loader the sidebar publishes (`sessionWorktreeMenuLoader.ts`);
-until the sidebar mounts, the plain `Move session…` item stands in for it. AI renaming uses the same leading spinner as a worktree
-move; the pending operation survives closing the menu or selecting another
-session. Eligibility loads only while a menu is open. See the AI session titles
-section in `sync/DOCUMENTATION.md` for context selection and mutation guards.
-
+supplies rename, export, archive and delete callbacks. The menu keeps the 1.0
+item set: Rename, Mini Chat on desktop, Pin/Unpin, Archive, Export Markdown,
+Summarize into new session, Run fusion for multi-run sessions, and Delete.
 Manual rename inputs share `components/session/sessionRenameKeyboard.ts` with
 the header and mobile list. Enter explicitly submits the owning form on
 keydown; Escape cancels. IME composition keys keep their text-input behavior,
@@ -552,10 +539,9 @@ Hand to a lead's own trigger, the digest track waiting on its lead.
 - Turning a lead back into an ordinary session drops `lead` whole, so making
   it a lead again starts from a new mark time and a new face.
 
-Appearance in a lead's session menu (desktop, header tab, phone) opens the
-picker (`components/session/LeadAppearance.tsx`): the project Appearance color
-field with the theme colors as its presets (none, the five swatches, a custom
-color), a grid of the 24 bots and Shuffle. Its hex field is always shown
+The lead appearance picker (`components/session/LeadAppearance.tsx`) is the
+project Appearance color field with the theme colors as its presets (none, the
+five swatches, a custom color), a grid of the 24 bots and Shuffle. Its hex field is always shown
 there, so picking a custom color does not change the popover's height. On
 desktop it is a popover beside the session it edits (`leadAppearanceRequest.ts`):
 at the inline end of the session's sidebar row, or under its header tab,
@@ -580,14 +566,11 @@ to a lead lists each lead with its face. VS Code shows faces but has no
 Appearance item, as it has no lead start points.
 
 A lead starts from
-New lead (a draft with its own welcome heading): in the project menu, and in
-the menu of the project's "+" (right click on desktop, long press on the
-phone; a plain click or tap still opens an ordinary draft), and the `new_lead`
-shortcut (⇧⌥⌘L) and palette command, which on an open draft switch it between
-session and lead and keep what was typed. The session menu
-makes an existing session a lead and turns it back. Hand to a lead in the session menu (a submenu of the project's leads on desktop, one item per lead on the phone) gives an ordinary top-level session to a lead as its own `ownWork` child; the server does the hand-over (`lead.handover`). VS Code
-has neither start, because its agent has no `openchamber` tool, but shows
-existing leads.
+New lead (a draft with its own welcome heading) remains available through the
+`new_lead` shortcut (⇧⌥⌘L) and palette command, which on an open draft switch
+it between session and lead and keep what was typed. The project and session
+context menus no longer expose lead creation, lead appearance, making a session
+a lead, or handing a session to a lead; the server and shortcut paths remain.
 The digest popover above a lead's chat draws each track's state with these
 rows' marks (`SessionActivityIndicator`, `PendingRequestBadges`, the failed and
 finished icons; `components/chat/column/LeadTrackRow.tsx`), so a change to a
@@ -1225,7 +1208,7 @@ the folder store and the server file it with the same assign and unassign
 changes as a session. A filed worktree renders inside its folder, one level
 deeper, and nowhere else under the project; filed into a folder that is gone,
 it stays under the project. The work row's menu (a right-click on the row, and the "⋯" button on
-touch layouts, show the same items) files it (Move to folder), a new folder included;
+touch layouts, show the same items) still files it (Move to folder), a new folder included;
 dragging a worktree onto a folder is not offered.
 
 ### Where a work files
@@ -1241,17 +1224,8 @@ older data can hold these, and they stay usable. The selection scope stays the
 project, so a selection can still span a project and its worktrees; its folder
 action takes what files in the project and leaves the rest.
 
-Move to folder shows on every session row but the archive's: under a project,
-in Chats and with Detailed rows, and in the sections and the list by time. There the folder
-row may be off screen or not drawn at all, so a new folder is named in
-`folders/NewFolderDialog.tsx` instead of in place. A section reaches folders through the
-Folder condition (`sections/DOCUMENTATION.md`). The list by time draws every
-project's root folders first, as a file manager lists folders before files,
-with the project's name on the row while several projects are registered: what
-they hold leaves the flat list, which stays ordered by recency. A search lists
-it flat again. The project header's menu makes an empty folder. The phone neither
-files nor makes folders: its swipes have no room for it (maintainer,
-2026-11-05).
+The session context menu no longer offers Move to folder; work rows and the
+selection actions still file their members.
 
 A session or worktree a section took out of its project stays a member of its
 folder (`memberCount` on the folder row) and comes back there when it leaves
@@ -1552,13 +1526,13 @@ so every client of the server sees it; VS Code keeps it in its own metadata
 store. `useSessionPinnedStore` derives the pinned keys (runtime, directory,
 session) from the global session list and overlays a click until the server
 answers (`sync/session-pins.ts`, which reverts it and the caller toasts on
-failure). Older versions kept pins in this device's storage
-(`oc.sessions.pinned.v2`); those count as pinned until the first complete
-session list of their server, when they move into metadata, a pin whose
-session is gone is dropped, and one that fails to write stays for the next
-load. The phone's display menu has both toggles. VS Code
-shows no section toggles, so it has no Pinned zone and its In work rows stay on
-one line.
+failure). Older versions kept pins in this device's storage: the 1.0
+`oc.sessions.pinned` list of session ids and 2.0's `oc.sessions.pinned.v2`
+composite keys. Both count as pinned until the first complete session list of
+their server, when they move into metadata; a pin whose session is gone is
+dropped, and one that fails to write stays for the next load. The phone's
+display menu has both toggles. VS Code shows no section toggles, so it has no
+Pinned zone and its In work rows stay on one line.
 
 ## Search
 
@@ -1996,27 +1970,23 @@ an inactive tab. A header tab and a sidebar row are the same session, so
 there is one menu. A surface supplies only what it alone knows, and an item
 added to the menu reaches every surface at once.
 
-### Why the session menu groups the way it does
+### Why the session menu keeps the 1.0 item set
 
-The menu reads top to bottom as: where else to open it, its name, how it is
-marked and where it lives, what leaves the app, and removal. Similar items
-share a submenu only when there are two or more of them: `Open in` (side
-panel, Mini Chat, run overview) and `Export` (Markdown and extension actions)
-fall back to a plain item when only one applies, because a submenu of one only
-adds a hover. In VS Code's opt-in session-tab mode, the run overview opens in
-a member session's editor tab; a run row with a fusion opens its chat tab.
-Open run overview shows only while the run has two active
-members, as the run itself does; the survivor Keep leaves has no run to show.
+The session context menu is kept aligned with 1.0: Rename, Mini Chat on
+desktop, Pin/Unpin, Archive, Export Markdown, Summarize into new session, Run
+fusion for multi-run sessions, and Delete. The 2.0-only entries (open in side
+panel or run overview, AI rename, track work, take over, lead actions, move to
+folder, read state, keep warm, moving between projects, worktrees or machines,
+copy ID/link, restore) are intentionally left out until the product decides to
+bring them back.
 
 ### Why the session menu takes no new items
 
 A session row's menu is already as long as it should be. A new session-level
 action goes where actions of its kind already live, such as the chat's
 work-status panel (`components/chat/work-status/`), and not into the row menu;
-a "Link PR" entry there was turned down for this reason. Keep warm, and Take
-over on an agent's worker session only, are the items added since, because the
-maintainer asked for those placements. Add a menu
-item only when the maintainer asks for that placement.
+a "Link PR" entry there was turned down for this reason. Add a menu item only
+when the maintainer asks for that placement.
 
 ### Hierarchy ideas that were tried and rejected
 

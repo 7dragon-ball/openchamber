@@ -149,6 +149,16 @@ const createBundledServer = () => {
   return entry;
 };
 
+const createBundledCli = (platform = process.platform) => {
+  const resourcesPath = createTempDir('openchamber-resources-cli-');
+  const directory = path.join(resourcesPath, 'opencode-cli');
+  fs.mkdirSync(directory);
+  const binary = path.join(directory, platform === 'win32' ? 'opencode.exe' : 'opencode');
+  fs.writeFileSync(binary, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  Object.defineProperty(process, 'resourcesPath', { configurable: true, value: resourcesPath });
+  return binary;
+};
+
 const createExecutable = (prefix) => {
   const directory = createTempDir(prefix);
   const binary = path.join(directory, process.platform === 'win32' ? 'opencode.exe' : 'opencode');
@@ -179,6 +189,57 @@ describe('OpenCode env runtime', () => {
     expect(newRuntime.runtime.isBundledOpenCodePath(newEntry)).toBe(true);
     expect(process.env.OPENCODE_BINARY).toBeUndefined();
     expect(process.env.PATH).toBe(pathBefore);
+  });
+
+  it('recognizes the bundled CLI binary without treating it as a server script', () => {
+    setPlatform('linux');
+    const resourcesPath = createTempDir('openchamber-cli-resources-');
+    const directory = path.join(resourcesPath, 'opencode-cli');
+    fs.mkdirSync(directory);
+    const binary = path.join(directory, 'opencode');
+    fs.writeFileSync(binary, '', { mode: 0o755 });
+    Object.defineProperty(process, 'resourcesPath', { configurable: true, value: resourcesPath });
+    const { runtime } = createRuntime({});
+
+    expect(runtime.isBundledOpenCodeCliPath(binary)).toBe(true);
+    expect(runtime.isBundledOpenCodeCliPath(path.join(directory, 'other'))).toBe(false);
+    expect(runtime.isBundledOpenCodePath(binary)).toBe(false);
+    expect(runtime.resolveManagedOpenCodeLaunchSpec(binary)).toEqual({ binary, args: [], wrapperType: null });
+  });
+
+  it('resolves the bundled CLI as the bundled source without exporting it to PATH or OPENCODE_BINARY', () => {
+    setPlatform('darwin');
+    process.env.OPENCHAMBER_RUNTIME = 'desktop';
+    delete process.env.OPENCODE_BINARY;
+    delete process.env.OPENCHAMBER_BUNDLED_OPENCODE_SERVER_DIR;
+    const binary = createBundledCli('darwin');
+    const serverDirectory = path.join(path.dirname(path.dirname(binary)), 'opencode-server');
+    fs.mkdirSync(serverDirectory, { recursive: true });
+    fs.writeFileSync(path.join(serverDirectory, 'serve.mjs'), '');
+    const pathBefore = process.env.PATH;
+    const { runtime, state } = createRuntime({});
+
+    expect(runtime.resolveOpencodeCliPath()).toBe(binary);
+    expect(state.resolvedOpencodeBinarySource).toBe('bundled');
+    expect(runtime.ensureOpencodeCliEnv()).toBe(binary);
+    expect(process.env.OPENCODE_BINARY).toBeUndefined();
+    expect(process.env.PATH).toBe(pathBefore);
+  });
+
+  it('ignores a legacy persisted bundled CLI path so bundled resolution stays in use', async () => {
+    setPlatform('darwin');
+    process.env.OPENCHAMBER_RUNTIME = 'desktop';
+    delete process.env.OPENCODE_BINARY;
+    delete process.env.OPENCHAMBER_BUNDLED_OPENCODE_SERVER_DIR;
+    const binary = createBundledCli('darwin');
+    const { runtime, state } = createRuntime({ opencodeBinary: binary });
+
+    await expect(runtime.applyOpencodeBinaryFromSettings({ strict: true })).resolves.toBeNull();
+    expect(state.resolvedOpencodeBinarySource).toBeNull();
+    expect(process.env.OPENCODE_BINARY).toBeUndefined();
+    expect(runtime.ensureOpencodeCliEnv()).toBe(binary);
+    expect(state.resolvedOpencodeBinarySource).toBe('bundled');
+    expect(process.env.OPENCODE_BINARY).toBeUndefined();
   });
 
   it('runs the bundled server on the host runtime and leaves other binaries unwrapped', () => {

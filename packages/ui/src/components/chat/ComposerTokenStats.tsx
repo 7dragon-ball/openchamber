@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { useI18n } from '@/lib/i18n';
-import { useSessionMessageRecords } from '@/sync/sync-context';
+import { useSession, useSessionMessageRecords } from '@/sync/sync-context';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,7 @@ import {
     deriveActivityStats,
     deriveContextStats,
     deriveUsageStats,
+    deriveUsageStatsFromTokens,
     formatCompactTokens,
     formatDurationParts,
     formatSpeed,
@@ -110,6 +111,8 @@ const ComposerTokenStatsInner: React.FC<ComposerTokenStatsProps> = ({ sessionId,
     const { t } = useI18n();
     const mode = useComposerStatsPrefs((state) => state.mode);
     const messages = useSessionMessageRecords(sessionId ?? '', directory ?? undefined);
+    const session = useSession(sessionId ?? undefined, directory ?? undefined);
+    const sessionUsage = React.useMemo(() => deriveUsageStatsFromTokens(session?.tokens), [session?.tokens]);
     // 叶子订阅：模型切换会改分母（currentModel 优先规则），需要触发重算（评审 R2）
     const currentProviderId = useConfigStore((state) => state.currentProviderId);
     const currentModelId = useConfigStore((state) => state.currentModelId);
@@ -237,13 +240,14 @@ const ComposerTokenStatsInner: React.FC<ComposerTokenStatsProps> = ({ sessionId,
     const showActivity = Boolean(activitySpeedText);
 
     // —— 控件 ②：用量与缓存命中 ——
-    const usageTokensText = usage ? `${formatCompactTokens(usage.totalTokens)} tok` : null;
-    const usageCacheText = usage?.hasCache ? t('chat.composerStats.cacheHit', { percent: usage.cachePercent }) : null;
-    const usageDetailText = usage
+    const effectiveUsage = sessionUsage ?? usage;
+    const usageTokensText = effectiveUsage ? `${formatCompactTokens(effectiveUsage.totalTokens)} tok` : null;
+    const usageCacheText = effectiveUsage?.hasCache ? t('chat.composerStats.cacheHit', { percent: effectiveUsage.cachePercent.toFixed(1) }) : null;
+    const usageDetailText = effectiveUsage
         ? [usageTokensText, usageCacheText].filter(Boolean).join(' · ')
         : null;
-    const usageClickable = Boolean(usage);
-    const showUsage = Boolean(usage && (compact ? usageCacheText : true));
+    const usageClickable = Boolean(effectiveUsage);
+    const showUsage = Boolean(effectiveUsage && (compact ? usageCacheText : true));
 
     // —— 控件 ③：上下文占用（detailed / compact 相同）——
     const contextPercentText = context
@@ -296,7 +300,7 @@ const ComposerTokenStatsInner: React.FC<ComposerTokenStatsProps> = ({ sessionId,
             ),
         );
     }
-    if (showUsage && usage) {
+    if (showUsage && effectiveUsage) {
         const triggerLabel = usageDetailText ?? '';
         widgets.push(
             usageClickable && !compact ? (
@@ -404,30 +408,30 @@ const ComposerTokenStatsInner: React.FC<ComposerTokenStatsProps> = ({ sessionId,
                 onClose={() => setOpenPanel(null)}
                 label={t('chat.composerStats.panel.usage')}
             >
-                {usage ? (
+                {effectiveUsage ? (
                     <div className="p-3">
                         <div className="flex items-baseline justify-between gap-3">
                             <span className="typography-ui-label text-foreground">{t('chat.composerStats.panel.usage')}</span>
                             <span className="typography-meta text-muted-foreground tabular-nums">
-                                {t('chat.composerStats.tokens', { count: formatThousands(usage.totalTokens) })}
+                                {t('chat.composerStats.tokens', { count: formatThousands(effectiveUsage.totalTokens) })}
                             </span>
                         </div>
                         <div className="my-2 h-px bg-[var(--surface-subtle)]" />
                         <div className="space-y-1.5">
-                            {usage.hasCache ? (
-                                <StatRow label={t('chat.composerStats.panel.cacheHitLabel')} value={t('chat.composerStats.cacheHit', { percent: usage.cachePercent })} />
+                            {effectiveUsage.hasCache ? (
+                                <StatRow label={t('chat.composerStats.panel.cacheHitLabel')} value={t('chat.composerStats.cacheHit', { percent: effectiveUsage.cachePercent.toFixed(1) })} />
                             ) : null}
-                            {usage.buckets.uncachedInput > 0 ? (
-                                <StatRow label={t('chat.composerStats.panel.uncachedInput')} value={formatThousands(usage.buckets.uncachedInput)} />
+                            {effectiveUsage.buckets.uncachedInput > 0 ? (
+                                <StatRow label={t('chat.composerStats.panel.uncachedInput')} value={formatThousands(effectiveUsage.buckets.uncachedInput)} />
                             ) : null}
-                            {usage.buckets.cacheRead > 0 ? (
-                                <StatRow label={t('chat.composerStats.panel.cacheRead')} value={formatThousands(usage.buckets.cacheRead)} />
+                            {effectiveUsage.buckets.cacheRead > 0 ? (
+                                <StatRow label={t('chat.composerStats.panel.cacheRead')} value={formatThousands(effectiveUsage.buckets.cacheRead)} />
                             ) : null}
-                            {usage.buckets.cacheWrite > 0 ? (
-                                <StatRow label={t('chat.composerStats.panel.cacheWrite')} value={formatThousands(usage.buckets.cacheWrite)} />
+                            {effectiveUsage.buckets.cacheWrite > 0 ? (
+                                <StatRow label={t('chat.composerStats.panel.cacheWrite')} value={formatThousands(effectiveUsage.buckets.cacheWrite)} />
                             ) : null}
-                            {usage.buckets.output > 0 ? (
-                                <StatRow label={t('chat.composerStats.panel.output')} value={formatThousands(usage.buckets.output)} />
+                            {effectiveUsage.buckets.output > 0 ? (
+                                <StatRow label={t('chat.composerStats.panel.output')} value={formatThousands(effectiveUsage.buckets.output)} />
                             ) : null}
                         </div>
                     </div>

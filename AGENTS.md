@@ -51,7 +51,8 @@ Shared contracts must define intentional behavior for every applicable runtime: 
 - Do not modify `../opencode`; it is a separate repository.
 - Do not run git or GitHub commands unless the user explicitly asks.
 - Do not add dependencies unless explicitly requested.
-- Never add or log secrets, bearer tokens, pairing credentials, or sensitive user data.
+- Never add or log secrets, bearer tokens, pairing credentials, passwords, or sensitive user data.
+- Never commit passwords or account credentials to the repository in any file, including docs, notes, fixtures and examples. Local access notes that contain credentials stay untracked or outside the checkout; check the staged diff for them before committing. A credential that reaches a commit is leaked: rewrite the branch, force-push, and rotate it.
 - Launch Google Chrome for automation with `--disable-features=MacAppCodeSignClone` (`scripts/perf/cdp.mjs` does). Without it each launch on macOS copies the 1.4 GB app into `$TMPDIR`, and a killed browser leaves the copy.
 - Preserve unrelated worktree changes.
 - Several agent sessions often work in the same checkout at once. Never `git stash` to compare against a clean tree or to test something: a stash takes every session's uncommitted work, and a session writing to a stashed file meanwhile makes the pop fail. Compare in a detached worktree instead (`git worktree add --detach /tmp/<name> HEAD`, then `bun install --frozen-lockfile` in it, a few seconds from Bun's cache). Do not symlink this checkout's `node_modules` into it: the workspace links inside (`packages/*/node_modules/@openchamber/*`) resolve back to this checkout, so tests there quietly mix both trees' code, and the source resolver refuses the foreign files.

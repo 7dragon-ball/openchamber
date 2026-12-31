@@ -36,10 +36,6 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'workStatusExpandedSections'
   | 'messageQueueExpanded'
   | 'workStatusScrollTop'
-  | 'workStatusPanelEnabled'
-  | 'workStatusPanelVisible'
-  | 'workStatusPanelFits'
-  | 'workStatusOverlayOpen'
   | 'workStatusHiddenSections'
   | 'workStatusSectionOrder'
   | 'workStatusSectionOrderExplicit'
@@ -285,10 +281,6 @@ export const createInitialUIState = (): Pick<UIStore,
   workStatusExpandedSections: {},
   messageQueueExpanded: false,
   workStatusScrollTop: 0,
-  workStatusPanelEnabled: true,
-  workStatusPanelVisible: false,
-  workStatusPanelFits: false,
-  workStatusOverlayOpen: false,
   workStatusHiddenSections: [],
   workStatusSectionOrder: sanitizeWorkStatusSectionOrder([]),
   workStatusSectionOrderExplicit: false,

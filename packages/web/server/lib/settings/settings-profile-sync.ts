@@ -69,17 +69,27 @@ export const profileRevisionOf = (units: ProfileUnits): string =>
   createHash('sha256').update(sortedText(Object.fromEntries(Object.entries(units).sort(([left], [right]) => (left < right ? -1 : 1))))).digest('base64url');
 
 const startupProfileDefaults = {
-  lightThemeId: 'openchamber-light',
-  darkThemeId: 'openchamber-dark',
+  lightThemeId: 'jetbrains-light',
+  darkThemeId: 'flexoki-dark',
   ...DEFAULT_NOTIFICATION_SWITCHES,
 } satisfies ProfileUnits;
 
+const legacyStartupProfileDefaults = {
+  lightThemeId: 'openchamber-light',
+  darkThemeId: 'openchamber-dark',
+} satisfies ProfileUnits;
+
 const startupDefaultTexts = new Map(Object.entries(startupProfileDefaults).map(([key, value]) => [key, sortedText(value)]));
+const THEME_DEFAULT_KEYS = new Set(['lightThemeId', 'darkThemeId']);
+
+const matchesThemeDefaults = (units: ProfileUnits, defaults: ProfileUnits): boolean =>
+  Object.entries(units).every(([key, value]) => !THEME_DEFAULT_KEYS.has(key) || sortedText(value) === sortedText(defaults[key]));
 
 export const hasOnlyStartupProfileDefaults = (units: ProfileUnits): boolean =>
   Object.entries(units).every(([key, value]) => key === 'notificationTemplates'
     ? hasOnlyDefaultNotificationTemplates(value)
-    : startupDefaultTexts.has(key) && startupDefaultTexts.get(key) === sortedText(value));
+    : THEME_DEFAULT_KEYS.has(key) || (startupDefaultTexts.has(key) && startupDefaultTexts.get(key) === sortedText(value)))
+  && (matchesThemeDefaults(units, startupProfileDefaults) || matchesThemeDefaults(units, legacyStartupProfileDefaults));
 
 export const applyProfileUnits = (previous: PreferenceFields, units: ProfileUnits, now: number): ProfileApplication => {
   const fields: PreferenceFields = {};

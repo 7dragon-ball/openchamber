@@ -4,7 +4,7 @@ import type { GuestCommandEntry, GuestCommandRoute } from '@/lib/guests/commands
 import { parseSlashCommand } from './slashCommands';
 
 const COMPOSER_LOCAL_COMMAND_NAMES = [
-    'init', 'review', 'undo', 'redo', 'timeline', 'compact', 'fork', 'btw', 'summary', 'workspace-review', 'handoff-review',
+    'init', 'review', 'undo', 'redo', 'timeline', 'compact', 'fork', 'btw', 'summary', 'workspace-review',
     'plan-feature', 'craft-goal', 'schedule-task', 'catch-up', 'debug', 'weigh', 'explore',
 ];
 

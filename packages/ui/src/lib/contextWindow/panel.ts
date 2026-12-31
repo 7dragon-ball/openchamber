@@ -25,7 +25,7 @@ export const openSessionInOwner = (sessionId: string, messageId?: string): Promi
   openInOwner ? openInOwner(sessionId, messageId) : null
 );
 
-export const returnPanelToOwner = (): void => {
+const returnPanelToOwner = (): void => {
   sendReturned?.();
   window.close();
 };

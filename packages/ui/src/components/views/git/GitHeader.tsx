@@ -82,8 +82,6 @@ interface GitHeaderProps {
   onOpenReintegrateCommits?: () => void;
   scopeControl?: React.ReactNode;
   trailingControls?: React.ReactNode;
-  onStartReview?: () => void;
-  reviewSubmitting?: boolean;
   onOpenWalkthrough?: () => void;
   pullRequest?: GitHubPullRequest | null;
   pullRequestProvider?: string | null;
@@ -350,8 +348,6 @@ const GitHeaderBody: React.FC<GitHeaderProps> = ({
   onOpenReintegrateCommits,
   scopeControl,
   trailingControls,
-  onStartReview,
-  reviewSubmitting = false,
   onOpenWalkthrough,
   pullRequest,
   pullRequestProvider,
@@ -382,7 +378,7 @@ const GitHeaderBody: React.FC<GitHeaderProps> = ({
   const repositoryLink = repositoryLinkFromRemotes(remotes, [...knownIdentities, ...defaultSourceControlIdentities(providers)], providers);
   const repositoryDescriptor = repositoryLink ? descriptorOf(repositoryLink.provider) : null;
   const pullRequestDescriptor = descriptorOf(pullRequestProvider);
-  const hasReviewItems = Boolean(onStartReview || onOpenWalkthrough);
+  const hasReviewItems = Boolean(onOpenWalkthrough);
   const hasFoldedReviewItems = hasReviewItems && (!inPanelHeader || reviewInMenu);
   const hasRepositoryViewItems = Boolean(
     onOpenStashes || onOpenUpdateBranch || onOpenReintegrateCommits || hasFoldedReviewItems
@@ -429,12 +425,6 @@ const GitHeaderBody: React.FC<GitHeaderProps> = ({
             {hasFoldedReviewItems ? (
               <>
                 {(onOpenStashes || onOpenUpdateBranch || onOpenReintegrateCommits) ? <DropdownMenuSeparator /> : null}
-                {onStartReview ? (
-                  <DropdownMenuItem disabled={reviewSubmitting} onSelect={onStartReview}>
-                    <Icon name={reviewSubmitting ? 'loader-4' : 'search-eye'} className={cn('size-4', reviewSubmitting && 'animate-spin')} />
-                    {t('chat.work.reviewHint.aiReview')}
-                  </DropdownMenuItem>
-                ) : null}
                 {onOpenWalkthrough ? (
                   <DropdownMenuItem onSelect={onOpenWalkthrough}>
                     <Icon name="route" className="size-4" />
@@ -460,26 +450,6 @@ const GitHeaderBody: React.FC<GitHeaderProps> = ({
 
   const inlineReviewButtons = inPanelHeader && hasReviewItems ? (
     <>
-      {onStartReview ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onStartReview}
-              disabled={reviewSubmitting}
-              className="git-header__review-button h-7 shrink-0 gap-1.5 px-2"
-              aria-label={t('diffView.actions.reviewAria')}
-            >
-              {reviewSubmitting
-                ? <Icon name="loader-4" className="size-4 animate-spin" />
-                : <Icon name="search-eye" className="size-4 text-[var(--primary-text)]" />}
-              <span className="git-header__review-label typography-ui-label">{t('chat.work.reviewHint.aiReview')}</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={6}>{t('contextTooltips.diff.review')}</TooltipContent>
-        </Tooltip>
-      ) : null}
       {onOpenWalkthrough ? (
         <Tooltip>
           <TooltipTrigger asChild>
