@@ -75,8 +75,6 @@ const openProjectNotesTab = (tab: 'notes' | 'todos'): boolean => {
   return true;
 };
 
-export const openNotes: PaletteCommand = () => openProjectNotesTab('notes');
-
 export const openTodos: PaletteCommand = () => openProjectNotesTab('todos');
 
 export const restartOpenCode = (t: Translate): PaletteCommand => () => {

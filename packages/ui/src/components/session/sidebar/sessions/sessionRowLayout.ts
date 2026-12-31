@@ -50,8 +50,6 @@ const VSCODE_END_BADGE_ACTIONS_ROOM_CLASS = {
 export const resolveSessionRowActionLayout = ({
   isVSCode,
   alwaysShowActions,
-  archivedBucket,
-  mobileVariant,
   canTrackWork,
   isTimelineRow,
   isOneLineTimelineRow,
@@ -65,13 +63,12 @@ export const resolveSessionRowActionLayout = ({
     ? 'group-hover:opacity-0'
     : 'group-hover:opacity-0 group-has-[:focus-visible]:opacity-0';
   const showOpenInEditorAction = isVSCode && !sidebarOpensVSCodeSessionTabs();
-  const showQuickArchiveAction = !archivedBucket && !mobileVariant;
   const showWorkAction = canTrackWork && !alwaysShowActions;
-  const extraHoverActions = (showWorkAction ? 1 : 0) + (showQuickArchiveAction ? 1 : 0) + (showOpenInEditorAction ? 1 : 0);
+  const extraHoverActions = (showWorkAction ? 1 : 0) + (showOpenInEditorAction ? 1 : 0);
   const showMenuButton = alwaysShowActions;
   const hoverButtons = extraHoverActions + (showMenuButton ? 1 : 0);
   const vscodeAlwaysActionPaddingClass = hoverButtons === 0 ? undefined : ['group-hover:pe-8', 'group-hover:pe-14', 'group-hover:pe-18', 'group-hover:pe-22'][hoverButtons - 1];
-  const alwaysActionPaddingClass = showQuickArchiveAction ? 'pe-13' : 'pe-7';
+  const alwaysActionPaddingClass = 'pe-7';
   const actionsReserveClass = hoverButtons === 0
     ? undefined
     : isTimelineRow && !isOneLineTimelineRow
@@ -95,7 +92,6 @@ export const resolveSessionRowActionLayout = ({
   return {
     revealOnHoverClass,
     showOpenInEditorAction,
-    showQuickArchiveAction,
     showWorkAction,
     vscodeAlwaysActionPaddingClass,
     alwaysActionPaddingClass,

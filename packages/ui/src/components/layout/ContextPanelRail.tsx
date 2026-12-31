@@ -514,7 +514,6 @@ export const ContextPanelRail: React.FC = () => {
       <DndContext sensors={sensors} collisionDetection={collisionDetection} modifiers={[horizontal ? restrictToHorizontalRail : restrictToVerticalRail]} onDragStart={handleDragStart} onDragCancel={handleDragCancel} onDragEnd={handleDragEnd}>
         {groups.map((group, groupIndex) => (
           <React.Fragment key={contextSurfaceGroup(group[0])}>
-          {groupIndex > 0 ? <div aria-hidden="true" className={cn('shrink-0', horizontal ? 'w-1.5' : 'h-1.5')} /> : null}
           <div className={cn('flex items-center gap-2', horizontal ? 'flex-row' : 'flex-col')}>
           <SortableContext items={groupIds[groupIndex]} strategy={sortingStrategy}>
           {group.map((surface) => {

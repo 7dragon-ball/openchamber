@@ -191,7 +191,6 @@ mock.module('@/lib/detectDevServer', () => ({
 
 const { HeaderProjectAction } = await import('./HeaderProjectControls');
 const { ProjectActionsScope } = await import('./ProjectActionsScope');
-const { getSharedTrustConfirmationSnapshot, settleSharedTrustConfirmation } = await import('@/lib/sharedTrustConfirmation');
 
 describe('HeaderProjectAction lifecycle', () => {
   let windowInstance: Window;
@@ -284,13 +283,12 @@ describe('HeaderProjectAction lifecycle', () => {
   };
 
   // The run or stop button; the preview globe can stand before it.
-  // Auto-discovery is already a verb phrase, so its button is named without "Run".
-  const runButton = () => host.querySelector<HTMLButtonElement>('button[aria-label^="Run "], button[aria-label^="Stop "], button[aria-label="Auto-discover dev server"]');
+  const runButton = () => host.querySelector<HTMLButtonElement>('button[aria-label^="Run "], button[aria-label^="Stop "]');
   const primaryLabel = () => runButton()?.getAttribute('aria-label') ?? '';
   const menuItem = (name: string) => [...host.querySelectorAll('button')]
     .find((button) => button.textContent === name);
 
-  test('the first project action is the default, with auto-discovery last in the menu', async () => {
+  test('the first project action is the default, with no auto-discovery item in the menu', async () => {
     mockedDeviceInfo.isMobile = false;
     mockedActionsState.actions = [
       { id: 'dev', name: 'Dev', command: 'bun run dev' },
@@ -300,73 +298,17 @@ describe('HeaderProjectAction lifecycle', () => {
 
     expect(primaryLabel()).toContain('Dev');
     const items = [...host.querySelectorAll('button')].map((button) => button.textContent);
-    expect(items.slice(-3)).toEqual(['Dev', 'Build', 'Auto-discover dev server']);
+    expect(items.slice(-2)).toEqual(['Dev', 'Build']);
+    expect(items).not.toContain('Auto-discover dev server');
   });
 
-  test('auto-discovery is the default when the project has no actions', async () => {
+  test('renders no project action button when the project has no actions', async () => {
     mockedDeviceInfo.isMobile = false;
     mockedActionsState.actions = [];
     await renderButton();
 
-    expect(primaryLabel()).toContain('Auto-discover dev server');
-  });
-
-  test('auto-discovery does not run an untrusted shared dev action when trust is skipped', async () => {
-    mockedDeviceInfo.isMobile = false;
-    mockedActionsState.actions = [{ id: 'dev', name: 'Dev server', command: 'bun run dev', source: 'shared' }];
-    detectedDevServer.command = 'bun run dev';
-    detectedDevServer.actionId = 'dev';
-    await renderButton();
-
-    await act(async () => {
-      menuItem('Auto-discover dev server')?.click();
-      await Promise.resolve();
-    });
-
-    expect(getSharedTrustConfirmationSnapshot()?.actions).toEqual([
-      { id: 'dev', name: 'Dev server', command: 'bun run dev' },
-    ]);
-    expect(createCalls).toHaveLength(0);
-
-    await act(async () => {
-      settleSharedTrustConfirmation('skip');
-      await Promise.resolve();
-    });
-    expect(createCalls).toHaveLength(0);
-
-    await act(async () => {
-      menuItem('Auto-discover dev server')?.click();
-      await Promise.resolve();
-    });
-    expect(getSharedTrustConfirmationSnapshot()?.actions).toHaveLength(1);
-    await act(async () => {
-      settleSharedTrustConfirmation('trust');
-      await Promise.resolve();
-    });
-    const created = createCalls[0];
-    if (created?.mode !== 'command') throw new Error('expected command terminal');
-    expect(created.command).toBe('bun run dev');
-  });
-
-  test('auto-discovery in a worktree session reads the project\'s setup and trust', async () => {
-    mockedDeviceInfo.isMobile = false;
-    mockedActionsState.actions = [{ id: 'dev', name: 'Dev server', command: 'bun run dev', source: 'shared' }];
-    detectedDevServer.command = 'bun run dev';
-    detectedDevServer.actionId = 'dev';
-    effectiveDirectory = '/worktrees/feature';
-    await renderButton({ projectPath: '/repo', directory: '/worktrees/feature' });
-
-    await act(async () => {
-      menuItem('Auto-discover dev server')?.click();
-      await Promise.resolve();
-    });
-
-    // The same config the menu reads, so trust given in one counts in the other.
-    expect(projectSetupReads.at(-1)).toEqual({ id: 'project-1', path: '/repo' });
-    await act(async () => {
-      settleSharedTrustConfirmation('skip');
-      await Promise.resolve();
-    });
+    expect(runButton()).toBeNull();
+    expect(host.querySelector('[aria-label="Auto-discover dev server"]')).toBeNull();
   });
 
   test('the picked action is still selected after the button mounts again', async () => {
@@ -377,7 +319,7 @@ describe('HeaderProjectAction lifecycle', () => {
     ];
     await renderButton();
     await act(async () => {
-      menuItem('Auto-discover dev server')?.dispatchEvent(new Event('click', { bubbles: true }));
+      menuItem('Build')?.dispatchEvent(new Event('click', { bubbles: true }));
       await Promise.resolve();
     });
 
@@ -385,7 +327,7 @@ describe('HeaderProjectAction lifecycle', () => {
     root = createRoot(host);
     await renderButton();
 
-    expect(primaryLabel()).toContain('Auto-discover dev server');
+    expect(primaryLabel()).toContain('Build');
   });
 
   test('adopting a saved URL action does not auto-open a different output URL', async () => {
@@ -657,70 +599,11 @@ describe('HeaderProjectAction lifecycle', () => {
     expect(openContextPanelTabCalls).toEqual([]);
   });
 
-  test('auto-discover without a preview hint settles on an announced localhost URL in context preview only', async () => {
-    mockedDeviceInfo.isMobile = false;
-    mockedActionsState.actions = [];
-    detectedDevServer.command = 'bun run dev';
-    await renderButton();
 
-    const primaryButton = runButton();
-    if (!primaryButton) {
-      throw new Error('expected primary button');
-    }
-
-    await act(async () => {
-      primaryButton.dispatchEvent(new Event('click', { bubbles: true }));
-      await Promise.resolve();
-    });
-
-    const autoDiscoverTab = useTerminalStore.getState().getDirectoryState('/repo')?.tabs.find((tab) => (
-      tab.purpose.type === 'project-action' && tab.purpose.actionId === '__openchamber_auto_discover_preview__'
-    ));
-    expect(autoDiscoverTab?.terminalSessionId).toBe(firstSessionId());
-
-    await act(async () => {
-      emitToSession(firstSessionId(), {
-        type: 'data',
-        data: 'Ready at http://127.0.0.1:4321\n',
-        sequence: 1,
-        replayData: undefined,
-      });
-    });
-    await runWindowTimeouts(3_000);
-
-    expect(openContextPreviewCalls).toEqual([{ directory: '/repo', url: 'http://127.0.0.1:4321' }]);
-    expect(openExternalCalls).toEqual([]);
-    await runWindowTimeouts(15_000);
-    expect(openContextPanelTabCalls).toEqual([]);
-  });
-
-  test('auto-discover opens its terminal when no preview URL appears before the fallback timeout', async () => {
-    mockedDeviceInfo.isMobile = false;
-    mockedActionsState.actions = [];
-    detectedDevServer.command = 'bun run dev';
-    effectiveDirectory = '/repo-worktree';
-    await renderButton({ projectPath: '/repo', directory: '/repo' });
-
-    const primaryButton = runButton();
-    if (!primaryButton) {
-      throw new Error('expected primary button');
-    }
-
-    await act(async () => {
-      primaryButton.dispatchEvent(new Event('click', { bubbles: true }));
-      await Promise.resolve();
-    });
-
-    expect(openContextPanelTabCalls).toEqual([]);
-    effectiveDirectory = '/switched-after-launch';
-    await runWindowTimeouts(15_000);
-    expect(openContextPanelTabCalls).toEqual([{ directory: '/repo-worktree', mode: 'terminal', targetDirectory: '/repo' }]);
-  });
 
   test('unmount closes active subscriptions and cancels pending preview timeouts', async () => {
     mockedDeviceInfo.isMobile = false;
-    mockedActionsState.actions = [];
-    detectedDevServer.command = 'bun run dev';
+    mockedActionsState.actions = [{ id: 'dev', name: 'Dev', command: 'bun run dev', autoOpenUrl: true, openUrl: 'http://localhost:3000' }];
     effectiveDirectory = '/repo-worktree';
     await renderButton({ projectPath: '/repo', directory: '/repo' });
 

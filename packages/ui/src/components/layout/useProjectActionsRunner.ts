@@ -347,19 +347,7 @@ export const useProjectActionsRunner = ({
     });
   }, []);
 
-  const autoDiscoverAction = React.useMemo<OpenChamberProjectAction>(() => ({
-    id: AUTO_DISCOVER_ACTION_ID,
-    name: t('projectActions.actions.autoDiscover'),
-    command: '',
-    icon: 'scan-2',
-    autoOpenUrl: true,
-  }), [t]);
-
-  const canUseAutoDiscover = !isMobile;
-  const displayActions = React.useMemo(
-    () => canUseAutoDiscover ? [...actions, autoDiscoverAction] : actions,
-    [actions, autoDiscoverAction, canUseAutoDiscover]
-  );
+  const displayActions = actions;
 
   const selectedAction = React.useMemo(
     () => (selectedActionId ? displayActions.find((entry) => entry.id === selectedActionId) ?? null : null),

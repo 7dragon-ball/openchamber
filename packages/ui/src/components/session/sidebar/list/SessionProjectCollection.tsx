@@ -459,8 +459,7 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
   React.useEffect(() => {
     shownProjectOrderRef.current = orderedSectionsForRender.map((section) => section.project.id);
   }, [orderedSectionsForRender]);
-  const { sessionWorkEnabled, doneHintEnabled: sessionDoneHintEnabled } = useSidebarWorkSettings();
-  const showWorkSection = useSessionDisplayStore((state) => state.showWorkSection);
+  const { doneHintEnabled: sessionDoneHintEnabled } = useSidebarWorkSettings();
   const showPinnedSection = useSessionDisplayStore((state) => state.showPinnedSection);
   const keepPinnedInPlace = useSessionDisplayStore((state) => state.keepPinnedInPlace);
   const pinnedInWork = useSessionDisplayStore((state) => state.pinnedInWork);
@@ -475,15 +474,15 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
     draft: sectionDraft,
     draftIsNew: sectionDraftIsNew,
     focus: focusSection,
-    show: { chats: showChatsSection, pinned: showPinnedSection, work: sessionWorkEnabled && showWorkSection },
+    show: { chats: showChatsSection, pinned: showPinnedSection, work: false },
     keepWorkInPlace,
     keepPinnedInPlace,
     customSections: !topology.isVSCode,
     pages: listsPages,
-  }), [hiddenSections, keepPinnedInPlace, keepWorkInPlace, listsPages, savedSections, sectionDraft, sectionDraftIsNew, focusSection, sessionWorkEnabled, showChatsSection, showPinnedSection, showWorkSection, topology.isVSCode]);
+  }), [hiddenSections, keepPinnedInPlace, keepWorkInPlace, listsPages, savedSections, sectionDraft, sectionDraftIsNew, focusSection, showChatsSection, showPinnedSection, topology.isVSCode]);
   const computers = React.useMemo(() => (focusSection ? [] : machineSidebars.map((machine) => (
-    resolveSidebarComputer(machine, { work: sessionWorkEnabled, keepWorkInPlace, keepPinnedInPlace })
-  ))), [focusSection, keepPinnedInPlace, keepWorkInPlace, machineSidebars, sessionWorkEnabled]);
+    resolveSidebarComputer(machine, { work: false, keepWorkInPlace, keepPinnedInPlace })
+  ))), [focusSection, keepPinnedInPlace, keepWorkInPlace, machineSidebars]);
   const listedSections = React.useMemo(() => [...visibleSections, ...computers.flatMap((computer) => computer.sections)], [computers, visibleSections]);
   const showPinned = listedSections.some((section) => section.kind === 'pinned');
   const showWork = listedSections.some((section) => section.kind === 'work');

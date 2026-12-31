@@ -5,10 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import { useI18n } from '@/lib/i18n';
 import type { Session } from '@/lib/opencode/model';
-import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
-import { useUIStore } from '@/stores/useUIStore';
-import { QuickSessionAction } from './QuickSessionAction';
 import { handleRowActionMouseDown, handleRowActionPointerDown } from './sessionRowActionEvents';
 import type { resolveSessionRowActionLayout } from './sessionRowLayout';
 
@@ -16,16 +13,12 @@ type SessionRowActionsProps = {
   layout: ReturnType<typeof resolveSessionRowActionLayout>;
   session: Session;
   sessionTitle: string;
-  archivedBucket: boolean;
-  isCurrentSession: boolean;
   isTimelineRow: boolean;
   isOneLineTimelineRow: boolean;
   alwaysShowActions: boolean;
   isVSCode: boolean;
   isInWork: boolean;
   toggleWork: () => void;
-  setOpenSidebarMenuKey: (key: string | null) => void;
-  handleDeleteSession: (session: Session, source?: { archivedBucket?: boolean; hardDelete?: boolean; skipConfirm?: boolean }) => void;
   isMenuOpen: boolean;
   isSessionMenuOpen: boolean;
   onMenuOpenChange: (open: boolean) => void;
@@ -50,16 +43,12 @@ export function SessionRowActions({
   layout,
   session,
   sessionTitle,
-  archivedBucket,
-  isCurrentSession,
   isTimelineRow,
   isOneLineTimelineRow,
   alwaysShowActions,
   isVSCode,
   isInWork,
   toggleWork,
-  setOpenSidebarMenuKey,
-  handleDeleteSession,
   isMenuOpen,
   isSessionMenuOpen,
   onMenuOpenChange,
@@ -68,32 +57,15 @@ export function SessionRowActions({
 }: SessionRowActionsProps): React.ReactNode {
   const { t } = useI18n();
   const runtimeApis = React.useContext(RuntimeAPIContext);
-  const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
-  const archiveShortcut = formatShortcutForDisplay(getEffectiveShortcutCombo('archive_current_session', shortcutOverrides), '');
   const {
     revealOnHoverClass,
     showWorkAction,
-    showQuickArchiveAction,
     showOpenInEditorAction,
     actionButtonSizeClass,
     actionIconSizeClass,
     checkIconSizeClass,
   } = layout;
   const workActionLabel = isInWork ? t('sessions.sidebar.session.work.markDone') : t('sessions.sidebar.session.work.track');
-
-  const handleQuickArchiveClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setOpenSidebarMenuKey(null);
-    handleDeleteSession(session, { archivedBucket });
-  };
-
-  const handleQuickDeleteClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setOpenSidebarMenuKey(null);
-    handleDeleteSession(session, { archivedBucket, hardDelete: true, skipConfirm: true });
-  };
 
   const handleOpenInEditorClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -142,19 +114,6 @@ export function SessionRowActions({
             {workActionLabel}
           </TooltipContent>
         </Tooltip>
-      ) : null}
-      {showQuickArchiveAction ? (
-        <QuickSessionAction
-          archiveLabel={t('sessions.sidebar.bulkActions.archive')}
-          shortcut={isCurrentSession ? archiveShortcut : undefined}
-          deleteLabel={t('sessions.sidebar.bulkActions.delete')}
-          buttonSizeClass={actionButtonSizeClass}
-          iconSizeClass={actionIconSizeClass}
-          onPointerDown={handleRowActionPointerDown}
-          onMouseDown={handleRowActionMouseDown}
-          onArchive={handleQuickArchiveClick}
-          onDelete={handleQuickDeleteClick}
-        />
       ) : null}
       {showOpenInEditorAction ? (
         <Tooltip>

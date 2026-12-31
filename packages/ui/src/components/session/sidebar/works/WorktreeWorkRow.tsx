@@ -357,8 +357,8 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
       {canPin ? (
         <PinToMenu
           slots={Slots}
-          current={work.pinList}
-          onPin={(list) => { void work.setPin(true, list); }}
+          pinned={Boolean(work.pinList)}
+          onPin={() => { void work.setPin(true, null); }}
           onUnpin={() => { void work.setPin(false); }}
         />
       ) : null}

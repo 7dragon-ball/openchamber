@@ -25,13 +25,11 @@ import { useHasPairedMachines } from '@/hooks/useMachines';
 import { getMultiRunIdentity } from '@/lib/multirun/identity';
 import { useMultiRunMemberIds } from '@/lib/multirun/useMultiRuns';
 import type { Session } from '@/lib/opencode/model';
-import { getSessionPinList } from '@/lib/sessionPins';
 import { isOperatorChildSession } from '@/lib/sessionOperatorChild';
 import { getLeadAvatar } from '@/lib/sessionLead';
 import { setSessionLead } from '@/sync/session-lead';
 import { takeOverSession } from '@/sync/session-take-over';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
-import { DEFAULT_PIN_LIST } from '@/lib/sidebarSections';
 import { formatDirectoryName } from '@/lib/utils';
 import { sidebarOpensVSCodeSessionTabs } from '@/lib/vscodeBootstrap';
 import {
@@ -553,12 +551,11 @@ export function SessionActionsMenuItems({
       {open && canLead && !isLead ? <HandToLeadMenu session={session} projectId={projectId} slots={slots} /> : null}
       <PinToMenu
         slots={slots}
-        current={pinned ? getSessionPinList(session) ?? DEFAULT_PIN_LIST : null}
-        triggerClassName="[&>svg]:me-1"
+        pinned={pinned}
         itemClassName="[&>svg]:me-1"
-        onPin={(list) => {
+        onPin={() => {
           if (!directory) return;
-          setSessionPinList({ directory, sessionId: session.id }, true, list)
+          setSessionPinList({ directory, sessionId: session.id }, true, null)
             .catch(() => toast.error(t('sessions.sidebar.session.pin.pinFailed')));
         }}
         onUnpin={() => {

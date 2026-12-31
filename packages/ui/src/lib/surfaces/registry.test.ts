@@ -73,13 +73,12 @@ describe('getVisibleContextRailSurfaces', () => {
   });
 
   test('keeps each group together, placed where its first surface stands', () => {
-    // A saved order from before groups: Notes ahead of Files, Context last.
+    // A saved order from before groups: Git first, Context last.
     const surfaces = getVisibleContextRailSurfaces({
       ...baseOptions,
       railOrder: ['notes', 'git', 'editor', 'pr', 'terminal', 'context'],
     });
     expect(surfaces.map((surface) => surface.id)).toEqual([
-      'notes',
       'git', 'pr', 'walkthrough',
       'editor', 'terminal', 'browser',
       'context',
@@ -93,8 +92,9 @@ describe('getVisibleContextRailSurfaces', () => {
     expect(getVisibleContextRailSurfaces({ ...baseOptions, sourceControlConnected: false, tabs }).some((s) => s.id === 'pr')).toBe(true);
   });
 
-  test('offers no Workflows surface', () => {
+  test('offers no Workflows or Notes surface', () => {
     expect(CONTEXT_SURFACES.some((surface) => String(surface.id) === 'workflows')).toBe(false);
+    expect(CONTEXT_SURFACES.some((surface) => String(surface.id) === 'notes')).toBe(false);
     expect(getVisibleContextRailSurfaces(baseOptions).some((s) => String(s.id) === 'workflows')).toBe(false);
     expect(getVisibleContextRailSurfaces({ ...baseOptions, workflowsShown: true }).some((s) => String(s.id) === 'workflows')).toBe(false);
   });

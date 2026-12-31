@@ -323,7 +323,7 @@ const SectionRow: React.FC<{ entry: SidebarSectionEntry }> = ({ entry }) => {
   } else if (entry.id === 'work' && sessionWorkEnabled) {
     visibility = { shown: showWork, set: (shown) => { useSessionDisplayStore.getState().setShowWorkSection(shown); void updateDesktopSettings({ sidebarShowWorkSection: shown }); } };
   }
-  if (entry.kind === 'builtin' && entry.id === 'work' && !sessionWorkEnabled) return null;
+  if (entry.kind === 'builtin' && entry.id === 'work') return null;
   let inPlace: { keep: boolean; set: (keep: boolean) => void } | null = null;
   if (entry.kind === 'builtin' && entry.id === 'work' && showWork) {
     inPlace = { keep: keepWorkInPlace, set: (keep) => { useSessionDisplayStore.getState().setKeepWorkInPlace(keep); void updateDesktopSettings({ sidebarKeepWorkInPlace: keep }); } };
