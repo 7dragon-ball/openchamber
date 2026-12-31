@@ -59,7 +59,7 @@ describe('license conversation gate', () => {
       res.status(sessionStatus).json(session ?? { id: req.params.sessionID });
     });
     const recordTurn = (action) => (req, res) => {
-      upstreamCalls.push({ sessionID: req.params.sessionID, action, body: req.body });
+      upstreamCalls.push({ sessionID: req.params.sessionID, action, body: req.body, directory: req.headers['x-opencode-directory'] });
       res.status(promptStatus).json({ ok: promptStatus < 400 });
     };
     upstream.post('/api/session/:sessionID/prompt', recordTurn('prompt'));
@@ -327,6 +327,28 @@ describe('license conversation gate', () => {
     });
     expect(response.status).toBe(200);
     expect(upstreamCalls.map((entry) => entry.action)).toEqual(['create']);
+  });
+
+  it('forwards prompts in a non-ASCII directory with an upstream-safe directory header', async () => {
+    const upstreamCalls = [];
+    const baseUrl = await setup({
+      session: { id: 'ses_1', model: { providerID: 'maduoduo-custom-a', id: 'model-a' } },
+      upstreamCalls,
+    });
+    const directory = '/Users/mingyue/Desktop/code/maduoduo-chamber/码多多';
+
+    const response = await fetch(`${baseUrl}/api/session/ses_1/prompt`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-opencode-directory': encodeURIComponent(directory),
+        'x-opencode-directory-encoding': 'uri',
+      },
+      body: JSON.stringify({ id: 'msg_1', text: 'hello' }),
+    });
+    expect(response.status).toBe(200);
+    expect(upstreamCalls).toHaveLength(1);
+    expect(decodeURIComponent(upstreamCalls[0].directory)).toBe(directory);
   });
 
   it('fails closed with 503 when the session model cannot be verified', async () => {

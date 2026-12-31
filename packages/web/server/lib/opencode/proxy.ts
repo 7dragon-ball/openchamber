@@ -19,6 +19,7 @@ import { DEFAULT_UPSTREAM_STALL_TIMEOUT_MS } from '../event-stream/upstream-read
 import { getWorktreeBootstrapStatus, waitForWorktreeRemoval } from '../git/service.js';
 import { PART_SHELLS_HEADER, parsePartShellsHeader, shellMessagePage } from './message-shells.js';
 import { markRefusedPrompt } from './prompt-delivery.js';
+import { readSessionDirectoryHeaders } from './session-directory-headers.js';
 import { createReadinessHold } from './readiness-hold.js';
 import { diagnosticApiRoute, diagnosticErrorMessage } from '../diagnostics/vocabulary.js';
 import { withUnreadBaseline } from '../openchamber-sessions/unread-baseline.js';
@@ -1190,25 +1191,6 @@ export const registerOpenCodeProxy = (app: Application, deps: OpenCodeProxyDepen
     } catch {
       return { kind: 'failed' };
     }
-  };
-
-  const readSessionDirectoryHeaders = (req: Request): Record<string, string> => {
-    let directory = req.get('x-opencode-directory');
-    if (directory && (req.get('x-opencode-directory-encoding') === 'uri' || PERCENT_ESCAPE.test(directory))) {
-      try {
-        directory = decodeURIComponent(directory);
-      } catch {
-        void 0;
-      }
-    }
-    if (!directory) {
-      try {
-        directory = new URL(req.originalUrl, 'http://localhost').searchParams.get('directory') ?? undefined;
-      } catch {
-        directory = undefined;
-      }
-    }
-    return directory ? { 'x-opencode-directory': directory } : {};
   };
 
   const readUpstreamSessionModel = async (
